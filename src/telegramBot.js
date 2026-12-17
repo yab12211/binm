@@ -40,9 +40,20 @@ function verifyTelegramWebAppInitData(initData, botToken) {
   return { ok: true, tgUser };
 }
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"]/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;'
+  })[character]);
+}
+
 class TelegramBingoBot {
   constructor(options = {}) {
     this.token = options.token || process.env.TELEGRAM_BOT_TOKEN || '';
+    this.fetch = options.fetch || fetch;
+    this.validateDeposit = options.validateDeposit || validateDeposit;
     this.botUsername = String(options.botUsername || process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '');
     this.webAppUrl = options.webAppUrl || process.env.WEBAPP_URL || '';
     this.supportContact = options.supportContact || process.env.SUPPORT_CONTACT || 'Contact @support for help.';
@@ -60,7 +71,7 @@ class TelegramBingoBot {
 
   async api(method, body = {}) {
     if (!this.token) return null;
-    const res = await fetch(`https://api.telegram.org/bot${this.token}/${method}`, {
+    const res = await this.fetch(`https://api.telegram.org/bot${this.token}/${method}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
@@ -70,6 +81,26 @@ class TelegramBingoBot {
       throw new Error(`Telegram API ${method} failed: ${json.description || 'Unknown error'}`);
     }
     return json.result;
+  }
+
+  async downloadTelegramFile(fileId) {
+    const file = await this.api('getFile', { file_id: fileId });
+    if (!file?.file_path) {
+      throw new Error('Telegram did not provide a receipt file path.');
+    }
+
+    const response = await this.fetch(
+      `https://api.telegram.org/file/bot${this.token}/${encodeURI(file.file_path)}`
+    );
+    if (!response.ok) {
+      throw new Error('Telegram could not provide the receipt image.');
+    }
+
+    const image = Buffer.from(await response.arrayBuffer());
+    if (!image.length || image.length > 5 * 1024 * 1024) {
+      throw new Error('Receipt screenshot must be a non-empty image no larger than 5 MB.');
+    }
+    return image;
   }
 
   async sendMessage(chatId, text, replyMarkup = undefined) {
@@ -381,31 +412,51 @@ if (text === '🎮 Play') {
           await this.sendMessage(chatId, 'Please send a receipt <b>photo/screenshot</b>:');
           return;
         }
+        state.data.screenshotFileId = photo ? photo.file_id : msg.document.file_id;
         state.data.screenshotRef = photo ? `tg_photo:${photo.file_id}` : `tg_doc:${msg.document.file_id}`;
         state.step = 'TX_ID';
         await this.sendMessage(
           chatId,
-          'Enter the <b>Transaction ID</b> from your receipt, or tap <b>Skip</b>:',
+          'Enter the <b>Transaction Number</b> from your receipt, or tap <b>Skip</b>:',
           { keyboard: [[{ text: 'Skip' }], [{ text: '❌ Cancel' }]], resize_keyboard: true }
         );
         return;
       }
 
       if (state.step === 'TX_ID') {
-        const txId = text.toLowerCase() === 'skip' || !text ? null : text;
-        const { userId, amount, screenshotRef } = state.data;
-        const check = await validateDeposit({
-          screenshot: screenshotRef,
-          transactionId: txId,
+        const transactionNumber = text.toLowerCase() === 'skip' || !text ? null : text.trim();
+        const { userId, amount, screenshotRef, screenshotFileId } = state.data;
+        this.chatStates.delete(chatId);
+
+        let screenshot = null;
+        if (!transactionNumber) {
+          try {
+            screenshot = await this.downloadTelegramFile(screenshotFileId);
+          } catch (error) {
+            await this.showMainMenu(
+              chatId,
+              tgId,
+              `❌ Could not download the receipt screenshot: ${escapeHtml(error.message)}`
+            );
+            return;
+          }
+        }
+
+        const check = await this.validateDeposit({
+          screenshot,
+          transactionNumber,
           amount,
           userId
         });
-        this.chatStates.delete(chatId);
         if (!check || !check.valid) {
-          await this.showMainMenu(chatId, tgId, `❌ Deposit validation failed: ${check?.reason || 'Invalid receipt'}`);
+          await this.showMainMenu(
+            chatId,
+            tgId,
+            `❌ Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}`
+          );
           return;
         }
-        const dep = await this.db.deposit(userId, amount, { transactionId: txId, screenshotRef });
+        const dep = await this.db.deposit(userId, check.amount, { screenshotRef });
         if (dep.ok && dep.referralReward?.referrerTelegramId) {
           await this.notifyUser(
             dep.referralReward.referrerTelegramId,
@@ -420,7 +471,7 @@ if (text === '🎮 Play') {
         await this.showMainMenu(
           chatId,
           tgId,
-          `✅ <b>Deposit Approved!</b>\nAdded: <b>${amount.toFixed(2)} ETB</b>\nNew Cash Balance: <b>${dep.balance.toFixed(2)} ETB</b>`
+          `✅ <b>Deposit Approved!</b>\nAdded: <b>${check.amount.toFixed(2)} ETB</b>\nNew Cash Balance: <b>${dep.balance.toFixed(2)} ETB</b>`
         );
         return;
       }

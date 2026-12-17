@@ -5,6 +5,9 @@ class InMemoryDB {
     this.initialBalance = options.initialBalance ?? 0;
     this.registerBonus = options.registerBonus ?? 100;
     this.referralBonus = Math.max(0, Number(options.referralBonus ?? 10) || 0);
+    this.minDeposit = options.minDeposit ?? 1;
+    this.minWithdraw = options.minWithdraw ?? 1;
+    this.appSettings = null;
     this.usersById = new Map();
     this.usersByUsername = new Map();
     this.usersByTelegramId = new Map();
@@ -22,6 +25,14 @@ class InMemoryDB {
 
   async close() {
     return;
+  }
+
+  async getAppSettings() {
+    return this.appSettings ? { ...this.appSettings } : null;
+  }
+
+  async saveAppSettings(settings) {
+    this.appSettings = { ...settings };
   }
 
   hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -262,13 +273,15 @@ class InMemoryDB {
     const user = this.usersById.get(userId);
     const num = Number(amount);
     if (!user) return { ok: false, reason: 'User not found.' };
-    if (!Number.isFinite(num) || num <= 0 || num > 100000) {
-      return { ok: false, reason: 'Deposit amount must be between 1 and 100,000 ETB.' };
+    if (!Number.isFinite(num) || num <= 0 || num < this.minDeposit || num > 100000) {
+      return {
+        ok: false,
+        reason: `Minimum deposit is ${Number(this.minDeposit).toFixed(2)} ETB; maximum is 100,000 ETB.`
+      };
     }
     user.balance = Number((user.balance + num).toFixed(2));
     const tx = this.recordTx('DEPOSIT', num, userId, `${user.username} deposited ${num} ETB`, {
       status: 'APPROVED',
-      transactionId: meta.transactionId ?? null,
       screenshotRef: meta.screenshotRef ?? null
     });
     let referralReward = null;
@@ -299,8 +312,11 @@ class InMemoryDB {
     const user = this.usersById.get(userId);
     const num = Number(amount);
     if (!user) return { ok: false, reason: 'User not found.' };
-    if (!Number.isFinite(num) || num <= 0) {
-      return { ok: false, reason: 'Withdrawal amount must be greater than 0 ETB.' };
+    if (!Number.isFinite(num) || num <= 0 || num < this.minWithdraw) {
+      return {
+        ok: false,
+        reason: `Minimum withdrawal is ${Number(this.minWithdraw).toFixed(2)} ETB.`
+      };
     }
     if (user.balance < num) {
       return {

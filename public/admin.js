@@ -73,6 +73,8 @@
     $('adminIdentity').textContent = `${admin.username} · ${admin.role}`;
     const writable = admin.role === 'read-write';
     $('balanceFormWrap').classList.toggle('hidden', !writable);
+    $('settingsFields').disabled = !writable;
+    $('saveSettingsBtn').classList.toggle('hidden', !writable);
     loadOverview().catch((error) => showMessage(dashboardMessage, error.message));
     if (refreshTimer) clearInterval(refreshTimer);
     refreshTimer = setInterval(() => {
@@ -317,6 +319,18 @@
     }
   }
 
+  async function loadSettings() {
+    const data = await api('/api/admin/settings');
+    const form = $('settingsForm');
+    for (const [key, value] of Object.entries(data.settings)) {
+      const field = form.elements.namedItem(key);
+      if (field) field.value = value;
+    }
+    $('settingsStatus').textContent = data.pendingGameChanges
+      ? 'Saved game changes are waiting for the next round.'
+      : 'Game settings are active.';
+  }
+
   function showError(error) {
     showMessage(dashboardMessage, error.message || 'Request failed.');
   }
@@ -329,6 +343,7 @@
     if (section === 'winners') await loadWinners();
     if (section === 'rounds') await loadRounds();
     if (section === 'game') await loadGame();
+    if (section === 'settings') await loadSettings();
   }
 
   $('loginForm').addEventListener('submit', async (event) => {
@@ -422,6 +437,32 @@
   $('transactionType').addEventListener('change', () => loadTransactions().catch(showError));
   $('withdrawalStatus').addEventListener('change', () => loadWithdrawals().catch(showError));
   $('refreshGameBtn').addEventListener('click', () => loadGame().catch(showError));
+
+  $('settingsForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const settings = Object.fromEntries(new FormData(form).entries());
+    for (const field of form.querySelectorAll('input[type="number"]')) {
+      settings[field.name] = Number(field.value);
+    }
+    const saveButton = $('saveSettingsBtn');
+    saveButton.disabled = true;
+    try {
+      const data = await api('/api/admin/settings', { method: 'PUT', body: settings });
+      for (const [key, value] of Object.entries(data.settings)) {
+        const field = form.elements.namedItem(key);
+        if (field) field.value = value;
+      }
+      $('settingsStatus').textContent = data.pendingGameChanges
+        ? 'Settings saved. Game-rule changes will take effect next round.'
+        : 'Settings saved.';
+      showMessage(dashboardMessage);
+    } catch (error) {
+      $('settingsStatus').textContent = error.message || 'Could not save settings.';
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
 
   async function restoreSession() {
     if (!token) return;

@@ -13,7 +13,11 @@ const {
 const { InMemoryDB } = require('../src/db');
 const { createDatabaseFromEnv, MySQLDB } = require('../src/createDb');
 const { GameManager, PHASES } = require('../src/gameManager');
-const { verifyTelegramWebAppInitData } = require('../src/telegramBot');
+const {
+  validateDeposit,
+  extractTransactionNumber
+} = require('../src/depositValidator');
+const { TelegramBingoBot, verifyTelegramWebAppInitData } = require('../src/telegramBot');
 const { createBingoServer } = require('../server');
 
 test('generates 100 unique valid 5x5 Bingo cards', () => {
@@ -367,6 +371,168 @@ test('UI language can switch between Amharic and English and defaults to Amharic
   assert.equal(translateUiText('Switch to light mode'), 'ወደ ብርሃን ገጽታ ቀይር');
 });
 
+test('deposit validation uses a provided transaction number without OCR and does not return it', async () => {
+  const request = {};
+  let ocrCalls = 0;
+  const result = await validateDeposit({
+    screenshot: Buffer.from('unused receipt bytes'),
+    transactionNumber: '  TXN123456789  ',
+    env: {
+      DEPOSIT_ACCOUNT_NAME: 'Merchant Account',
+      DEPOSIT_ACCOUNT_NUMBER: '0912345678',
+      DEPOSIT_VALIDATION_USERNAME: 'verify-user',
+      DEPOSIT_VALIDATION_SECRET: 'verify-secret',
+      DEPOSIT_VALIDATION_API_URL: 'https://payments.example/verify'
+    },
+    ocr: async () => {
+      ocrCalls += 1;
+      throw new Error('OCR should not run when a transaction number is provided.');
+    },
+    fetchImpl: async (url, options) => {
+      request.url = url;
+      request.options = options;
+      return { ok: true, json: async () => ({ success: true, amount: '125.50' }) };
+    }
+  });
+
+  assert.equal(ocrCalls, 0);
+  assert.equal(request.url, 'https://payments.example/verify');
+  assert.equal(
+    request.options.headers.Authorization,
+    `Basic ${Buffer.from('verify-user:verify-secret').toString('base64')}`
+  );
+  assert.deepEqual(JSON.parse(request.options.body), {
+    name: 'Merchant Account',
+    number: '0912345678',
+    transactionNumber: 'TXN123456789'
+  });
+  assert.deepEqual(result, { valid: true, amount: 125.5 });
+  assert.equal(JSON.stringify(result).includes('TXN123456789'), false);
+});
+
+test('deposit validation extracts a labeled transaction number and forwards API rejection reason', async () => {
+  const screenshot = Buffer.from('receipt image');
+  let receivedScreenshot;
+  let requestBody;
+  const result = await validateDeposit({
+    screenshot,
+    env: {
+      DEPOSIT_ACCOUNT_NAME: 'Merchant Account',
+      DEPOSIT_ACCOUNT_NUMBER: '0912345678',
+      DEPOSIT_VALIDATION_USERNAME: 'verify-user',
+      DEPOSIT_VALIDATION_SECRET: 'verify-secret'
+    },
+    ocr: async (image) => {
+      receivedScreenshot = image;
+      return 'Paid successfully\nTransaction Number: TXN-123456789';
+    },
+    fetchImpl: async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          success: false,
+          reason: 'Transaction number already exists.'
+        })
+      };
+    }
+  });
+
+  assert.equal(receivedScreenshot, screenshot);
+  assert.equal(requestBody.transactionNumber, 'TXN-123456789');
+  assert.deepEqual(result, {
+    valid: false,
+    reason: 'Transaction number already exists.'
+  });
+});
+
+test('transaction number extraction requires a transaction label', () => {
+  assert.equal(
+    extractTransactionNumber('Payment complete\nTransaction ID: TXN987654321'),
+    'TXN987654321'
+  );
+  assert.equal(
+    extractTransactionNumber('Transaction Number\nTXN123456789'),
+    'TXN123456789'
+  );
+  assert.equal(
+    extractTransactionNumber('Transaction Number\n2026-12-17'),
+    null
+  );
+  assert.equal(extractTransactionNumber('Account Number: 0912345678'), null);
+});
+
+test('deposit validation rejects missing or invalid API-returned amounts', async () => {
+  for (const amount of [undefined, 0, -1, 100001, 'not-an-amount', true]) {
+    const result = await validateDeposit({
+      transactionNumber: 'TXN123456789',
+      env: {
+        DEPOSIT_ACCOUNT_NAME: 'Merchant Account',
+        DEPOSIT_ACCOUNT_NUMBER: '0912345678',
+        DEPOSIT_VALIDATION_USERNAME: 'verify-user',
+        DEPOSIT_VALIDATION_SECRET: 'verify-secret'
+      },
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({ success: true, amount })
+      })
+    });
+    assert.equal(result.valid, false, `Expected amount ${String(amount)} to be rejected`);
+    assert.match(result.reason, /invalid amount/i);
+  }
+});
+
+test('Telegram deposits pass a typed transaction number to validation without downloading or persisting it', async () => {
+  const validationCalls = [];
+  const depositCalls = [];
+  let balanceUpdates = 0;
+  const db = {
+    getUserByTelegramId: async () => ({ username: 'Alice' }),
+    deposit: async (userId, amount, meta) => {
+      depositCalls.push({ userId, amount, meta });
+      return { ok: true, balance: amount, referralReward: null };
+    }
+  };
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    db,
+    validateDeposit: async (deposit) => {
+      validationCalls.push(deposit);
+      return { valid: true, amount: 35 };
+    },
+    onBalanceUpdated: () => { balanceUpdates += 1; }
+  });
+  bot.downloadTelegramFile = async () => {
+    throw new Error('A typed transaction number must skip OCR.');
+  };
+  bot.sendMessage = async () => {};
+  bot.chatStates.set(123, {
+    flow: 'DEPOSIT',
+    step: 'TX_ID',
+    data: {
+      userId: 'user-id',
+      amount: 40,
+      screenshotRef: 'tg_photo:receipt-file-id',
+      screenshotFileId: 'receipt-file-id'
+    }
+  });
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: 'TXN123456789'
+  });
+
+  assert.equal(validationCalls[0].transactionNumber, 'TXN123456789');
+  assert.equal(validationCalls[0].screenshot, null);
+  assert.deepEqual(depositCalls[0], {
+    userId: 'user-id',
+    amount: 35,
+    meta: { screenshotRef: 'tg_photo:receipt-file-id' }
+  });
+  assert.equal(balanceUpdates, 1);
+});
+
 test('createDatabaseFromEnv selects InMemoryDB by default and MySQLDB when configured', () => {
   const memDb = createDatabaseFromEnv({ driver: 'memory' });
   assert.ok(memDb instanceof InMemoryDB);
@@ -399,15 +565,20 @@ test('Insufficient funds cannot select a card and releaseCard never inflates bal
   }
 });
 
-test('Telegram registration, screenshot deposit (nullable txId), pending withdrawal, and admin approval/rejection', async () => {
+test('Telegram registration, validated screenshot deposit, pending withdrawal, and admin approval/rejection', async () => {
   const botToken = '123456:TEST_BOT_TOKEN';
   const adminSecret = 'super-secret-admin';
+  const validatedDeposits = [];
   const srv = createBingoServer({
     port: 0,
     initialBalance: 0,
     registerBonus: 100,
     telegramBotToken: botToken,
     adminSecret,
+    depositValidator: async (deposit) => {
+      validatedDeposits.push(deposit);
+      return { valid: true, amount: 250 };
+    },
     startTelegramBot: false
   });
 
@@ -453,9 +624,10 @@ test('Telegram registration, screenshot deposit (nullable txId), pending withdra
     assert.equal(webAppAuth.ok, true);
     assert.equal(webAppAuth.user.id, tgReg.user.id);
 
-    // 3. Deposit with multipart/form-data screenshot and null transactionId
+    // 3. Deposit with a screenshot and a manually entered transaction number.
     const form = new FormData();
-    form.append('amount', '250');
+    form.append('amount', '100');
+    form.append('transactionNumber', 'TXN123456789');
     form.append('screenshot', new Blob(['fake-png-bytes'], { type: 'image/png' }), 'receipt.png');
 
     const depRes = await fetch(`${baseUrl}/api/deposit`, {
@@ -466,8 +638,11 @@ test('Telegram registration, screenshot deposit (nullable txId), pending withdra
 
     assert.equal(depRes.ok, true);
     assert.equal(depRes.balance, 250);
+    assert.equal(depRes.transaction.amount, 250);
     assert.equal(depRes.transaction.type, 'DEPOSIT');
     assert.equal(depRes.transaction.transactionId, null);
+    assert.equal(validatedDeposits[0].transactionNumber, 'TXN123456789');
+    assert.ok(Buffer.isBuffer(validatedDeposits[0].screenshot));
 
     // 4. Withdraw 100 ETB -> PENDING, deducts balance immediately
     const w1 = await fetch(`${baseUrl}/api/withdraw`, {
@@ -566,6 +741,52 @@ test('Admin accounts enforce read-only and read-write roles for user management'
 
     const viewerHeaders = { Authorization: `Bearer ${viewerLogin.token}`, 'Content-Type': 'application/json' };
     const writerHeaders = { Authorization: `Bearer ${writerLogin.token}`, 'Content-Type': 'application/json' };
+    const settings = await fetch(`${baseUrl}/api/admin/settings`, {
+      headers: viewerHeaders
+    }).then((r) => r.json());
+    assert.equal(settings.settings.minDeposit, 1);
+    assert.equal(settings.settings.minWithdraw, 1);
+    assert.equal(JSON.stringify(settings).includes('DEPOSIT_VALIDATION_SECRET'), false);
+
+    const forbiddenSettingsChange = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: viewerHeaders,
+      body: JSON.stringify({ minDeposit: 20 })
+    });
+    assert.equal(forbiddenSettingsChange.status, 403);
+
+    const updatedSettings = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: writerHeaders,
+      body: JSON.stringify({
+        minDeposit: 20,
+        minWithdraw: 25,
+        entryFee: 15,
+        houseCutPercent: 8
+      })
+    }).then((r) => r.json());
+    assert.equal(updatedSettings.ok, true);
+    assert.equal(updatedSettings.settings.minDeposit, 20);
+    assert.equal(updatedSettings.pendingGameChanges, false);
+    assert.equal(srv.game.entryFee, 15);
+    assert.equal(srv.db.minDeposit, 20);
+    assert.equal((await srv.db.getAppSettings()).minWithdraw, 25);
+    assert.equal(srv.db.deposit(registration.user.id, 19).ok, false);
+    assert.equal(srv.db.withdraw(registration.user.id, 24).ok, false);
+
+    const invalidSettings = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: writerHeaders,
+      body: JSON.stringify({ cardCount: 1 })
+    });
+    assert.equal(invalidSettings.status, 400);
+    const secretSettings = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: writerHeaders,
+      body: JSON.stringify({ DEPOSIT_VALIDATION_SECRET: 'must-not-be-editable' })
+    });
+    assert.equal(secretSettings.status, 400);
+
     const users = await fetch(`${baseUrl}/api/admin/users?search=ReadUser`, {
       headers: viewerHeaders
     }).then((r) => r.json());
@@ -587,7 +808,7 @@ test('Admin accounts enforce read-only and read-write roles for user management'
     assert.equal(adjusted.user.balance, 75);
     assert.equal(adjusted.user.bonusBalance, 25);
 
-    const withdrawal = srv.db.withdraw(registration.user.id, 5, {
+    const withdrawal = srv.db.withdraw(registration.user.id, 30, {
       accountNumber: '100001',
       accountName: 'Read User'
     });
@@ -654,6 +875,23 @@ test('GameManager records completed rounds without a winner', async () => {
     assert.equal(round.roundNumber, 1);
     assert.equal(round.result, 'NO_WINNER');
     assert.equal(round.finishReason, 'No valid Bingo');
+  } finally {
+    game.destroy();
+  }
+});
+
+test('GameManager applies round-rule changes at the next round boundary', () => {
+  const game = new GameManager({ db: new InMemoryDB(), entryFee: 10 });
+  try {
+    game.phase = PHASES.PLAYING;
+    const update = game.updateSettings({ entryFee: 15 });
+    assert.equal(update, 'next-round');
+    assert.equal(game.entryFee, 10);
+    assert.equal(game.pendingSettings.entryFee, 15);
+
+    game.startNewRound();
+    assert.equal(game.entryFee, 15);
+    assert.equal(game.pendingSettings, null);
   } finally {
     game.destroy();
   }

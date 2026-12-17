@@ -41,6 +41,7 @@
         <button class="admin-tab" data-section="winners" type="button">Winners</button>
         <button class="admin-tab" data-section="rounds" type="button">Round history</button>
         <button class="admin-tab" data-section="game" type="button">Live game</button>
+        <button class="admin-tab" data-section="settings" type="button">Settings</button>
       </nav>
 
       <p id="dashboardMessage" class="admin-message" role="status"></p>
@@ -178,6 +179,49 @@
           </table></div>
           <h3>Recent activity</h3>
           <ol id="gameActivity" class="activity-list"></ol>
+        </article>
+      </section>
+
+      <section id="section-settings" class="admin-section hidden">
+        <article class="card">
+          <div class="section-heading">
+            <div>
+              <h2>Runtime settings</h2>
+              <p class="subtitle">Changes are saved in the database. Game-rule changes apply from the next round.</p>
+            </div>
+          </div>
+          <form id="settingsForm">
+            <fieldset id="settingsFields" class="settings-fields">
+              <legend>Editable settings</legend>
+              <h3>Game and economy</h3>
+              <div class="settings-grid">
+                <label>Minimum deposit (ETB)<input name="minDeposit" type="number" min="0" max="100000" step="0.01" required /></label>
+                <label>Minimum withdrawal (ETB)<input name="minWithdraw" type="number" min="0" max="100000" step="0.01" required /></label>
+                <label>Entry fee (ETB)<input name="entryFee" type="number" min="0.01" max="100000" step="0.01" required /></label>
+                <label>House cut (%)<input name="houseCutPercent" type="number" min="0" max="100" step="0.1" required /></label>
+                <label>Card count<input name="cardCount" type="number" min="2" max="100" step="1" required /></label>
+                <label>Minimum players<input name="minPlayers" type="number" min="2" max="100" step="1" required /></label>
+                <label>Selection time (seconds)<input name="waitingSeconds" type="number" min="0.01" max="3600" step="0.1" required /></label>
+                <label>Call interval (seconds)<input name="callOutSeconds" type="number" min="0.01" max="300" step="0.1" required /></label>
+                <label>Winner screen time (seconds)<input name="winnerScreenSeconds" type="number" min="0.01" max="3600" step="0.1" required /></label>
+                <label>Starting cash balance (ETB)<input name="initialBalance" type="number" min="0" max="100000" step="0.01" required /></label>
+                <label>Registration bonus (ETB)<input name="registerBonus" type="number" min="0" max="100000" step="0.01" required /></label>
+                <label>Referral bonus (ETB)<input name="referralBonus" type="number" min="0" max="100000" step="0.01" required /></label>
+              </div>
+
+              <h3>Public and integration settings</h3>
+              <div class="settings-grid">
+                <label>Support contact<input name="supportContact" type="text" maxlength="250" /></label>
+                <label>Telegram bot username<input name="telegramBotUsername" type="text" maxlength="64" /></label>
+                <label>Web app URL<input name="webAppUrl" type="url" maxlength="500" /></label>
+                <label>Deposit validation API URL<input name="depositValidationApiUrl" type="url" maxlength="500" required /></label>
+                <label class="settings-wide">Deposit instructions<textarea name="depositInstructions" rows="3" maxlength="1000"></textarea></label>
+              </div>
+            </fieldset>
+            <p class="settings-security-note">Secrets, account numbers, and database/server settings can only be changed through deployment environment configuration.</p>
+            <p id="settingsStatus" class="admin-message" role="status"></p>
+            <button id="saveSettingsBtn" class="btn btn-gold" type="submit">Save settings</button>
+          </form>
         </article>
       </section>
     </section>

@@ -22,47 +22,136 @@ function readNumberEnv(name, fallback) {
   return Number.isFinite(num) ? num : fallback;
 }
 
-function createBingoServer(options = {}) {
-  const port = options.port ?? readNumberEnv('PORT', 3000);
-  const db = options.db || createDatabaseFromEnv({
-    initialBalance: options.initialBalance ?? readNumberEnv('INITIAL_BALANCE', 0),
-    registerBonus: options.registerBonus ?? readNumberEnv('REGISTER_BONUS', 100),
-    referralBonus: options.referralBonus ?? readNumberEnv('REFERRAL_BONUS', 10)
-  });
-
-  const houseFeeRate =
-    options.houseFeeRate ??
+function getEnvironmentSettings(options = {}) {
+  const houseFeeRate = options.houseFeeRate ??
     (process.env.HOUSE_CUT_PERCENT !== undefined && process.env.HOUSE_CUT_PERCENT !== ''
       ? readNumberEnv('HOUSE_CUT_PERCENT', 10) / 100
       : readNumberEnv('HOUSE_FEE_RATE', 0.10));
-
-  const selectionDurationMs =
-    options.selectionDurationMs ??
+  const selectionDurationMs = options.selectionDurationMs ??
     (process.env.WAITING_SECONDS !== undefined && process.env.WAITING_SECONDS !== ''
       ? readNumberEnv('WAITING_SECONDS', 60) * 1000
       : readNumberEnv('SELECTION_MS', 60_000));
-
-  const drawIntervalMs =
-    options.drawIntervalMs ??
+  const drawIntervalMs = options.drawIntervalMs ??
     (process.env.CALL_OUT_SECONDS !== undefined && process.env.CALL_OUT_SECONDS !== ''
       ? readNumberEnv('CALL_OUT_SECONDS', 3) * 1000
       : readNumberEnv('DRAW_INTERVAL_MS', 3_000));
-
-  const resetDelayMs =
-    options.resetDelayMs ??
+  const resetDelayMs = options.resetDelayMs ??
     (process.env.WINNER_SCREEN_SECONDS !== undefined && process.env.WINNER_SCREEN_SECONDS !== ''
       ? readNumberEnv('WINNER_SCREEN_SECONDS', 10) * 1000
       : readNumberEnv('RESET_DELAY_MS', 10_000));
 
-  const game = new GameManager({
-    db,
+  return {
+    minDeposit: options.minDeposit ?? readNumberEnv('MIN_DEPOSIT', 1),
+    minWithdraw: options.minWithdraw ?? readNumberEnv('MIN_WITHDRAW', 1),
+    initialBalance: options.initialBalance ?? readNumberEnv('INITIAL_BALANCE', 0),
+    registerBonus: options.registerBonus ?? readNumberEnv('REGISTER_BONUS', 100),
+    referralBonus: options.referralBonus ?? readNumberEnv('REFERRAL_BONUS', 10),
+    entryFee: options.entryFee ?? readNumberEnv('ENTRY_FEE', 10),
+    houseCutPercent: options.houseCutPercent ?? houseFeeRate * 100,
     cardCount: options.cardCount ?? readNumberEnv('CARD_COUNT', 100),
     minPlayers: options.minPlayers ?? readNumberEnv('MIN_PLAYERS', 2),
-    entryFee: options.entryFee ?? readNumberEnv('ENTRY_FEE', 10),
-    houseFeeRate,
-    selectionDurationMs,
-    drawIntervalMs,
-    resetDelayMs
+    waitingSeconds: options.waitingSeconds ?? selectionDurationMs / 1000,
+    callOutSeconds: options.callOutSeconds ?? drawIntervalMs / 1000,
+    winnerScreenSeconds: options.winnerScreenSeconds ?? resetDelayMs / 1000,
+    supportContact: options.supportContact ?? process.env.SUPPORT_CONTACT ?? 'Contact @support for help.',
+    depositInstructions: options.depositInstructions ?? process.env.DEPOSIT_INSTRUCTIONS ?? '',
+    webAppUrl: options.webAppUrl ?? process.env.WEBAPP_URL ?? process.env.RENDER_EXTERNAL_URL ?? '',
+    telegramBotUsername: options.telegramBotUsername ?? process.env.TELEGRAM_BOT_USERNAME ?? '',
+    depositValidationApiUrl: options.depositValidationApiUrl ??
+      (process.env.DEPOSIT_VALIDATION_API_URL || 'https://ethiodv.com.et/verify.php')
+  };
+}
+
+function normalizeRuntimeSettings(input, current) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('Settings must be an object.');
+  }
+
+  const next = { ...current };
+  const numberRules = {
+    minDeposit: { min: 0, max: 100000 },
+    minWithdraw: { min: 0, max: 100000 },
+    initialBalance: { min: 0, max: 100000 },
+    registerBonus: { min: 0, max: 100000 },
+    referralBonus: { min: 0, max: 100000 },
+    entryFee: { min: 0.01, max: 100000 },
+    houseCutPercent: { min: 0, max: 100 },
+    cardCount: { min: 2, max: 100, integer: true },
+    minPlayers: { min: 2, max: 100, integer: true },
+    waitingSeconds: { min: 0.01, max: 3600 },
+    callOutSeconds: { min: 0.01, max: 300 },
+    winnerScreenSeconds: { min: 0.01, max: 3600 }
+  };
+  const stringRules = {
+    supportContact: { max: 250 },
+    depositInstructions: { max: 1000 },
+    webAppUrl: { max: 500, url: 'http' },
+    telegramBotUsername: { max: 64 },
+    depositValidationApiUrl: { max: 500, url: 'https' }
+  };
+  const allowedKeys = new Set([...Object.keys(numberRules), ...Object.keys(stringRules)]);
+  const unknownKey = Object.keys(input).find((key) => !allowedKeys.has(key));
+  if (unknownKey) throw new Error(`Setting "${unknownKey}" cannot be changed here.`);
+
+  for (const [key, rule] of Object.entries(numberRules)) {
+    if (!Object.hasOwn(input, key)) continue;
+    if (typeof input[key] === 'boolean' || String(input[key]).trim() === '') {
+      throw new Error(`${key} must be a number.`);
+    }
+    const value = Number(input[key]);
+    if (
+      !Number.isFinite(value) ||
+      value < rule.min ||
+      value > rule.max ||
+      (rule.integer && !Number.isInteger(value))
+    ) {
+      throw new Error(`${key} must be between ${rule.min} and ${rule.max}${rule.integer ? ' (whole number)' : ''}.`);
+    }
+    next[key] = value;
+  }
+
+  for (const [key, rule] of Object.entries(stringRules)) {
+    if (!Object.hasOwn(input, key)) continue;
+    if (typeof input[key] !== 'string') throw new Error(`${key} must be text.`);
+    const value = input[key].trim();
+    if (value.length > rule.max) throw new Error(`${key} must be ${rule.max} characters or fewer.`);
+    if (rule.url && value) {
+      let parsed;
+      try {
+        parsed = new URL(value);
+      } catch {
+        throw new Error(`${key} must be a valid URL.`);
+      }
+      if (rule.url === 'https' ? parsed.protocol !== 'https:' : !['http:', 'https:'].includes(parsed.protocol)) {
+        throw new Error(`${key} must use ${rule.url === 'https' ? 'HTTPS' : 'HTTP or HTTPS'}.`);
+      }
+    }
+    next[key] = key === 'telegramBotUsername' ? value.replace(/^@/, '') : value;
+  }
+
+  if (next.minPlayers > next.cardCount) {
+    throw new Error('Minimum players cannot exceed the number of cards.');
+  }
+  return next;
+}
+
+function createBingoServer(options = {}) {
+  const port = options.port ?? readNumberEnv('PORT', 3000);
+  const environmentSettings = getEnvironmentSettings(options);
+  let runtimeSettings = normalizeRuntimeSettings(environmentSettings, environmentSettings);
+  const db = options.db || createDatabaseFromEnv({
+    ...runtimeSettings
+  });
+
+  const game = new GameManager({
+    db,
+    cardCount: runtimeSettings.cardCount,
+    minPlayers: runtimeSettings.minPlayers,
+    entryFee: runtimeSettings.entryFee,
+    houseFeeRate: runtimeSettings.houseCutPercent / 100,
+    selectionDurationMs: runtimeSettings.waitingSeconds * 1000,
+    drawIntervalMs: runtimeSettings.callOutSeconds * 1000,
+    resetDelayMs: runtimeSettings.winnerScreenSeconds * 1000
   });
 
   const app = express();
@@ -107,15 +196,49 @@ function createBingoServer(options = {}) {
   const adminSessionDurationMs = 12 * 60 * 60 * 1000;
   const botToken = options.telegramBotToken ?? (process.env.TELEGRAM_BOT_TOKEN || '');
   const botApiSecret = options.botApiSecret ?? (process.env.BOT_API_SECRET || '');
+  const depositValidator = options.depositValidator ?? ((deposit) => validateDeposit({
+    ...deposit,
+    env: {
+      ...process.env,
+      DEPOSIT_VALIDATION_API_URL: runtimeSettings.depositValidationApiUrl
+    }
+  }));
 
   const telegramBot = new TelegramBingoBot({
     token: botToken,
-    webAppUrl: options.webAppUrl ?? (process.env.WEBAPP_URL || process.env.RENDER_EXTERNAL_URL || ''),
-    supportContact: options.supportContact ?? (process.env.SUPPORT_CONTACT || 'Contact @support for help.'),
-    depositInstructions: options.depositInstructions ?? (process.env.DEPOSIT_INSTRUCTIONS || ''),
+    botUsername: runtimeSettings.telegramBotUsername,
+    webAppUrl: runtimeSettings.webAppUrl,
+    supportContact: runtimeSettings.supportContact,
+    depositInstructions: runtimeSettings.depositInstructions,
+    validateDeposit: depositValidator,
     db,
     onBalanceUpdated: () => broadcastState('BALANCE_UPDATED')
   });
+
+  function applyRuntimeSettings(settings, { startup = false } = {}) {
+    runtimeSettings = settings;
+    db.minDeposit = settings.minDeposit;
+    db.minWithdraw = settings.minWithdraw;
+    db.initialBalance = settings.initialBalance;
+    db.registerBonus = settings.registerBonus;
+    db.referralBonus = settings.referralBonus;
+    telegramBot.botUsername = settings.telegramBotUsername;
+    telegramBot.webAppUrl = settings.webAppUrl;
+    telegramBot.supportContact = settings.supportContact;
+    telegramBot.depositInstructions = settings.depositInstructions;
+
+    return game.updateSettings({
+      cardCount: settings.cardCount,
+      minPlayers: settings.minPlayers,
+      entryFee: settings.entryFee,
+      houseFeeRate: settings.houseCutPercent / 100,
+      selectionDurationMs: settings.waitingSeconds * 1000,
+      drawIntervalMs: settings.callOutSeconds * 1000,
+      resetDelayMs: settings.winnerScreenSeconds * 1000
+    }, { deferUntilNextRound: !startup });
+  }
+
+  applyRuntimeSettings(runtimeSettings, { startup: true });
 
   function extractToken(req) {
     const auth = req.headers.authorization || '';
@@ -189,6 +312,38 @@ function createBingoServer(options = {}) {
 
   app.get('/api/admin/me', requireAdmin, (req, res) => {
     return res.json({ ok: true, admin: req.admin });
+  });
+
+  app.get('/api/admin/settings', requireAdmin, (_req, res) => {
+    return res.json({
+      ok: true,
+      settings: runtimeSettings,
+      pendingGameChanges: Boolean(game.pendingSettings)
+    });
+  });
+
+  app.put('/api/admin/settings', requireAdminWrite, async (req, res) => {
+    if (typeof db.saveAppSettings !== 'function') {
+      return res.status(503).json({ ok: false, reason: 'Settings storage is unavailable.' });
+    }
+    let settings;
+    try {
+      settings = normalizeRuntimeSettings(req.body, runtimeSettings);
+    } catch (error) {
+      return res.status(400).json({ ok: false, reason: error.message });
+    }
+    try {
+      await db.saveAppSettings(settings);
+      const gameSettingsApply = applyRuntimeSettings(settings);
+      return res.json({
+        ok: true,
+        settings,
+        gameSettingsApply,
+        pendingGameChanges: Boolean(game.pendingSettings)
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, reason: error.message });
+    }
   });
 
   app.post('/api/admin/logout', requireAdmin, (req, res) => {
@@ -409,26 +564,26 @@ function createBingoServer(options = {}) {
         return res.status(401).json({ ok: false, reason: 'Unauthorized' });
       }
       const amount = Number(req.body?.amount);
-      const transactionId = req.body?.transactionId ? String(req.body.transactionId).trim() : null;
+      const submittedTransactionNumber = req.body?.transactionNumber ?? req.body?.transactionId;
+      const transactionNumber = submittedTransactionNumber
+        ? String(submittedTransactionNumber).trim()
+        : null;
       const screenshot = req.file
-        ? {
-            originalname: req.file.originalname,
-            mimetype: req.file.mimetype,
-            size: req.file.size,
-            buffer: req.file.buffer
-          }
-        : req.body?.screenshot || null;
+        ? req.file.buffer
+        : typeof req.body?.screenshot === 'string'
+          ? Buffer.from(req.body.screenshot.replace(/^data:image\/[^;]+;base64,/i, ''), 'base64')
+          : null;
 
-      if (!screenshot) {
+      if (!transactionNumber && !screenshot) {
         return res.status(400).json({ ok: false, reason: 'Receipt screenshot is required.' });
       }
       if (!Number.isFinite(amount) || amount <= 0) {
         return res.status(400).json({ ok: false, reason: 'Valid positive deposit amount is required.' });
       }
 
-      const validation = await validateDeposit({
+      const validation = await depositValidator({
         screenshot,
-        transactionId,
+        transactionNumber,
         amount,
         userId: user.id
       });
@@ -441,9 +596,9 @@ function createBingoServer(options = {}) {
 
       const screenshotRef = req.file
         ? `upload:${req.file.originalname} (${req.file.size}b)`
-        : String(screenshot).slice(0, 250);
+        : screenshot ? 'upload:receipt' : null;
 
-      const result = await db.deposit(user.id, amount, { transactionId, screenshotRef });
+      const result = await db.deposit(user.id, validation.amount, { screenshotRef });
       if (result.ok && result.referralReward?.referrerTelegramId) {
         await telegramBot.notifyUser(
           result.referralReward.referrerTelegramId,
@@ -539,7 +694,7 @@ function createBingoServer(options = {}) {
   }
 
   function broadcastState(eventType, detail = null) {
-    const includeCards = eventType === 'NEW_ROUND';
+    const includeCards = eventType === 'NEW_ROUND' || eventType === 'CONFIG_UPDATED';
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
         sendJson(client, {
@@ -657,6 +812,12 @@ function createBingoServer(options = {}) {
   async function start() {
     if (typeof db.init === 'function') {
       await db.init();
+    }
+    if (typeof db.getAppSettings === 'function') {
+      const savedSettings = await db.getAppSettings();
+      if (savedSettings) {
+        applyRuntimeSettings(normalizeRuntimeSettings(savedSettings, runtimeSettings), { startup: true });
+      }
     }
     if (botToken && options.startTelegramBot !== false) {
       telegramBot.start();

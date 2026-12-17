@@ -6,6 +6,8 @@ class MySQLDB {
     this.initialBalance = options.initialBalance ?? 0;
     this.registerBonus = options.registerBonus ?? 100;
     this.referralBonus = Math.max(0, Number(options.referralBonus ?? 10) || 0);
+    this.minDeposit = options.minDeposit ?? 1;
+    this.minWithdraw = options.minWithdraw ?? 1;
     this.connectionConfig = options.connectionConfig || {};
     this.databaseUrl = options.databaseUrl || null;
     this.pool = null;
@@ -139,6 +141,14 @@ class MySQLDB {
     `);
 
     await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS bingo_app_settings (
+        setting_key VARCHAR(64) PRIMARY KEY,
+        setting_value TEXT NOT NULL,
+        updated_at BIGINT NOT NULL
+      )
+    `);
+
+    await this.pool.query(`
       CREATE TABLE IF NOT EXISTS bingo_transactions (
         id VARCHAR(36) PRIMARY KEY,
         type VARCHAR(32) NOT NULL,
@@ -201,6 +211,23 @@ class MySQLDB {
       await this.pool.end();
       this.pool = null;
     }
+  }
+
+  async getAppSettings() {
+    const [rows] = await this.pool.query(
+      "SELECT setting_value FROM bingo_app_settings WHERE setting_key = 'runtime'"
+    );
+    if (!rows.length) return null;
+    return JSON.parse(rows[0].setting_value);
+  }
+
+  async saveAppSettings(settings) {
+    await this.pool.query(
+      `INSERT INTO bingo_app_settings (setting_key, setting_value, updated_at)
+       VALUES ('runtime', ?, ?)
+       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = VALUES(updated_at)`,
+      [JSON.stringify(settings), Date.now()]
+    );
   }
 
   getUserById(userId) {
@@ -423,8 +450,11 @@ class MySQLDB {
 
   async deposit(userId, amount, meta = {}) {
     const num = Number(amount);
-    if (!Number.isFinite(num) || num <= 0 || num > 100000) {
-      return { ok: false, reason: 'Deposit amount must be between 1 and 100,000 ETB.' };
+    if (!Number.isFinite(num) || num <= 0 || num < this.minDeposit || num > 100000) {
+      return {
+        ok: false,
+        reason: `Minimum deposit is ${Number(this.minDeposit).toFixed(2)} ETB; maximum is 100,000 ETB.`
+      };
     }
     const conn = await this.pool.getConnection();
     try {
@@ -444,7 +474,7 @@ class MySQLDB {
       await conn.query('UPDATE bingo_users SET balance = balance + ? WHERE id = ?', [num, userId]);
       await conn.query(
         'INSERT INTO bingo_transactions (id, type, status, amount, user_id, transaction_id, screenshot_ref, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [txId, 'DEPOSIT', 'APPROVED', num, userId, meta.transactionId ?? null, meta.screenshotRef ?? null, `${userRow.username} deposited ${num} ETB`, now]
+        [txId, 'DEPOSIT', 'APPROVED', num, userId, null, meta.screenshotRef ?? null, `${userRow.username} deposited ${num} ETB`, now]
       );
 
       let referralReward = null;
@@ -482,7 +512,7 @@ class MySQLDB {
       if (updatedReferrerCache) this.userCache.set(updatedReferrerCache.id, updatedReferrerCache);
       return {
         ok: true,
-        transaction: { id: txId, type: 'DEPOSIT', status: 'APPROVED', amount: num, transactionId: meta.transactionId ?? null, time: now },
+        transaction: { id: txId, type: 'DEPOSIT', status: 'APPROVED', amount: num, transactionId: null, time: now },
         balance: user.balance,
         bonusBalance: user.bonusBalance,
         totalBalance: user.totalBalance,
@@ -498,8 +528,11 @@ class MySQLDB {
 
   async withdraw(userId, amount, meta = {}) {
     const num = Number(amount);
-    if (!Number.isFinite(num) || num <= 0) {
-      return { ok: false, reason: 'Withdrawal amount must be greater than 0 ETB.' };
+    if (!Number.isFinite(num) || num <= 0 || num < this.minWithdraw) {
+      return {
+        ok: false,
+        reason: `Minimum withdrawal is ${Number(this.minWithdraw).toFixed(2)} ETB.`
+      };
     }
 
     const [res] = await this.pool.query(

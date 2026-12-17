@@ -581,8 +581,9 @@
       lastBallCount = 0;
 
       if (prevRound !== null) {
+        const cardCount = gameState.config?.cardCount ?? 100;
         showToast(
-          `Round #${gameState.roundNumber} opened with 100 fresh Bingo cards!`,
+          `Round #${gameState.roundNumber} opened with ${cardCount} fresh Bingo cards!`,
           'info'
         );
       }
@@ -771,10 +772,15 @@
     const claimedCount = Object.keys(gameState.claims || {}).length;
     const minPlayers = cfg.minPlayers ?? 2;
     const entryFee = cfg.entryFee ?? 10;
+    const cardCount = cfg.cardCount ?? cachedCards.length;
     const waitSec = Math.round(
       (cfg.selectionDurationMs ?? 60000) / 1000
     );
 
+    if (els.cardSearchInput) {
+      els.cardSearchInput.max = String(cardCount);
+      els.cardSearchInput.placeholder = `Jump to Card # (1-${cardCount})`;
+    }
     setText(
       els.cardsClaimedCount,
       `${claimedCount} / ${cachedCards.length} claimed`
@@ -1498,7 +1504,7 @@
 
       setText(
         els.nextRoundNote,
-        `Next round starts in ${sec}s with 100 new cards...`
+        `Next round starts in ${sec}s with ${gameState.config?.cardCount ?? 100} new cards...`
       );
     }
   }
@@ -1549,7 +1555,7 @@
 
     if (available.length === 0) {
       showToast(
-        'All 100 cards are currently claimed!',
+        `All ${cachedCards.length} cards are currently claimed!`,
         'error'
       );
       return;

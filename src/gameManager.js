@@ -46,6 +46,7 @@ class GameManager extends EventEmitter {
     this.selectionTimeout = null;
     this.drawInterval = null;
     this.resetTimeout = null;
+    this.pendingSettings = null;
 
     this.startNewRound();
   }
@@ -97,8 +98,37 @@ class GameManager extends EventEmitter {
     };
   }
 
+  updateSettings(settings, { deferUntilNextRound = true } = {}) {
+    const changed = Object.keys(settings).some((key) => this[key] !== settings[key]);
+    if (!changed && !this.pendingSettings) return 'current-round';
+
+    const canApplyNow = this.phase === PHASES.WAITING && this.cardClaims.size === 0;
+    if (!deferUntilNextRound || canApplyNow) {
+      Object.assign(this, settings);
+      this.pendingSettings = null;
+      if (canApplyNow && this.cards.length !== this.cardCount) {
+        this.cards = generateCards(this.cardCount);
+      }
+      this.addLog('Game settings updated.', 'system');
+      this.emitUpdate('CONFIG_UPDATED');
+      return 'current-round';
+    }
+
+    if (Object.keys(settings).every((key) => this[key] === settings[key])) {
+      this.pendingSettings = null;
+      return 'current-round';
+    }
+
+    this.pendingSettings = { ...settings };
+    return 'next-round';
+  }
+
   startNewRound() {
     this.clearTimers();
+    if (this.pendingSettings) {
+      Object.assign(this, this.pendingSettings);
+      this.pendingSettings = null;
+    }
     this.roundNumber += 1;
     this.phase = PHASES.WAITING;
     this.cards = generateCards(this.cardCount);
@@ -126,7 +156,7 @@ class GameManager extends EventEmitter {
     }
 
     this.addLog(
-      `Round #${this.roundNumber} opened! 100 cards ready. Entry: ${this.entryFee} ETB (min ${this.minPlayers} players).`,
+      `Round #${this.roundNumber} opened! ${this.cardCount} cards ready. Entry: ${this.entryFee} ETB (min ${this.minPlayers} players).`,
       'system'
     );
     this.emitUpdate('NEW_ROUND');
@@ -316,7 +346,7 @@ class GameManager extends EventEmitter {
 
     const roundSnapshot = this.roundNumber;
     this.addLog(
-      `${this.cardClaims.size} players ready! 1-minute selection started — Round #${roundSnapshot} begins in ${Math.round(this.selectionDurationMs / 1000)}s.`,
+      `${this.cardClaims.size} players ready! ${Math.round(this.selectionDurationMs / 1000)}-second selection started — Round #${roundSnapshot} begins soon.`,
       'system'
     );
 
@@ -351,7 +381,7 @@ class GameManager extends EventEmitter {
 
     const roundSnapshot = this.roundNumber;
     this.addLog(
-      `Round #${roundSnapshot} started! ${this.roundPot.playerCount} players • Pot: ${this.roundPot.totalIncome} ETB (Winner: ${this.roundPot.winnerPrize} ETB, House 10%: ${this.roundPot.houseCut} ETB).`,
+      `Round #${roundSnapshot} started! ${this.roundPot.playerCount} players • Pot: ${this.roundPot.totalIncome} ETB (Winner: ${this.roundPot.winnerPrize} ETB, House ${Math.round(this.houseFeeRate * 100)}%: ${this.roundPot.houseCut} ETB).`,
       'system'
     );
 

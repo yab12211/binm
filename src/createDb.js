@@ -5,6 +5,8 @@ function createDatabaseFromEnv(options = {}) {
   const initialBalance = options.initialBalance ?? Number(process.env.INITIAL_BALANCE ?? 0);
   const registerBonus = options.registerBonus ?? Number(process.env.REGISTER_BONUS ?? 100);
   const referralBonus = options.referralBonus ?? Number(process.env.REFERRAL_BONUS ?? 10);
+  const minDeposit = options.minDeposit ?? Number(process.env.MIN_DEPOSIT ?? 1);
+  const minWithdraw = options.minWithdraw ?? Number(process.env.MIN_WITHDRAW ?? 1);
   const driver = (options.driver || process.env.DB_DRIVER || '').toLowerCase();
   const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
   const host = options.host ?? process.env.DB_HOST;
@@ -19,6 +21,8 @@ function createDatabaseFromEnv(options = {}) {
       initialBalance,
       registerBonus,
       referralBonus,
+      minDeposit,
+      minWithdraw,
       databaseUrl: databaseUrl || null,
       connectionConfig: {
         host: host || '127.0.0.1',
@@ -31,7 +35,7 @@ function createDatabaseFromEnv(options = {}) {
     });
   }
 
-  return new InMemoryDB({ initialBalance, registerBonus, referralBonus });
+  return new InMemoryDB({ initialBalance, registerBonus, referralBonus, minDeposit, minWithdraw });
 }
 
 module.exports = { createDatabaseFromEnv, InMemoryDB, MySQLDB };

@@ -11,3 +11,15 @@ ADMIN_USERS_JSON='[{"username":"admin","password":"use-a-long-unique-secret","ro
 ```
 
 Open `/admin` to sign in. Read-only admins can review users, transactions, winner and round history, statistics, and live game status. Read-write admins can also adjust user balances, suspend or restore accounts, and approve or reject pending withdrawals. Keep credentials in deployment secrets and serve the dashboard over HTTPS.
+
+## Deposit validation
+
+Set `DEPOSIT_ACCOUNT_NAME` and `DEPOSIT_ACCOUNT_NUMBER` to the account details expected by the transaction verification service. Set `DEPOSIT_VALIDATION_USERNAME` and `DEPOSIT_VALIDATION_SECRET` for HTTP Basic Authentication. `DEPOSIT_VALIDATION_API_URL` defaults to `https://ethiodv.com.et/verify.php`.
+
+When a player enters a transaction number, the server sends it directly to the verification API and skips OCR. Otherwise, the server runs local English OCR on the uploaded receipt and sends the extracted transaction number. The API receives an HTTP Basic Auth JSON `POST` with `name`, `number`, and `transactionNumber`, and must return `{ "success": true, "amount": 125.50 }` or `{ "success": false, "reason": "..." }`. The positive ETB amount in a success response is authoritative and is credited to the player. Transaction numbers are not saved in application transaction records.
+
+## Runtime settings
+
+`MIN_DEPOSIT` and `MIN_WITHDRAW` set the minimum accepted amounts in ETB (both default to 1). Read-write admins can change these along with game rules, reward amounts, public support/deposit instructions, and other non-secret runtime settings from the Settings section. Changes are saved in MySQL and survive restarts when using `DB_DRIVER=mysql`; the in-memory database mode does not persist data or settings between restarts. Game-rule changes apply to the next round; minimums and public instructions apply immediately.
+
+Database credentials, admin credentials, Telegram bot tokens, and deposit verification/account credentials remain deployment-only and are not exposed in the admin settings API.
