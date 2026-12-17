@@ -85,9 +85,30 @@
             <article class="card stat-card"><span>Referral spent</span><strong id="analyticsReferralSpent">—</strong></article>
             <article class="card stat-card"><span>Bot entry fees</span><strong id="analyticsBotEntryFees">—</strong></article>
             <article class="card stat-card"><span>Bot prizes</span><strong id="analyticsBotPrizes">—</strong></article>
+            <article class="card stat-card"><span>External deposits</span><strong id="analyticsExternalDeposits">—</strong></article>
             <article class="card stat-card"><span>Net profit</span><strong id="analyticsNetProfit">—</strong></article>
             <article class="card stat-card"><span>Status</span><strong id="analyticsProfitStatus">—</strong></article>
           </div>
+        </article>
+
+        <article class="card compact-card">
+          <h2>Deposit from an external account</h2>
+          <form id="accountDepositForm" class="balance-form">
+            <fieldset id="accountDepositFields">
+              <legend>External account deposit</legend>
+              <label>External account number<input name="externalAccountNumber" maxlength="128" required /></label>
+              <label>Destination
+                <select name="to" required>
+                  <option value="house">House account</option>
+                  <option value="bonus">Bonus account</option>
+                  <option value="referral">Referral account</option>
+                  <option value="bot">Bot account</option>
+                </select>
+              </label>
+              <label>Amount (ETB)<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+            </fieldset>
+            <button id="depositAccountBtn" class="btn btn-gold" type="submit">Deposit to account</button>
+          </form>
         </article>
 
         <article class="card compact-card">

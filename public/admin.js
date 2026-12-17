@@ -76,8 +76,10 @@
     $('settingsFields').disabled = !writable;
     $('saveSettingsBtn').classList.toggle('hidden', !writable);
     $('accountNumbersFields').disabled = !writable;
+    $('accountDepositFields').disabled = !writable;
     $('accountTransferFields').disabled = !writable;
     $('saveAccountNumbersBtn').classList.toggle('hidden', !writable);
+    $('depositAccountBtn').classList.toggle('hidden', !writable);
     $('transferAccountBtn').classList.toggle('hidden', !writable);
     loadOverview().catch((error) => showMessage(dashboardMessage, error.message));
     loadSettings().catch((error) => showMessage(dashboardMessage, error.message));
@@ -127,6 +129,7 @@
     $('analyticsReferralSpent').textContent = money(analytics.totalReferralSpent);
     $('analyticsBotEntryFees').textContent = money(analytics.totalBotEntryFees);
     $('analyticsBotPrizes').textContent = money(analytics.totalBotPrizePayouts);
+    $('analyticsExternalDeposits').textContent = money(analytics.totalExternalDeposits);
     $('analyticsNetProfit').textContent = money(analytics.netProfit);
     $('analyticsProfitStatus').textContent = analytics.profitStatus;
 
@@ -401,6 +404,11 @@
     if (section === 'settings') await loadSettings();
   }
 
+  function requestAccountPassword() {
+    const password = window.prompt('Enter the account modification password:');
+    return password === null ? null : password;
+  }
+
   $('loginForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     showMessage(loginMessage);
@@ -547,8 +555,13 @@
     event.preventDefault();
     const form = event.currentTarget;
     const numbers = Object.fromEntries(new FormData(form).entries());
+    const specialPassword = requestAccountPassword();
+    if (specialPassword === null) return;
     try {
-      await api('/api/admin/accounts/numbers', { method: 'POST', body: numbers });
+      await api('/api/admin/accounts/numbers', {
+        method: 'POST',
+        body: { ...numbers, specialPassword }
+      });
       showMessage($('analyticsStatus'), 'Account numbers saved.');
       await loadAnalytics();
     } catch (error) {
@@ -560,16 +573,44 @@
     event.preventDefault();
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form).entries());
+    const specialPassword = requestAccountPassword();
+    if (specialPassword === null) return;
     try {
       await api('/api/admin/accounts/transfer', {
         method: 'POST',
         body: {
           from: values.from,
           to: values.to,
-          amount: Number(values.amount)
+          amount: Number(values.amount),
+          specialPassword
         }
       });
+
       showMessage($('analyticsStatus'), 'Transfer completed.');
+      form.reset();
+      await loadAnalytics();
+    } catch (error) {
+      showMessage($('analyticsStatus'), error.message);
+    }
+  });
+
+  $('accountDepositForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form).entries());
+    const specialPassword = requestAccountPassword();
+    if (specialPassword === null) return;
+    try {
+      await api('/api/admin/accounts/deposit', {
+        method: 'POST',
+        body: {
+          to: values.to,
+          amount: Number(values.amount),
+          externalAccountNumber: values.externalAccountNumber,
+          specialPassword
+        }
+      });
+      showMessage($('analyticsStatus'), 'External account deposit completed.');
       form.reset();
       await loadAnalytics();
     } catch (error) {

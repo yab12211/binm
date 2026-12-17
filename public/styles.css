@@ -164,10 +164,6 @@ body {
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   letter-spacing: 0.05em;
 }
 
@@ -409,6 +405,14 @@ input:focus {
   margin: 0 auto;
 }
 
+.app-footer {
+  padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.78rem;
+  border-top: 1px solid var(--border);
+}
+
 .main-panel { min-width: 0; }
 
 /* Pot Strip */
@@ -543,13 +547,13 @@ input:focus {
 /* 100 Cards Compact Index Grid */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 8px;
 }
 
 .card-index-btn {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: rgba(32, 43, 78, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.42);
   border-radius: 12px;
   aspect-ratio: 1;
   padding: 8px 6px;
@@ -560,6 +564,7 @@ input:focus {
   justify-content: center;
   gap: 3px;
   color: var(--text);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
   transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
@@ -579,6 +584,21 @@ input:focus {
 
 }
 
+@media (min-width: 421px) and (max-width: 620px) {
+  .cards-grid {
+    gap: 6px;
+  }
+
+  .card-index-btn {
+    border-radius: 8px;
+    padding: 5px 3px;
+  }
+
+  .card-index-num {
+    font-size: 0.82rem;
+  }
+}
+
 .card-index-btn:hover:not(.claimed-other) {
   transform: translateY(-2px);
   border-color: var(--border-gold);
@@ -596,6 +616,11 @@ input:focus {
   border: 2px solid var(--neon-cyan);
   background: rgba(0, 240, 255, 0.14);
   box-shadow: 0 0 18px rgba(0, 240, 255, 0.25);
+}
+
+.card-index-btn:not(.claimed-mine):not(.claimed-other) {
+  background: rgba(36, 49, 87, 0.96);
+  border-color: rgba(129, 178, 255, 0.48);
 }
 .card-index-btn.claimed-mine .card-index-num { color: #a5f3fc; }
 
@@ -1664,13 +1689,15 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
 .header-round-status {
   grid-area: round;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, max-content);
+  justify-content: space-evenly;
   gap: 8px;
   align-items: stretch;
 }
 .header-metric {
   display: grid;
   gap: 3px;
+  width: max-content;
   min-width: 74px;
   padding: 7px 10px;
   border: 1px solid var(--border);
@@ -1686,11 +1713,6 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
   letter-spacing: 0.05em;
 }
 .header-metric > strong { font-size: 0.82rem; }
-.header-metric > strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .header-metric .phase-badge { justify-self: start; }
 
 .status-cluster { grid-area: status; gap: 8px; }
@@ -1754,7 +1776,11 @@ html[data-theme="light"] .wallet-item strong { color: #075f9f; }
   .header-brand .mini-ball { width: 20px; height: 20px; font-size: 0.61rem; }
   .brand-copy strong { font-size: 0.78rem; }
   .brand-copy span { font-size: 0.55rem; }
-  .header-round-status { gap: 4px; }
+  .header-round-status {
+    grid-template-columns: repeat(4, max-content);
+    justify-content: space-evenly;
+    gap: 4px;
+  }
   .header-round-status .header-metric { min-width: 0; padding: 5px 6px; }
   .header-round-status .header-metric .label { font-size: 0.58rem; }
   .header-round-status .header-metric > strong { font-size: 0.72rem; }

@@ -1011,7 +1011,8 @@ class MySQLDB {
         SUM(CASE WHEN type = 'REFERRAL_BONUS' THEN amount ELSE 0 END) AS referral_spent,
         SUM(CASE WHEN type = 'HOUSE_FEE' THEN amount ELSE 0 END) AS house_commission,
         SUM(CASE WHEN type = 'BOT_ENTRY_FEE' THEN -amount ELSE 0 END) AS bot_entry_fees,
-        SUM(CASE WHEN type = 'BOT_WIN_PAYOUT' THEN amount ELSE 0 END) AS bot_prize_payouts
+        SUM(CASE WHEN type = 'BOT_WIN_PAYOUT' THEN amount ELSE 0 END) AS bot_prize_payouts,
+        SUM(CASE WHEN type = 'EXTERNAL_ACCOUNT_DEPOSIT' THEN amount ELSE 0 END) AS external_deposits
        FROM bingo_transactions`
     );
     const bonusSpent = Number(Number(analytics.bonus_spent || 0).toFixed(2));
@@ -1025,6 +1026,7 @@ class MySQLDB {
       totalHouseCommission: houseCommission,
       totalBotEntryFees: Number(Number(analytics.bot_entry_fees || 0).toFixed(2)),
       totalBotPrizePayouts: Number(Number(analytics.bot_prize_payouts || 0).toFixed(2)),
+      totalExternalDeposits: Number(Number(analytics.external_deposits || 0).toFixed(2)),
       netProfit,
       profitStatus: netProfit >= 0 ? 'Profit' : 'Loss',
       accounts: {
@@ -1068,6 +1070,7 @@ class MySQLDB {
     if (!columns[fromType] || !columns[toType] || fromType === toType) {
       return { ok: false, reason: 'Choose two different valid accounts.' };
     }
+
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) {
       return { ok: false, reason: 'Transfer amount must be greater than zero.' };
@@ -1097,6 +1100,64 @@ class MySQLDB {
     } finally {
       conn.release();
     }
+    const [rows] = await this.pool.query(
+      'SELECT balance, bonus_balance, referral_balance, bot_balance FROM bingo_house WHERE id = 1'
+    );
+    this.houseBalance = Number(rows[0]?.balance || 0);
+    this.bonusAccountBalance = Number(rows[0]?.bonus_balance || 0);
+    this.referralAccountBalance = Number(rows[0]?.referral_balance || 0);
+    this.botBalance = Number(rows[0]?.bot_balance || 0);
+    return { ok: true, accounts: (await this.getAdminAnalytics()).accounts };
+  }
+
+  async depositSystemAccount(toType, amount, externalAccountNumber) {
+    const columns = {
+      house: 'balance',
+      bonus: 'bonus_balance',
+      referral: 'referral_balance',
+      bot: 'bot_balance'
+    };
+    if (!columns[toType]) {
+      return { ok: false, reason: 'Choose a valid destination account.' };
+    }
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      return { ok: false, reason: 'Deposit amount must be greater than zero.' };
+    }
+    const sourceAccount = String(externalAccountNumber || '').trim();
+    if (!sourceAccount || sourceAccount.length > 128) {
+      return { ok: false, reason: 'A valid external account number is required.' };
+    }
+
+    const target = columns[toType];
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query(
+        `UPDATE bingo_house SET ${target} = ${target} + ? WHERE id = 1`,
+        [value]
+      );
+      await conn.query(
+        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, account_number, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          crypto.randomUUID(),
+          'EXTERNAL_ACCOUNT_DEPOSIT',
+          'COMPLETED',
+          value,
+          null,
+          sourceAccount,
+          `External account ${sourceAccount} deposited to ${toType} account`,
+          Date.now()
+        ]
+      );
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+
     const [rows] = await this.pool.query(
       'SELECT balance, bonus_balance, referral_balance, bot_balance FROM bingo_house WHERE id = 1'
     );

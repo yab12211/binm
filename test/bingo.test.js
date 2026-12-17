@@ -1009,6 +1009,7 @@ test('Admin accounts enforce read-only and read-write roles for user management'
   const srv = createBingoServer({
     port: 0,
     initialBalance: 50,
+    accountModificationPassword: 'account-secret',
     botEnabled: false,
     botWinChancePercent: 0,
     registerBonus: 30,
@@ -1071,10 +1072,26 @@ test('Admin accounts enforce read-only and read-write roles for user management'
     });
     assert.equal(forbiddenNumbers.status, 403);
 
+    const wrongNumberPassword = await fetch(`${baseUrl}/api/admin/accounts/numbers`, {
+      method: 'POST',
+      headers: writerHeaders,
+      body: JSON.stringify({
+        house: '100001',
+        specialPassword: 'wrong'
+      })
+    });
+    assert.equal(wrongNumberPassword.status, 401);
+
     const numbers = await fetch(`${baseUrl}/api/admin/accounts/numbers`, {
       method: 'POST',
       headers: writerHeaders,
-      body: JSON.stringify({ house: '100001', bonus: '100001', referral: '200002', bot: '300003' })
+      body: JSON.stringify({
+        house: '100001',
+        bonus: '100001',
+        referral: '200002',
+        bot: '300003',
+        specialPassword: 'account-secret'
+      })
     }).then((r) => r.json());
     assert.equal(numbers.ok, true);
     assert.equal(numbers.accounts.house.accountNumber, '100001');
@@ -1083,11 +1100,53 @@ test('Admin accounts enforce read-only and read-write roles for user management'
     const transfer = await fetch(`${baseUrl}/api/admin/accounts/transfer`, {
       method: 'POST',
       headers: writerHeaders,
-      body: JSON.stringify({ from: 'bonus', to: 'house', amount: 50 })
+      body: JSON.stringify({
+        from: 'bonus',
+        to: 'house',
+        amount: 50,
+        specialPassword: 'account-secret'
+      })
     }).then((r) => r.json());
     assert.equal(transfer.ok, true);
     assert.equal(transfer.accounts.bonus.balance, 99920);
     assert.equal(transfer.accounts.house.balance, 50);
+
+    const wrongTransferPassword = await fetch(`${baseUrl}/api/admin/accounts/transfer`, {
+      method: 'POST',
+      headers: writerHeaders,
+      body: JSON.stringify({
+        from: 'bonus',
+        to: 'house',
+        amount: 10,
+        specialPassword: 'wrong'
+      })
+    });
+    assert.equal(wrongTransferPassword.status, 401);
+
+    const wrongPassword = await fetch(`${baseUrl}/api/admin/accounts/deposit`, {
+      method: 'POST',
+      headers: writerHeaders,
+      body: JSON.stringify({
+        to: 'house',
+        amount: 25,
+        externalAccountNumber: 'EXT-123',
+        specialPassword: 'wrong'
+      })
+    });
+    assert.equal(wrongPassword.status, 401);
+
+    const externalDeposit = await fetch(`${baseUrl}/api/admin/accounts/deposit`, {
+      method: 'POST',
+      headers: writerHeaders,
+      body: JSON.stringify({
+        to: 'house',
+        amount: 25,
+        externalAccountNumber: 'EXT-123',
+        specialPassword: 'account-secret'
+      })
+    }).then((r) => r.json());
+    assert.equal(externalDeposit.ok, true);
+    assert.equal(externalDeposit.accounts.house.balance, 75);
 
     const forbiddenSettingsChange = await fetch(`${baseUrl}/api/admin/settings`, {
       method: 'PUT',

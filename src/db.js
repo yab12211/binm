@@ -556,6 +556,7 @@ class InMemoryDB {
     const houseCommission = sum('HOUSE_FEE');
     const botEntryFees = Math.abs(sum('BOT_ENTRY_FEE'));
     const botPrizePayouts = sum('BOT_WIN_PAYOUT');
+    const externalDeposits = sum('EXTERNAL_ACCOUNT_DEPOSIT');
     const netProfit = Number((houseCommission - bonusSpent - referralSpent).toFixed(2));
     return {
       ...this.getAdminStats(),
@@ -564,6 +565,7 @@ class InMemoryDB {
       totalHouseCommission: houseCommission,
       totalBotEntryFees: botEntryFees,
       totalBotPrizePayouts: botPrizePayouts,
+      totalExternalDeposits: externalDeposits,
       netProfit,
       profitStatus: netProfit >= 0 ? 'Profit' : 'Loss',
       accounts: {
@@ -598,6 +600,7 @@ class InMemoryDB {
     if (!balances[fromType] || !balances[toType] || fromType === toType) {
       return { ok: false, reason: 'Choose two different valid accounts.' };
     }
+
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) {
       return { ok: false, reason: 'Transfer amount must be greater than zero.' };
@@ -614,6 +617,40 @@ class InMemoryDB {
       value,
       null,
       `Transfer from ${fromType} account to ${toType} account`
+    );
+    return {
+      ok: true,
+      accounts: this.getAdminAnalytics().accounts
+    };
+  }
+
+  depositSystemAccount(toType, amount, externalAccountNumber) {
+    const balances = {
+      house: 'houseBalance',
+      bonus: 'bonusAccountBalance',
+      referral: 'referralAccountBalance',
+      bot: 'botBalance'
+    };
+    if (!balances[toType]) {
+      return { ok: false, reason: 'Choose a valid destination account.' };
+    }
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      return { ok: false, reason: 'Deposit amount must be greater than zero.' };
+    }
+    const sourceAccount = String(externalAccountNumber || '').trim();
+    if (!sourceAccount || sourceAccount.length > 128) {
+      return { ok: false, reason: 'A valid external account number is required.' };
+    }
+
+    const targetKey = balances[toType];
+    this[targetKey] = Number((this[targetKey] + value).toFixed(2));
+    this.recordTx(
+      'EXTERNAL_ACCOUNT_DEPOSIT',
+      value,
+      null,
+      `External account ${sourceAccount} deposited to ${toType} account`,
+      { accountNumber: sourceAccount }
     );
     return {
       ok: true,

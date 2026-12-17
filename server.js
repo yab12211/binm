@@ -197,6 +197,9 @@ function createBingoServer(options = {}) {
   });
 
   const adminSecret = options.adminSecret ?? (process.env.ADMIN_SECRET || '');
+  const accountModificationPassword =
+    options.accountModificationPassword ??
+    (process.env.ACCOUNT_MODIFICATION_PASSWORD || '');
   const configuredAdmins = options.adminUsers ?? process.env.ADMIN_USERS_JSON ?? '';
   let adminUsers;
   try {
@@ -307,8 +310,31 @@ function createBingoServer(options = {}) {
       if (req.admin.role !== 'read-write') {
         return res.status(403).json({ ok: false, reason: 'Read-write admin access is required.' });
       }
+
       return next();
     });
+  }
+
+  function requireAccountPassword(req, res, next) {
+    if (!accountModificationPassword) {
+      return res.status(503).json({
+        ok: false,
+        reason: 'Account modification password is not configured.'
+      });
+    }
+    const provided = String(req.body?.specialPassword || '');
+    const expected = Buffer.from(accountModificationPassword, 'utf8');
+    const supplied = Buffer.from(provided, 'utf8');
+    if (
+      supplied.length !== expected.length ||
+      !crypto.timingSafeEqual(supplied, expected)
+    ) {
+      return res.status(401).json({
+        ok: false,
+        reason: 'Invalid account modification password.'
+      });
+    }
+    return next();
   }
 
   function safeStringEqual(left, right) {
@@ -399,7 +425,7 @@ function createBingoServer(options = {}) {
     return res.json({ ok: true, analytics: await db.getAdminAnalytics() });
   });
 
-  app.post('/api/admin/accounts/numbers', requireAdminWrite, async (req, res) => {
+  app.post('/api/admin/accounts/numbers', requireAdminWrite, requireAccountPassword, async (req, res) => {
     if (typeof db.saveSystemAccountNumbers !== 'function') {
       return res.status(503).json({ ok: false, reason: 'Account storage is unavailable.' });
     }
@@ -408,7 +434,7 @@ function createBingoServer(options = {}) {
     return res.json(result);
   });
 
-  app.post('/api/admin/accounts/transfer', requireAdminWrite, async (req, res) => {
+  app.post('/api/admin/accounts/transfer', requireAdminWrite, requireAccountPassword, async (req, res) => {
     if (typeof db.transferSystemBalance !== 'function') {
       return res.status(503).json({ ok: false, reason: 'Account transfer is unavailable.' });
     }
@@ -416,6 +442,19 @@ function createBingoServer(options = {}) {
       req.body?.from,
       req.body?.to,
       req.body?.amount
+    );
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
+  app.post('/api/admin/accounts/deposit', requireAdminWrite, requireAccountPassword, async (req, res) => {
+    if (typeof db.depositSystemAccount !== 'function') {
+      return res.status(503).json({ ok: false, reason: 'External account deposit is unavailable.' });
+    }
+    const result = await db.depositSystemAccount(
+      req.body?.to,
+      req.body?.amount,
+      req.body?.externalAccountNumber
     );
     if (!result.ok) return res.status(400).json(result);
     return res.json(result);

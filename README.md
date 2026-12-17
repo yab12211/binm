@@ -26,6 +26,8 @@ The system uses separate house, bonus, referral, and bot accounts. `BONUS_ACCOUN
 
 The admin Analytics page shows deposits, withdrawals, winner payouts, house commission, bonus/referral spending, bot entry fees/prizes, net profit, and profit/loss status. Read-write admins can attach account numbers to each system account and transfer funds between accounts. Account numbers are not unique, so the same number can be assigned to multiple account types.
 
+Set `ACCOUNT_MODIFICATION_PASSWORD` in deployment secrets. Every account-number change, internal account transfer, and external-account deposit requires this special password in an admin popup. The password is never returned by the API.
+
 When the bot wins, its prize is added to the persistent house bot balance, while the round's house cut remains in the regular house balance. Both balances are shown in the admin dashboard.
 
 Database credentials, admin credentials, Telegram bot tokens, and deposit verification/account credentials remain deployment-only and are not exposed in the admin settings API.
