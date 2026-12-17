@@ -54,13 +54,9 @@ async function recognizeTransactionText(screenshot) {
 //   return null;
 // }
 function extractTransactionNumber(text) {
-  const match = text.match(
-    /Transaction\s*Number\s*:\s*([A-Z0-9-]+)/i
-  );
-
-  return match ? match[1].trim() : null;
+  const match = text.match(/\bDL[A-Z0-9]{8}\b/i);
+  return match ? match[0].toUpperCase() : null;
 }
-
 async function validateDeposit({
   screenshot = null,
   transactionNumber = null,
