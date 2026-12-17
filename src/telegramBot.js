@@ -297,19 +297,12 @@ class TelegramBingoBot {
       userId
     });
     if (!check || !check.valid) {
-      const waitingState = this.chatStates.get(chatId);
-      if (
-        waitingState?.flow === 'DEPOSIT' &&
-        waitingState.step === 'WAITING' &&
-        waitingState.data.jobId === jobId
-      ) {
-        this.chatStates.delete(chatId);
-        await this.showMainMenu(
-          chatId,
-          tgId,
-          `❌ Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}\nPlease check your receipt details and try again.`
-        );
-      }
+      await this.notifyDepositResult(
+        chatId,
+        tgId,
+        jobId,
+        `❌ Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}\nPlease check your receipt details and try again.`
+      );
       return;
     }
 
@@ -321,19 +314,25 @@ class TelegramBingoBot {
       );
     }
     if (!dep.ok) {
-      const waitingState = this.chatStates.get(chatId);
-      if (
-        waitingState?.flow === 'DEPOSIT' &&
-        waitingState.step === 'WAITING' &&
-        waitingState.data.jobId === jobId
-      ) {
-        this.chatStates.delete(chatId);
-        await this.showMainMenu(chatId, tgId, `❌ Deposit failed: ${dep.reason}`);
-      }
+      await this.notifyDepositResult(
+        chatId,
+        tgId,
+        jobId,
+        `❌ Deposit failed: ${dep.reason}`
+      );
       return;
     }
 
     this.onBalanceUpdated();
+    await this.notifyDepositResult(
+      chatId,
+      tgId,
+      jobId,
+      `✅ <b>Deposit Approved!</b>\nAdded: <b>${check.amount.toFixed(2)} ETB</b>\nNew Cash Balance: <b>${dep.balance.toFixed(2)} ETB</b>`
+    );
+  }
+
+  async notifyDepositResult(chatId, tgId, jobId, message) {
     const waitingState = this.chatStates.get(chatId);
     if (
       waitingState?.flow === 'DEPOSIT' &&
@@ -341,12 +340,10 @@ class TelegramBingoBot {
       waitingState.data.jobId === jobId
     ) {
       this.chatStates.delete(chatId);
-      await this.showMainMenu(
-        chatId,
-        tgId,
-        `✅ <b>Deposit Approved!</b>\nAdded: <b>${check.amount.toFixed(2)} ETB</b>\nNew Cash Balance: <b>${dep.balance.toFixed(2)} ETB</b>`
-      );
+      await this.showMainMenu(chatId, tgId, message);
+      return;
     }
+    await this.sendMessage(chatId, message);
   }
 
   async handleMessage(msg) {
@@ -682,19 +679,12 @@ if (text === '🎮 Play') {
           jobId
         }).catch(async (error) => {
           console.error('Telegram deposit validation error:', error.message);
-          const waitingState = this.chatStates.get(chatId);
-          if (
-            waitingState?.flow === 'DEPOSIT' &&
-            waitingState.step === 'WAITING' &&
-            waitingState.data.jobId === jobId
-          ) {
-            this.chatStates.delete(chatId);
-            await this.showMainMenu(
-              chatId,
-              tgId,
-              `❌ Deposit validation failed: ${escapeHtml(error.message)}`
-            );
-          }
+          await this.notifyDepositResult(
+            chatId,
+            tgId,
+            jobId,
+            `❌ Deposit validation failed: ${escapeHtml(error.message)}`
+          );
         });
         return;
       }

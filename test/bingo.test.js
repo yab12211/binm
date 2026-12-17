@@ -609,6 +609,7 @@ test('Telegram Main Menu remains responsive while deposit validation is pending'
   let resolveValidation;
   const depositCalls = [];
   const menuMessages = [];
+  const directMessages = [];
   const bot = new TelegramBingoBot({
     token: 'test-token',
     db: {
@@ -622,7 +623,9 @@ test('Telegram Main Menu remains responsive while deposit validation is pending'
       resolveValidation = resolve;
     })
   });
-  bot.sendMessage = async () => {};
+  bot.sendMessage = async (_chatId, message) => {
+    directMessages.push(message);
+  };
   bot.showMainMenu = async (_chatId, _telegramId, message) => {
     menuMessages.push(message);
   };
@@ -657,6 +660,8 @@ test('Telegram Main Menu remains responsive while deposit validation is pending'
 
   assert.equal(depositCalls.length, 1);
   assert.deepEqual(menuMessages, ['Choose an option from the main menu below.']);
+  assert.equal(directMessages.length, 2);
+  assert.match(directMessages[1], /Deposit Approved!/i);
 });
 
 test('Telegram deposit prompts explain transaction-number verification benefits', async () => {
