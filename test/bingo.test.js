@@ -596,6 +596,7 @@ test('Telegram deposits pass a typed transaction number to validation without do
   assert.equal(validationCalls[0].transactionNumber, 'TXN123456789');
   assert.equal(validationCalls[0].screenshot, null);
   assert.match(messages[0].text, /take up to .*3 minutes/i);
+  assert.match(messages[0].text, /send you a notification once validation is complete/i);
   assert.deepEqual(messages[0].replyMarkup.keyboard, [[{ text: '🏠 Main Menu' }]]);
   assert.deepEqual(depositCalls[0], {
     userId: 'user-id',
@@ -896,8 +897,11 @@ test('Telegram deposit skip tells users to wait and validation failures ask them
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.match(messages[0], /take up to .*3 minutes/i);
+  assert.match(messages[0], /send you a notification once validation is complete/i);
   assert.match(messages[1], /validation failed/i);
   assert.match(messages[1], /try again/i);
+  assert.match(messages[1], /contact support for assistance/i);
+  assert.match(messages[1], /@support/i);
 });
 
 test('createDatabaseFromEnv selects InMemoryDB by default and MySQLDB when configured', () => {

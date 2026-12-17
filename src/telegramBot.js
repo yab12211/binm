@@ -301,7 +301,9 @@ class TelegramBingoBot {
         chatId,
         tgId,
         jobId,
-        `❌ Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}\nPlease check your receipt details and try again.`
+        this.depositFailureMessage(
+          `Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}\nPlease check your receipt details and try again.`
+        )
       );
       return;
     }
@@ -318,7 +320,7 @@ class TelegramBingoBot {
         chatId,
         tgId,
         jobId,
-        `❌ Deposit failed: ${dep.reason}`
+        this.depositFailureMessage(`Deposit failed: ${dep.reason}`)
       );
       return;
     }
@@ -344,6 +346,10 @@ class TelegramBingoBot {
       return;
     }
     await this.sendMessage(chatId, message);
+  }
+
+  depositFailureMessage(reason) {
+    return `❌ ${reason}\n\nPlease contact support for assistance: ${escapeHtml(this.supportContact)}`;
   }
 
   async handleMessage(msg) {
@@ -661,7 +667,7 @@ if (text === '🎮 Play') {
 
         await this.sendMessage(
           chatId,
-          '⏳ This may take up to <b>3 minutes</b> while we verify your deposit. You can tap <b>🏠 Main Menu</b> to return.',
+          '⏳ This may take up to <b>3 minutes</b> while we verify your deposit. We will send you a notification once validation is complete. You can tap <b>🏠 Main Menu</b> to return.',
           {
             keyboard: [[{ text: '🏠 Main Menu' }]],
             resize_keyboard: true
@@ -683,7 +689,9 @@ if (text === '🎮 Play') {
             chatId,
             tgId,
             jobId,
-            `❌ Deposit validation failed: ${escapeHtml(error.message)}`
+            this.depositFailureMessage(
+              `Deposit validation failed: ${escapeHtml(error.message)}`
+            )
           );
         });
         return;
