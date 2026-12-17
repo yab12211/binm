@@ -22,6 +22,12 @@ function readNumberEnv(name, fallback) {
   return Number.isFinite(num) ? num : fallback;
 }
 
+function readBooleanEnv(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(String(raw).trim().toLowerCase());
+}
+
 function getEnvironmentSettings(options = {}) {
   const houseFeeRate = options.houseFeeRate ??
     (process.env.HOUSE_CUT_PERCENT !== undefined && process.env.HOUSE_CUT_PERCENT !== ''
@@ -53,6 +59,7 @@ function getEnvironmentSettings(options = {}) {
     waitingSeconds: options.waitingSeconds ?? selectionDurationMs / 1000,
     callOutSeconds: options.callOutSeconds ?? drawIntervalMs / 1000,
     winnerScreenSeconds: options.winnerScreenSeconds ?? resetDelayMs / 1000,
+    botEnabled: options.botEnabled ?? readBooleanEnv('BOT_ENABLED', true),
     botWinChancePercent: options.botWinChancePercent ??
       readNumberEnv('BOT_WIN_CHANCE_PERCENT', 100),
     appName: options.appName ?? process.env.APP_NAME ?? 'Bingo 75',
@@ -86,6 +93,9 @@ function normalizeRuntimeSettings(input, current) {
     winnerScreenSeconds: { min: 0.01, max: 3600 },
     botWinChancePercent: { min: 0, max: 100 }
   };
+  const booleanRules = {
+    botEnabled: {}
+  };
   const stringRules = {
     appName: { min: 1, max: 64 },
     supportContact: { max: 250 },
@@ -94,7 +104,11 @@ function normalizeRuntimeSettings(input, current) {
     telegramBotUsername: { max: 64 },
     depositValidationApiUrl: { max: 500, url: 'https' }
   };
-  const allowedKeys = new Set([...Object.keys(numberRules), ...Object.keys(stringRules)]);
+  const allowedKeys = new Set([
+    ...Object.keys(numberRules),
+    ...Object.keys(booleanRules),
+    ...Object.keys(stringRules)
+  ]);
   const unknownKey = Object.keys(input).find((key) => !allowedKeys.has(key));
   if (unknownKey) throw new Error(`Setting "${unknownKey}" cannot be changed here.`);
 
@@ -103,6 +117,7 @@ function normalizeRuntimeSettings(input, current) {
     if (typeof input[key] === 'boolean' || String(input[key]).trim() === '') {
       throw new Error(`${key} must be a number.`);
     }
+
     const value = Number(input[key]);
     if (
       !Number.isFinite(value) ||
@@ -113,6 +128,14 @@ function normalizeRuntimeSettings(input, current) {
       throw new Error(`${key} must be between ${rule.min} and ${rule.max}${rule.integer ? ' (whole number)' : ''}.`);
     }
     next[key] = value;
+  }
+
+  for (const key of Object.keys(booleanRules)) {
+    if (!Object.hasOwn(input, key)) continue;
+    if (typeof input[key] !== 'boolean') {
+      throw new Error(`${key} must be true or false.`);
+    }
+    next[key] = input[key];
   }
 
   for (const [key, rule] of Object.entries(stringRules)) {
@@ -158,6 +181,7 @@ function createBingoServer(options = {}) {
     selectionDurationMs: runtimeSettings.waitingSeconds * 1000,
     drawIntervalMs: runtimeSettings.callOutSeconds * 1000,
     resetDelayMs: runtimeSettings.winnerScreenSeconds * 1000,
+    botEnabled: runtimeSettings.botEnabled,
     botWinChancePercent: runtimeSettings.botWinChancePercent
   });
 
@@ -245,6 +269,7 @@ function createBingoServer(options = {}) {
       selectionDurationMs: settings.waitingSeconds * 1000,
       drawIntervalMs: settings.callOutSeconds * 1000,
       resetDelayMs: settings.winnerScreenSeconds * 1000,
+      botEnabled: settings.botEnabled,
       botWinChancePercent: settings.botWinChancePercent
     }, { deferUntilNextRound: !startup });
   }

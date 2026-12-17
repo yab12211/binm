@@ -325,7 +325,10 @@
     const form = $('settingsForm');
     for (const [key, value] of Object.entries(data.settings)) {
       const field = form.elements.namedItem(key);
-      if (field) field.value = value;
+      if (field) {
+        if (field.type === 'checkbox') field.checked = Boolean(value);
+        else field.value = value;
+      }
     }
     const appName = data.settings.appName || 'Bingo 75';
     document.title = `${appName} — Admin`;
@@ -446,6 +449,9 @@
     event.preventDefault();
     const form = event.currentTarget;
     const settings = Object.fromEntries(new FormData(form).entries());
+    for (const field of form.querySelectorAll('input[type="checkbox"]')) {
+      settings[field.name] = field.checked;
+    }
     for (const field of form.querySelectorAll('input[type="number"]')) {
       settings[field.name] = Number(field.value);
     }
@@ -455,7 +461,10 @@
       const data = await api('/api/admin/settings', { method: 'PUT', body: settings });
       for (const [key, value] of Object.entries(data.settings)) {
         const field = form.elements.namedItem(key);
-        if (field) field.value = value;
+        if (field) {
+          if (field.type === 'checkbox') field.checked = Boolean(value);
+          else field.value = value;
+        }
       }
       $('settingsStatus').textContent = data.pendingGameChanges
         ? 'Settings saved. Game-rule changes will take effect next round.'

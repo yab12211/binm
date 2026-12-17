@@ -11,6 +11,7 @@ const PHASES = {
 };
 
 const BOT_PLAYER_ID = 'system-bot-player';
+const BOT_NAME_PREFIXES = ['Nova', 'Leo', 'Maya', 'Zara', 'Niko', 'Luna', 'Ari', 'Sami'];
 
 class GameManager extends EventEmitter {
   constructor(options = {}) {
@@ -24,6 +25,7 @@ class GameManager extends EventEmitter {
     this.selectionDurationMs = options.selectionDurationMs ?? 60_000; // 1 minute
     this.drawIntervalMs = options.drawIntervalMs ?? 3_000; // 3 seconds
     this.resetDelayMs = options.resetDelayMs ?? 10_000; // 10 seconds post-winner
+    this.botEnabled = options.botEnabled ?? false;
     this.botWinChancePercent = options.botWinChancePercent ?? 0;
 
     this.roundNumber = 0;
@@ -115,7 +117,10 @@ class GameManager extends EventEmitter {
     if (!deferUntilNextRound || canApplyNow) {
       Object.assign(this, settings);
       this.pendingSettings = null;
-      if (Object.hasOwn(settings, 'botWinChancePercent')) {
+      if (
+        Object.hasOwn(settings, 'botEnabled') ||
+        Object.hasOwn(settings, 'botWinChancePercent')
+      ) {
         this.ensureBotPlayer();
       }
       if (canApplyNow && this.cards.length !== this.cardCount) {
@@ -191,7 +196,7 @@ class GameManager extends EventEmitter {
   }
 
   ensureBotPlayer() {
-    if (this.botWinChancePercent <= 0) {
+    if (!this.botEnabled) {
       const bot = this.players.get(BOT_PLAYER_ID);
       if (bot && bot.cardId !== null) {
         this.cardClaims.delete(bot.cardId);
@@ -204,7 +209,7 @@ class GameManager extends EventEmitter {
     if (!bot) {
       bot = {
         id: BOT_PLAYER_ID,
-        name: 'Bot',
+        name: '',
         cardId: null,
         nextRoundCardId: null,
         connected: true,
@@ -215,6 +220,9 @@ class GameManager extends EventEmitter {
     } else {
       bot.connected = true;
     }
+
+    const prefix = BOT_NAME_PREFIXES[Math.floor(Math.random() * BOT_NAME_PREFIXES.length)];
+    bot.name = `${prefix}${Math.floor(100 + Math.random() * 900)}`;
 
     if (bot.cardId !== null) {
       this.cardClaims.delete(bot.cardId);
@@ -787,6 +795,7 @@ class GameManager extends EventEmitter {
         selectionDurationMs: this.selectionDurationMs,
         drawIntervalMs: this.drawIntervalMs,
         resetDelayMs: this.resetDelayMs,
+        botEnabled: this.botEnabled,
         botWinChancePercent: this.botWinChancePercent
       },
       pot,
