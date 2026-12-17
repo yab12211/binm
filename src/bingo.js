@@ -86,7 +86,7 @@ function formatBall(num) {
 
 /**
  * Validates whether a card has at least one complete Bingo line
- * (any of 5 rows, 5 columns, or 2 diagonals) using only numbers in `drawnNumbers`.
+ * (any of 5 rows, 5 columns, 2 diagonals, or 4 corners) using only numbers in `drawnNumbers`.
  * The center 'FREE' cell [2][2] is always considered matched.
  */
 function validateBingo(card, drawnNumbers) {
@@ -159,6 +159,12 @@ function validateBingo(card, drawnNumbers) {
   }
   if (antiOk) {
     return { valid: true, winningLine: 'Diagonal (TR-BL)', winningCells: antiDiag };
+  }
+
+  // Check the four corners
+  const corners = [[0, 0], [0, 4], [4, 0], [4, 4]];
+  if (corners.every(([r, c]) => isCellMatched(r, c))) {
+    return { valid: true, winningLine: 'Four Corners', winningCells: corners };
   }
 
   return { valid: false, winningLine: null, winningCells: null };

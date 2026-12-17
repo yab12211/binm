@@ -58,7 +58,7 @@ test('generates 100 unique valid 5x5 Bingo cards', () => {
   }
 });
 
-test('validateBingo verifies rows, columns, diagonals (with FREE), and rejects incomplete lines', () => {
+test('validateBingo verifies rows, columns, diagonals, four corners (with FREE), and rejects incomplete lines', () => {
   const [card] = generateCards(1);
 
   const partialRow = new Set([card.grid[0][0], card.grid[0][1], card.grid[0][2], card.grid[0][3]]);
@@ -79,6 +79,24 @@ test('validateBingo verifies rows, columns, diagonals (with FREE), and rejects i
   const diagRes = validateBingo(card, antiDiag);
   assert.equal(diagRes.valid, true);
   assert.equal(diagRes.winningLine, 'Diagonal (TR-BL)');
+
+  const fourCorners = new Set([
+    card.grid[0][0],
+    card.grid[0][4],
+    card.grid[4][0],
+    card.grid[4][4]
+  ]);
+  const cornersRes = validateBingo(card, fourCorners);
+  assert.equal(cornersRes.valid, true);
+  assert.equal(cornersRes.winningLine, 'Four Corners');
+  assert.equal(cornersRes.winningCells.length, 4);
+
+  const incompleteCorners = new Set([
+    card.grid[0][0],
+    card.grid[0][4],
+    card.grid[4][0]
+  ]);
+  assert.equal(validateBingo(card, incompleteCorners).valid, false);
 });
 
 test('InMemoryDB handles registration bonus, login, deposits, and withdrawals', () => {

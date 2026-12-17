@@ -165,7 +165,7 @@ class TelegramBingoBot {
     return this.sendPhoto(
       chatId,
       photo,
-      '🎯 <b>Winning Pattern</b>\nA complete row, column, or diagonal wins.'
+      '🎯 <b>Winning Pattern</b>\nA complete row, column, diagonal, or four corners wins.'
     );
   }
 
