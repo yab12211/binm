@@ -403,14 +403,17 @@ class TelegramBingoBot {
       userId
     });
     if (!check || !check.valid) {
-      await this.notifyDepositResult(
+      await this.handleDepositValidationFailure({
         chatId,
         tgId,
         jobId,
-        this.depositFailureMessage(
-          escapeHtml(check?.reason || 'Invalid receipt')
-        )
-      );
+        reason: check?.reason || 'Invalid receipt',
+        transactionNumber,
+        userId,
+        amount,
+        screenshotRef,
+        screenshotFileId
+      });
       return;
     }
 
@@ -421,6 +424,7 @@ class TelegramBingoBot {
         `🎉 Your referral made their first deposit. ${dep.referralReward.amount.toFixed(2)} ETB has been added to your bonus balance.`
       );
     }
+
     if (!dep.ok) {
       await this.notifyDepositResult(
         chatId,
@@ -437,6 +441,51 @@ class TelegramBingoBot {
       tgId,
       jobId,
       `✅ <b>Deposit Approved!</b>\nAdded: <b>${check.amount.toFixed(2)} ETB</b>\nNew Cash Balance: <b>${dep.balance.toFixed(2)} ETB</b>`
+    );
+  }
+
+  async handleDepositValidationFailure({
+    chatId,
+    tgId,
+    jobId,
+    reason,
+    transactionNumber,
+    userId,
+    amount,
+    screenshotRef,
+    screenshotFileId
+  }) {
+    const waitingState = this.chatStates.get(chatId);
+    const isWaitingForJob =
+      waitingState?.flow === 'DEPOSIT' &&
+      waitingState.step === 'WAITING' &&
+      waitingState.data.jobId === jobId;
+
+    if (!transactionNumber && isWaitingForJob) {
+      this.chatStates.set(chatId, {
+        flow: 'DEPOSIT',
+        step: 'TX_ID',
+        data: {
+          userId,
+          amount,
+          screenshotRef,
+          screenshotFileId,
+          manualRequired: true
+        }
+      });
+      await this.sendMessage(
+        chatId,
+        `❌ ${escapeHtml(reason)}\n\nPlease try again by manually entering the <b>Transaction Number</b> from your receipt.`,
+        { keyboard: [[{ text: '❌ Cancel' }]], resize_keyboard: true }
+      );
+      return;
+    }
+
+    await this.notifyDepositResult(
+      chatId,
+      tgId,
+      jobId,
+      this.depositFailureMessage(escapeHtml(reason))
     );
   }
 
@@ -734,8 +783,12 @@ if (text === '🎮 Play') {
     if (state.flow === 'DEPOSIT') {
       if (state.step === 'AMOUNT') {
         const amt = Number(text);
-        if (!Number.isFinite(amt) || amt <= 0 || amt > 100000) {
-          await this.sendMessage(chatId, 'Please enter a valid positive amount (1 - 100,000 ETB):');
+        const minDeposit = Number(this.db?.minDeposit ?? 1);
+        if (!Number.isFinite(amt) || amt < minDeposit || amt > 100000) {
+          await this.sendMessage(
+            chatId,
+            `Please enter a deposit amount from ${minDeposit.toFixed(2)} to 100,000 ETB.`
+          );
           return;
         }
         state.data.amount = amt;
@@ -762,13 +815,26 @@ if (text === '🎮 Play') {
       }
 
       if (state.step === 'TX_ID') {
+        if (state.data.manualRequired && (!text || text.toLowerCase() === 'skip')) {
+          await this.sendMessage(
+            chatId,
+            'Please manually enter the <b>Transaction Number</b> from your receipt.'
+          );
+          return;
+        }
         const transactionNumber = text.toLowerCase() === 'skip' || !text ? null : text.trim();
         const { userId, amount, screenshotRef, screenshotFileId } = state.data;
         const jobId = crypto.randomUUID();
         this.chatStates.set(chatId, {
           flow: 'DEPOSIT',
           step: 'WAITING',
-          data: { jobId }
+          data: {
+            jobId,
+            userId,
+            amount,
+            screenshotRef,
+            screenshotFileId
+          }
         });
 
         await this.sendMessage(
@@ -791,14 +857,17 @@ if (text === '🎮 Play') {
           jobId
         }).catch(async (error) => {
           console.error('Telegram deposit validation error:', error.message);
-          await this.notifyDepositResult(
+          await this.handleDepositValidationFailure({
             chatId,
             tgId,
             jobId,
-            this.depositFailureMessage(
-              `Deposit validation failed: ${escapeHtml(error.message)}`
-            )
-          );
+            reason: `Deposit validation failed: ${error.message}`,
+            transactionNumber,
+            userId,
+            amount,
+            screenshotRef,
+            screenshotFileId
+          });
         });
         return;
       }

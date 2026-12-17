@@ -656,6 +656,91 @@ test('Telegram deposits pass a typed transaction number to validation without do
   assert.equal(balanceUpdates, 1);
 });
 
+test('Telegram deposit rejects amounts below the configured minimum', async () => {
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    db: { minDeposit: 20 },
+    validateDeposit: async () => ({ valid: true, amount: 20 })
+  });
+  const messages = [];
+  bot.sendMessage = async (_chatId, text) => { messages.push(text); };
+  bot.chatStates.set(123, {
+    flow: 'DEPOSIT',
+    step: 'AMOUNT',
+    data: { userId: 'user-id' }
+  });
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: '19.99'
+  });
+
+  assert.match(messages[0], /20\.00 to 100,000 ETB/i);
+  assert.equal(bot.chatStates.get(123).step, 'AMOUNT');
+  assert.equal(bot.chatStates.get(123).data.amount, undefined);
+});
+
+test('Telegram deposit validation failure retries with a manually entered transaction number before support', async () => {
+  const validationCalls = [];
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    db: {},
+    supportContact: '@test-support',
+    validateDeposit: async (deposit) => {
+      validationCalls.push(deposit);
+      if (validationCalls.length === 1) {
+        throw new Error('Receipt OCR unavailable');
+      }
+      return { valid: false, reason: 'Transaction number not found' };
+    }
+  });
+  bot.downloadTelegramFile = async () => Buffer.from('receipt');
+  const messages = [];
+  bot.sendMessage = async (_chatId, text, replyMarkup) => {
+    messages.push({ text, replyMarkup });
+  };
+  const menuMessages = [];
+  bot.showMainMenu = async (_chatId, _tgId, text) => {
+    menuMessages.push(text);
+  };
+  bot.chatStates.set(123, {
+    flow: 'DEPOSIT',
+    step: 'TX_ID',
+    data: {
+      userId: 'user-id',
+      amount: 40,
+      screenshotRef: 'tg_photo:receipt-file-id',
+      screenshotFileId: 'receipt-file-id'
+    }
+  });
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: 'Skip'
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(bot.chatStates.get(123).step, 'TX_ID');
+  assert.equal(bot.chatStates.get(123).data.manualRequired, true);
+  assert.match(messages[1].text, /manually entering the .*Transaction Number/i);
+  assert.deepEqual(messages[1].replyMarkup.keyboard, [[{ text: '❌ Cancel' }]]);
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: 'TXN123456789'
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(validationCalls.length, 2);
+  assert.equal(validationCalls[1].transactionNumber, 'TXN123456789');
+  assert.equal(validationCalls[1].screenshot, null);
+  assert.match(menuMessages[0], /Please contact support/i);
+  assert.match(menuMessages[0], /@test-support/i);
+});
+
 test('Telegram Main Menu remains responsive while deposit validation is pending', async () => {
   let resolveValidation;
   const depositCalls = [];
@@ -918,7 +1003,7 @@ test('Telegram instruction button sends the full Amharic game instructions', asy
   assert.match(sentMessages[0], /📝ስለሆነም/);
 });
 
-test('Telegram deposit skip returns the API error reason and support prompt', async () => {
+test('Telegram deposit skip returns the API error reason and asks for a manual transaction number', async () => {
   const bot = new TelegramBingoBot({
     token: 'test-token',
     db: {},
@@ -950,8 +1035,10 @@ test('Telegram deposit skip returns the API error reason and support prompt', as
   assert.match(messages[0], /send you a notification once validation is complete/i);
   assert.match(messages[1], /Receipt could not be verified\./i);
   assert.doesNotMatch(messages[1], /Deposit validation failed/i);
-  assert.match(messages[1], /contact support for assistance/i);
-  assert.match(messages[1], /@support/i);
+  assert.match(messages[1], /manually entering the .*Transaction Number/i);
+  assert.doesNotMatch(messages[1], /contact support for assistance/i);
+  assert.equal(bot.chatStates.get(123).step, 'TX_ID');
+  assert.equal(bot.chatStates.get(123).data.manualRequired, true);
 });
 
 test('createDatabaseFromEnv selects InMemoryDB by default and MySQLDB when configured', () => {
