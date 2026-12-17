@@ -42,6 +42,7 @@
     languageToggleLabel: $('languageToggleLabel'),
     connDot: $('connDot'),
     toastContainer: $('toastContainer'),
+    bingoValidationOverlay: $('bingoValidationOverlay'),
 
     authModal: $('authModal'),
     tgGateTitle: $('tgGateTitle'),
@@ -526,6 +527,7 @@
     button.textContent = claimPending
       ? '⏳ Checking your BINGO...'
       : '⚡ BINGO! CLAIM WIN';
+    toggleClass(els.bingoValidationOverlay, 'hidden', !claimPending);
   }
 
   function resetClaimPending() {
@@ -643,18 +645,6 @@
       );
 
       launchConfetti();
-    }
-
-    if (msg.eventType === 'BINGO_REJECTED' && msg.detail) {
-      if (
-        !gameState.me ||
-        msg.detail.playerId !== gameState.me.id
-      ) {
-        showToast(
-          `${msg.detail.playerName} called BINGO — invalid! Game continues.`,
-          'info'
-        );
-      }
     }
 
     if (

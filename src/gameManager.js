@@ -470,7 +470,6 @@ class GameManager extends EventEmitter {
         `${player.name} (Card #${card.id}) called BINGO — validation failed! Round continues.`,
         'invalid'
       );
-      this.emitUpdate('BINGO_REJECTED', { playerId: player.id, playerName: player.name, cardId: card.id });
       return {
         ok: false,
         reason: 'Validation failed: your card does not yet have a complete row, column, or diagonal of drawn numbers.'

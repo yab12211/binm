@@ -556,6 +556,69 @@ test('Telegram deposit prompts explain transaction-number verification benefits'
   assert.match(messages[0], /faster, more accurate verification/i);
 });
 
+test('Telegram referral response includes a share button for choosing a recipient', async () => {
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    botUsername: 'royal_bingo_bot',
+    db: {
+      getUserByTelegramId: async () => ({ id: 'user-id' }),
+      getReferralInfo: async () => ({
+        referralCode: 'REF123',
+        referralBonus: 10,
+        referralCount: 2,
+        rewardedCount: 1,
+        totalBonusEarned: 10
+      })
+    }
+  });
+  const sentMessages = [];
+  bot.showMainMenu = async () => {};
+  bot.sendMessage = async (_chatId, text, replyMarkup) => {
+    sentMessages.push({ text, replyMarkup });
+  };
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: '🤝 Referral'
+  });
+
+  const shareButton = sentMessages[0].replyMarkup.inline_keyboard[0][0];
+  assert.equal(shareButton.text, '📤 Share Referral Link');
+  assert.match(shareButton.url, /^https:\/\/t\.me\/share\/url\?/);
+  assert.match(decodeURIComponent(shareButton.url), /https:\/\/t\.me\/royal_bingo_bot\?start=REF123/);
+  const patternButton = sentMessages[0].replyMarkup.inline_keyboard[1][0];
+  assert.equal(patternButton.text, '🎯 Winning Pattern');
+  assert.equal(patternButton.callback_data, 'SHOW_WINNING_PATTERN');
+});
+
+test('Telegram pattern button sends the winning-pattern image', async () => {
+  const bot = new TelegramBingoBot({ token: 'test-token', db: {} });
+  const apiCalls = [];
+  const sentPhotos = [];
+  bot.api = async (method, body) => {
+    apiCalls.push({ method, body });
+  };
+  bot.sendWinningPattern = async (chatId) => {
+    sentPhotos.push(chatId);
+  };
+
+  await bot.handleCallbackQuery({
+    id: 'callback-id',
+    data: 'SHOW_WINNING_PATTERN',
+    message: { chat: { id: 123 } }
+  });
+
+  assert.deepEqual(apiCalls[0], {
+    method: 'answerCallbackQuery',
+    body: {
+      callback_query_id: 'callback-id',
+      text: 'Sending the winning pattern...'
+    }
+  });
+  assert.deepEqual(sentPhotos, [123]);
+});
+
 test('Telegram deposit skip tells users to wait and validation failures ask them to retry', async () => {
   const bot = new TelegramBingoBot({
     token: 'test-token',
@@ -930,6 +993,24 @@ test('GameManager records completed rounds without a winner', async () => {
     assert.equal(round.roundNumber, 1);
     assert.equal(round.result, 'NO_WINNER');
     assert.equal(round.finishReason, 'No valid Bingo');
+  } finally {
+    game.destroy();
+  }
+});
+
+test('Rejected Bingo claims do not broadcast a round-wide state event', async () => {
+  const game = new GameManager({ db: new InMemoryDB() });
+  const events = [];
+  game.on('stateChange', ({ eventType }) => events.push(eventType));
+
+  try {
+    game.phase = PHASES.PLAYING;
+    const player = game.registerPlayer({ name: 'Claimant' });
+    player.cardId = 1;
+
+    const result = await game.claimBingo(player.id);
+    assert.equal(result.ok, false);
+    assert.equal(events.includes('BINGO_REJECTED'), false);
   } finally {
     game.destroy();
   }

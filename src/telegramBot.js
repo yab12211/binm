@@ -1,4 +1,6 @@
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { validateDeposit } = require('./depositValidator');
 
 function verifyTelegramWebAppInitData(initData, botToken) {
@@ -109,6 +111,35 @@ class TelegramBingoBot {
     return this.api('sendMessage', payload);
   }
 
+  async sendPhoto(chatId, photo, caption = '') {
+    const form = new FormData();
+    form.append('chat_id', String(chatId));
+    form.append('caption', caption);
+    form.append('parse_mode', 'HTML');
+    form.append('photo', new Blob([photo], { type: 'image/png' }), 'winning-pattern.jpg');
+
+    const response = await this.fetch(
+      `https://api.telegram.org/bot${this.token}/sendPhoto`,
+      { method: 'POST', body: form }
+    );
+    const json = await response.json();
+    if (!json.ok) {
+      throw new Error(`Telegram API sendPhoto failed: ${json.description || 'Unknown error'}`);
+    }
+    return json.result;
+  }
+
+  async sendWinningPattern(chatId) {
+    const photo = await fs.promises.readFile(
+      path.join(__dirname, '..', 'public', 'winning-pattern.jpg')
+    );
+    return this.sendPhoto(
+      chatId,
+      photo,
+      '🎯 <b>Winning Pattern</b>\nA complete row, column, or diagonal wins.'
+    );
+  }
+
   async notifyUser(telegramId, text) {
     if (!this.token || !telegramId) return;
     try {
@@ -167,13 +198,18 @@ class TelegramBingoBot {
         const updates = await this.api('getUpdates', {
           offset: this.offset,
           timeout: 25,
-          allowed_updates: ['message']
+          allowed_updates: ['message', 'callback_query']
         });
         for (const upd of updates || []) {
           this.offset = upd.update_id + 1;
           if (upd.message) {
             await this.handleMessage(upd.message).catch((err) => {
               console.error('Telegram message error:', err.message);
+            });
+          }
+          if (upd.callback_query) {
+            await this.handleCallbackQuery(upd.callback_query).catch((err) => {
+              console.error('Telegram callback error:', err.message);
             });
           }
         }
@@ -183,6 +219,18 @@ class TelegramBingoBot {
         }
       }
     }
+  }
+
+  async handleCallbackQuery(query) {
+    if (query?.data !== 'SHOW_WINNING_PATTERN') return;
+    const chatId = query.message?.chat?.id;
+    if (!chatId) return;
+
+    await this.api('answerCallbackQuery', {
+      callback_query_id: query.id,
+      text: 'Sending the winning pattern...'
+    });
+    await this.sendWinningPattern(chatId);
   }
 
   async handleMessage(msg) {
@@ -220,6 +268,25 @@ class TelegramBingoBot {
         chatId,
         tgId,
         `🤝 <b>Refer a friend</b>\n${linkText}\n\nEarn <b>${info.referralBonus.toFixed(2)} ETB</b> in bonus balance when a friend registers through your link and makes their first deposit.\n\nInvited: <b>${info.referralCount}</b> | Rewarded: <b>${info.rewardedCount}</b>\nReferral bonus earned: <b>${info.totalBonusEarned.toFixed(2)} ETB</b>`
+      );
+      const inlineKeyboard = [];
+      if (link) {
+        const shareUrl =
+          `https://t.me/share/url?url=${encodeURIComponent(link)}&text=` +
+          encodeURIComponent('Join Royal Bingo 75 using my referral link!');
+        inlineKeyboard.push([{
+          text: '📤 Share Referral Link',
+          url: shareUrl
+        }]);
+      }
+      inlineKeyboard.push([{
+        text: '🎯 Winning Pattern',
+        callback_data: 'SHOW_WINNING_PATTERN'
+      }]);
+      await this.sendMessage(
+        chatId,
+        'Choose an option below:',
+        { inline_keyboard: inlineKeyboard }
       );
       return;
     }

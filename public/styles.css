@@ -291,6 +291,54 @@ input:focus {
 .modal-card form { display: flex; flex-direction: column; gap: 11px; margin-top: 16px; }
 .modal-card label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
 
+.bingo-validation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(4, 6, 14, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.bingo-validation-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: min(310px, 90vw);
+  padding: 28px;
+  text-align: center;
+  border: 1px solid var(--border-gold);
+  border-radius: 20px;
+  background: rgba(14, 20, 40, 0.96);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+}
+
+.bingo-validation-card strong {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.25rem;
+}
+
+.bingo-validation-card > span:last-child {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.bingo-validation-spinner {
+  width: 48px;
+  height: 48px;
+  border: 5px solid rgba(255, 255, 255, 0.18);
+  border-top-color: var(--gold-2);
+  border-radius: 50%;
+  animation: bingoValidationSpin 0.75s linear infinite;
+}
+
+@keyframes bingoValidationSpin {
+  to { transform: rotate(360deg); }
+}
+
 .auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
