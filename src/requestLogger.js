@@ -8,6 +8,7 @@ function logExternalRequest({
   label,
   url,
   method = 'GET',
+  requestBody,
   status,
   durationMs,
   error,
@@ -18,6 +19,7 @@ function logExternalRequest({
     label,
     method,
     url: sanitizeExternalUrl(url),
+    requestBody: requestBody ?? null,
     status,
     durationMs
   };

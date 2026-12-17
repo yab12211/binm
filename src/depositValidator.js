@@ -98,6 +98,11 @@ async function validateDeposit({
 
   let response;
   const requestStartedAt = Date.now();
+  const requestBody = JSON.stringify({
+    name: accountName,
+    number: accountNumber,
+    transactionNumber: resolvedTransactionNumber
+  });
   try {
     const authorization = Buffer.from(`${apiUsername}:${apiSecret}`, 'utf8').toString('base64');
     response = await fetchImpl(apiUrl, {
@@ -106,11 +111,7 @@ async function validateDeposit({
         'Content-Type': 'application/json',
         Authorization: `Basic ${authorization}`
       },
-      body: JSON.stringify({
-        name: accountName,
-        number: accountNumber,
-        transactionNumber: resolvedTransactionNumber
-      }),
+      body: requestBody,
       signal: AbortSignal.timeout(timeoutMs)
     });
   } catch (error) {
@@ -118,6 +119,7 @@ async function validateDeposit({
       label: 'DEPOSIT_VALIDATION',
       url: apiUrl,
       method: 'POST',
+      requestBody,
       durationMs: Date.now() - requestStartedAt,
       error: error.message
     });
@@ -132,6 +134,7 @@ async function validateDeposit({
       label: 'DEPOSIT_VALIDATION',
       url: apiUrl,
       method: 'POST',
+      requestBody,
       status: response.status,
       durationMs: Date.now() - requestStartedAt,
       error: error.message
@@ -143,6 +146,7 @@ async function validateDeposit({
     label: 'DEPOSIT_VALIDATION',
     url: apiUrl,
     method: 'POST',
+    requestBody,
     status: response.status,
     durationMs: Date.now() - requestStartedAt,
     response: result

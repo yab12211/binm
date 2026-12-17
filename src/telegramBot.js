@@ -116,6 +116,7 @@ class TelegramBingoBot {
         label: `TELEGRAM_API_${method}`,
         url,
         method: 'POST',
+        requestBody: body,
         status: res.status,
         durationMs: Date.now() - requestStartedAt,
         response: { ok: json.ok, description: json.description }
@@ -129,6 +130,7 @@ class TelegramBingoBot {
         label: `TELEGRAM_API_${method}`,
         url,
         method: 'POST',
+        requestBody: body,
         durationMs: Date.now() - requestStartedAt,
         error: error.message
       });
@@ -151,6 +153,7 @@ class TelegramBingoBot {
       logExternalRequest({
         label: 'TELEGRAM_FILE',
         url,
+        requestBody: null,
         durationMs: Date.now() - requestStartedAt,
         error: error.message
       });
@@ -159,6 +162,7 @@ class TelegramBingoBot {
     logExternalRequest({
       label: 'TELEGRAM_FILE',
       url,
+      requestBody: null,
       status: response.status,
       durationMs: Date.now() - requestStartedAt,
       response: {
@@ -178,6 +182,7 @@ class TelegramBingoBot {
       logExternalRequest({
         label: 'TELEGRAM_FILE',
         url,
+        requestBody: null,
         status: response.status,
         durationMs: Date.now() - requestStartedAt,
         error: error.message
@@ -205,6 +210,16 @@ class TelegramBingoBot {
 
     const url = `https://api.telegram.org/bot${this.token}/sendPhoto`;
     const requestStartedAt = Date.now();
+    const photoEntry = form.get('photo');
+    const requestBody = {
+      chat_id: form.get('chat_id'),
+      caption: form.get('caption'),
+      parse_mode: form.get('parse_mode'),
+      photo: {
+        type: photoEntry?.type,
+        size: photoEntry?.size
+      }
+    };
     let response;
     try {
       response = await this.fetch(url, { method: 'POST', body: form });
@@ -213,6 +228,7 @@ class TelegramBingoBot {
         label: 'TELEGRAM_SEND_PHOTO',
         url,
         method: 'POST',
+        requestBody,
         durationMs: Date.now() - requestStartedAt,
         error: error.message
       });
@@ -226,6 +242,7 @@ class TelegramBingoBot {
         label: 'TELEGRAM_SEND_PHOTO',
         url,
         method: 'POST',
+        requestBody,
         status: response.status,
         durationMs: Date.now() - requestStartedAt,
         error: error.message
@@ -236,6 +253,7 @@ class TelegramBingoBot {
       label: 'TELEGRAM_SEND_PHOTO',
       url,
       method: 'POST',
+      requestBody,
       status: response.status,
       durationMs: Date.now() - requestStartedAt,
       response: { ok: json.ok, description: json.description }
