@@ -1,5 +1,6 @@
 const os = require('node:os');
 const { createWorker } = require('tesseract.js');
+const { logExternalRequest } = require('./requestLogger');
 const englishData = require('@tesseract.js-data/eng');
 
 const DEFAULT_VALIDATION_API_URL = 'https://ethiodv.com.et/verify.php';
@@ -96,6 +97,7 @@ async function validateDeposit({
   }
 
   let response;
+  const requestStartedAt = Date.now();
   try {
     const authorization = Buffer.from(`${apiUsername}:${apiSecret}`, 'utf8').toString('base64');
     response = await fetchImpl(apiUrl, {
@@ -111,16 +113,40 @@ async function validateDeposit({
       }),
       signal: AbortSignal.timeout(timeoutMs)
     });
-  } catch {
+  } catch (error) {
+    logExternalRequest({
+      label: 'DEPOSIT_VALIDATION',
+      url: apiUrl,
+      method: 'POST',
+      durationMs: Date.now() - requestStartedAt,
+      error: error.message
+    });
     return { valid: false, reason: 'Could not reach the deposit validation service.' };
   }
 
   let result;
   try {
     result = await response.json();
-  } catch {
+  } catch (error) {
+    logExternalRequest({
+      label: 'DEPOSIT_VALIDATION',
+      url: apiUrl,
+      method: 'POST',
+      status: response.status,
+      durationMs: Date.now() - requestStartedAt,
+      error: error.message
+    });
     return { valid: false, reason: 'Deposit validation service returned an invalid response.' };
   }
+
+  logExternalRequest({
+    label: 'DEPOSIT_VALIDATION',
+    url: apiUrl,
+    method: 'POST',
+    status: response.status,
+    durationMs: Date.now() - requestStartedAt,
+    response: result
+  });
 
   if (!response.ok) {
     return {

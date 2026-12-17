@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { validateDeposit } = require('./depositValidator');
+const { logExternalRequest } = require('./requestLogger');
 
 const GAME_INSTRUCTIONS = `1 ለመጫወት ወደቦቱ ሲገቡ register የሚለውን በመንካት ስልክ ቁጥሮትን ያጋሩ
 
@@ -102,16 +103,37 @@ class TelegramBingoBot {
 
   async api(method, body = {}) {
     if (!this.token) return null;
-    const res = await this.fetch(`https://api.telegram.org/bot${this.token}/${method}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    const json = await res.json();
-    if (!json.ok) {
-      throw new Error(`Telegram API ${method} failed: ${json.description || 'Unknown error'}`);
+    const url = `https://api.telegram.org/bot${this.token}/${method}`;
+    const requestStartedAt = Date.now();
+    try {
+      const res = await this.fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json();
+      logExternalRequest({
+        label: `TELEGRAM_API_${method}`,
+        url,
+        method: 'POST',
+        status: res.status,
+        durationMs: Date.now() - requestStartedAt,
+        response: { ok: json.ok, description: json.description }
+      });
+      if (!json.ok) {
+        throw new Error(`Telegram API ${method} failed: ${json.description || 'Unknown error'}`);
+      }
+      return json.result;
+    } catch (error) {
+      logExternalRequest({
+        label: `TELEGRAM_API_${method}`,
+        url,
+        method: 'POST',
+        durationMs: Date.now() - requestStartedAt,
+        error: error.message
+      });
+      throw error;
     }
-    return json.result;
   }
 
   async downloadTelegramFile(fileId) {
@@ -120,14 +142,48 @@ class TelegramBingoBot {
       throw new Error('Telegram did not provide a receipt file path.');
     }
 
-    const response = await this.fetch(
-      `https://api.telegram.org/file/bot${this.token}/${encodeURI(file.file_path)}`
-    );
+    const url = `https://api.telegram.org/file/bot${this.token}/${encodeURI(file.file_path)}`;
+    const requestStartedAt = Date.now();
+    let response;
+    try {
+      response = await this.fetch(url);
+    } catch (error) {
+      logExternalRequest({
+        label: 'TELEGRAM_FILE',
+        url,
+        durationMs: Date.now() - requestStartedAt,
+        error: error.message
+      });
+      throw error;
+    }
+    logExternalRequest({
+      label: 'TELEGRAM_FILE',
+      url,
+      status: response.status,
+      durationMs: Date.now() - requestStartedAt,
+      response: {
+        ok: response.ok,
+        contentType: response.headers?.get('content-type'),
+        contentLength: response.headers?.get('content-length')
+      }
+    });
     if (!response.ok) {
       throw new Error('Telegram could not provide the receipt image.');
     }
 
-    const image = Buffer.from(await response.arrayBuffer());
+    let image;
+    try {
+      image = Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+      logExternalRequest({
+        label: 'TELEGRAM_FILE',
+        url,
+        status: response.status,
+        durationMs: Date.now() - requestStartedAt,
+        error: error.message
+      });
+      throw error;
+    }
     if (!image.length || image.length > 5 * 1024 * 1024) {
       throw new Error('Receipt screenshot must be a non-empty image no larger than 5 MB.');
     }
@@ -147,11 +203,43 @@ class TelegramBingoBot {
     form.append('parse_mode', 'HTML');
     form.append('photo', new Blob([photo], { type: 'image/jpeg' }), 'winning-pattern.jpg');
 
-    const response = await this.fetch(
-      `https://api.telegram.org/bot${this.token}/sendPhoto`,
-      { method: 'POST', body: form }
-    );
-    const json = await response.json();
+    const url = `https://api.telegram.org/bot${this.token}/sendPhoto`;
+    const requestStartedAt = Date.now();
+    let response;
+    try {
+      response = await this.fetch(url, { method: 'POST', body: form });
+    } catch (error) {
+      logExternalRequest({
+        label: 'TELEGRAM_SEND_PHOTO',
+        url,
+        method: 'POST',
+        durationMs: Date.now() - requestStartedAt,
+        error: error.message
+      });
+      throw error;
+    }
+    let json;
+    try {
+      json = await response.json();
+    } catch (error) {
+      logExternalRequest({
+        label: 'TELEGRAM_SEND_PHOTO',
+        url,
+        method: 'POST',
+        status: response.status,
+        durationMs: Date.now() - requestStartedAt,
+        error: error.message
+      });
+      throw error;
+    }
+    logExternalRequest({
+      label: 'TELEGRAM_SEND_PHOTO',
+      url,
+      method: 'POST',
+      status: response.status,
+      durationMs: Date.now() - requestStartedAt,
+      response: { ok: json.ok, description: json.description }
+    });
     if (!json.ok) {
       throw new Error(`Telegram API sendPhoto failed: ${json.description || 'Unknown error'}`);
     }
