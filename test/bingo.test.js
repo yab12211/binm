@@ -512,6 +512,31 @@ test('deposit validation extracts a labeled transaction number and forwards API 
   });
 });
 
+test('deposit validation forwards the API message from an HTTP error response', async () => {
+  const result = await validateDeposit({
+    transactionNumber: 'DL12345678',
+    env: {
+      DEPOSIT_ACCOUNT_NAME: 'Merchant Account',
+      DEPOSIT_ACCOUNT_NUMBER: '0912345678',
+      DEPOSIT_VALIDATION_USERNAME: 'verify-user',
+      DEPOSIT_VALIDATION_SECRET: 'verify-secret'
+    },
+    fetchImpl: async () => ({
+      ok: false,
+      json: async () => ({
+        success: false,
+        code: 'INVALID_TRANSACTION_NUMBER',
+        message: 'Transaction number must start with DL and be exactly 10 characters long.'
+      })
+    })
+  });
+
+  assert.deepEqual(result, {
+    valid: false,
+    reason: 'Transaction number must start with DL and be exactly 10 characters long.'
+  });
+});
+
 test('transaction number extraction requires a transaction label', () => {
   assert.equal(
     extractTransactionNumber('Payment complete\nTransaction ID: TXN987654321'),

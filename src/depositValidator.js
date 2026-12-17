@@ -125,8 +125,10 @@ async function validateDeposit({
   if (!response.ok) {
     return {
       valid: false,
-      reason: typeof result?.reason === 'string' && result.reason
-        ? result.reason
+      reason: typeof result?.message === 'string' && result.message
+        ? result.message
+        : typeof result?.reason === 'string' && result.reason
+          ? result.reason
         : 'Deposit validation service rejected the request.'
     };
   }
@@ -155,8 +157,10 @@ async function validateDeposit({
   if (result?.success === false) {
     return {
       valid: false,
-      reason: typeof result.reason === 'string' && result.reason
-        ? result.reason
+      reason: typeof result.message === 'string' && result.message
+        ? result.message
+        : typeof result.reason === 'string' && result.reason
+          ? result.reason
         : 'Transaction validation failed.'
     };
   }
