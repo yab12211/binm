@@ -62,7 +62,7 @@ async function validateDeposit({
   env = process.env,
   ocr = recognizeTransactionText,
   fetchImpl = fetch,
-  timeoutMs = 10000
+  timeoutMs = 120000
 } = {}) {
   const accountName = env.DEPOSIT_ACCOUNT_NAME;
   const accountNumber = env.DEPOSIT_ACCOUNT_NUMBER;
