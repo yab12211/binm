@@ -134,11 +134,6 @@
             <strong id="potEntryFee">10 ETB</strong>
           </div> -->
 
-          <div class="pot-item">
-            <span class="pot-label">Players Ready</span>
-            <strong id="potPlayers"> </strong>
-          </div>
-
           <div class="pot-item highlight">
             <span class="pot-label">🏆 Prize</span>
             <strong id="potPrize">0.00 ETB</strong>
@@ -147,25 +142,13 @@
 
         <div id="selectionView" class="view-section">
           <div class="selection-hero">
-            <div class="selection-info">
+            <div id="selectionInfo" class="selection-info">
               <h2 id="selectionHeading">Choose Your Lucky Card </h2>
               <p id="selectionSubtext">
                 Pick any card for 10 ETB. The 1-minute countdown starts once at least 2 players claim cards.
               </p>
             </div>
 
-            <div class="selection-actions">
-              <div id="mySelectedSummary" class="selected-summary empty">
-                No card selected
-              </div>
-
-              <div class="action-buttons">
-                <button id="randomCardBtn" class="btn btn-gold" type="button">🎲 Quick Pick</button>
-                <button id="releaseCardBtn" class="btn btn-ghost" type="button" disabled>
-                  Cancel
-                </button>
-              </div>
-            </div>
           </div>
 
           <div class="progress-wrap" id="selectionProgressWrap">
@@ -296,15 +279,6 @@
 
       </section>
 
-      <aside class="sidebar">
-        <div class="sidebar-card log-card">
-          <div class="sidebar-header">
-            <h3>Live Arena Feed</h3>
-          </div>
-
-          <ul id="activityFeed" class="activity-feed"></ul>
-        </div>
-      </aside>
     </main>
   </div>
 

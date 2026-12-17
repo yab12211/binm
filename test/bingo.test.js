@@ -1087,6 +1087,47 @@ test('Rejected Bingo claims do not broadcast a round-wide state event', async ()
   }
 });
 
+test('A player can hold a next-round card during an active game', async () => {
+  const db = new InMemoryDB({ initialBalance: 100, registerBonus: 0 });
+  const user = db.register('NextRoundPlayer', 'pass1234').user;
+  const game = new GameManager({ db, entryFee: 10 });
+
+  try {
+    game.phase = PHASES.PLAYING;
+    const player = game.registerPlayer({ userId: user.id, name: user.username });
+    const result = await game.selectCard(player.id, 7);
+
+    assert.equal(result.ok, true);
+    assert.equal(result.nextRound, true);
+    assert.equal(player.nextRoundCardId, 7);
+    assert.equal(game.nextRoundClaims.get(7), player.id);
+    assert.equal(db.getUserById(user.id).balance, 90);
+
+    const released = await game.releaseCard(player.id);
+    assert.equal(released.ok, true);
+    assert.equal(released.nextRound, true);
+    assert.equal(player.nextRoundCardId, null);
+    assert.equal(game.nextRoundClaims.has(7), false);
+    assert.equal(db.getUserById(user.id).balance, 100);
+
+    assert.equal((await game.selectCard(player.id, 8)).ok, true);
+    assert.equal(player.nextRoundCardId, 8);
+    assert.equal(db.getUserById(user.id).balance, 90);
+
+    const state = game.getPublicStateForPlayer(player.id, { includeCards: true });
+    assert.equal(state.me.nextRoundCardId, 8);
+    assert.equal(state.nextRoundClaims[8].playerId, player.id);
+    assert.equal(state.nextRoundCards.length, 100);
+
+    game.startNewRound();
+    assert.equal(player.cardId, 8);
+    assert.equal(player.nextRoundCardId, null);
+    assert.equal(game.cardClaims.get(8), player.id);
+  } finally {
+    game.destroy();
+  }
+});
+
 test('GameManager applies round-rule changes at the next round boundary', () => {
   const game = new GameManager({ db: new InMemoryDB(), entryFee: 10 });
   try {

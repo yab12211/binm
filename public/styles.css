@@ -1216,7 +1216,7 @@ input:focus {
 .my-card-panel,
 .master-board-card {
   min-width: 0;
-  padding: 12px;
+  padding: 6px;
   border-radius: 14px;
 }
 
@@ -1578,7 +1578,7 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
 @media (max-width: 620px) {
   .layout { padding: 8px 10px calc(18px + env(safe-area-inset-bottom)); }
   .play-left { gap: 8px; }
-  .caller-card, .my-card-panel { padding: 9px; }
+  .caller-card, .my-card-panel { padding: 4.5px; }
   .caller-card .current-ball-wrap { gap: 6px; }
   .caller-card .ball-ring-wrap { width: 52px; height: 52px; }
   .caller-card .hero-ball { width: 42px; height: 42px; }
@@ -1603,7 +1603,7 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
 @media (max-height: 720px) and (min-width: 621px) {
   .layout { padding-top: 8px; }
   .play-grid, .play-left { gap: 8px; }
-  .caller-card, .my-card-panel { padding: 8px; }
+  .caller-card, .my-card-panel { padding: 4px; }
   .ball-ring-wrap { width: 58px; height: 58px; }
   .hero-ball { width: 46px; height: 46px; }
   .bingo-card-large { gap: 3px; margin-bottom: 4px; }

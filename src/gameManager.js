@@ -26,10 +26,15 @@ class GameManager extends EventEmitter {
     this.roundNumber = 0;
     this.phase = PHASES.WAITING;
     this.cards = [];
+    this.nextRoundCards = [];
     this.cardClaims = new Map(); // cardId -> playerId
     this.pendingClaims = new Set(); // cardId currently awaiting DB charge
     this.pendingPlayers = new Set(); // playerId currently awaiting select/release
     this.entrySplits = new Map(); // playerId -> { bonusUsed, realUsed }
+    this.nextRoundClaims = new Map();
+    this.pendingNextRoundClaims = new Set();
+    this.pendingNextRoundPlayers = new Set();
+    this.nextRoundEntrySplits = new Map();
     this.players = new Map(); // playerId -> { id, name, cardId, connected, daubed: Set<string> }
 
     this.ballDeck = [];
@@ -132,11 +137,24 @@ class GameManager extends EventEmitter {
     }
     this.roundNumber += 1;
     this.phase = PHASES.WAITING;
-    this.cards = generateCards(this.cardCount);
+    this.cards = this.nextRoundCards.length === this.cardCount
+      ? this.nextRoundCards
+      : generateCards(this.cardCount);
+    this.nextRoundCards = generateCards(this.cardCount);
     this.cardClaims.clear();
+    for (const [cardId, playerId] of this.nextRoundClaims.entries()) {
+      this.cardClaims.set(cardId, playerId);
+    }
+    this.nextRoundClaims.clear();
     this.pendingClaims.clear();
     this.pendingPlayers.clear();
+    this.pendingNextRoundClaims.clear();
+    this.pendingNextRoundPlayers.clear();
     this.entrySplits.clear();
+    for (const [playerId, split] of this.nextRoundEntrySplits.entries()) {
+      this.entrySplits.set(playerId, split);
+    }
+    this.nextRoundEntrySplits.clear();
     this.ballDeck = [];
     this.drawnNumbers = [];
     this.drawnSet.clear();
@@ -151,7 +169,8 @@ class GameManager extends EventEmitter {
       if (!player.connected) {
         this.players.delete(playerId);
       } else {
-        player.cardId = null;
+        player.cardId = player.nextRoundCardId;
+        player.nextRoundCardId = null;
         player.daubed = new Set(['2,2']);
       }
     }
@@ -183,6 +202,7 @@ class GameManager extends EventEmitter {
       id,
       name: cleanName,
       cardId: null,
+      nextRoundCardId: null,
       connected: true,
       daubed: new Set(['2,2'])
     };
@@ -221,6 +241,14 @@ class GameManager extends EventEmitter {
           'system'
         );
       }
+    } else if (player.nextRoundCardId !== null) {
+      const oldCardId = player.nextRoundCardId;
+      this.nextRoundClaims.delete(oldCardId);
+      player.nextRoundCardId = null;
+      const split = this.nextRoundEntrySplits.get(playerId) || null;
+      this.nextRoundEntrySplits.delete(playerId);
+      await this.db.refundEntryFee(playerId, this.entryFee, this.roundNumber + 1, split);
+      this.addLog(`${player.name} disconnected, released next-round Card #${oldCardId}.`, 'leave');
     } else {
       this.addLog(`${player.name} disconnected (seat preserved for current round).`, 'leave');
     }
@@ -229,6 +257,9 @@ class GameManager extends EventEmitter {
   }
 
   async selectCard(playerId, cardId) {
+    if (this.phase === PHASES.PLAYING || this.phase === PHASES.FINISHED) {
+      return this.selectNextRoundCard(playerId, cardId);
+    }
     if (this.phase !== PHASES.WAITING && this.phase !== PHASES.SELECTING) {
       return { ok: false, reason: 'Card selection is closed while a round is active.' };
     }
@@ -304,7 +335,65 @@ class GameManager extends EventEmitter {
     return { ok: true, cardId: numericId };
   }
 
+  async selectNextRoundCard(playerId, cardId) {
+    const player = this.players.get(playerId);
+    if (!player) {
+      return { ok: false, reason: 'Player not registered. Please sign in first.' };
+    }
+
+    const numericId = Number(cardId);
+    if (!Number.isInteger(numericId) || numericId < 1 || numericId > this.nextRoundCards.length) {
+      return { ok: false, reason: 'Invalid next-round card ID.' };
+    }
+
+    const currentOwner = this.nextRoundClaims.get(numericId);
+    if ((currentOwner && currentOwner !== playerId) || this.pendingNextRoundClaims.has(numericId)) {
+      return { ok: false, reason: `Card #${numericId} is already held by another player.` };
+    }
+
+    if (this.pendingNextRoundPlayers.has(playerId)) {
+      return { ok: false, reason: 'Please wait for your previous card action to finish.' };
+    }
+
+    if (player.nextRoundCardId === numericId) {
+      return { ok: true, cardId: numericId, nextRound: true };
+    }
+
+    if (player.nextRoundCardId === null) {
+      this.pendingNextRoundClaims.add(numericId);
+      this.pendingNextRoundPlayers.add(playerId);
+      let charge;
+      try {
+        charge = await this.db.chargeEntryFee(playerId, this.entryFee, this.roundNumber + 1);
+      } finally {
+        this.pendingNextRoundClaims.delete(numericId);
+        this.pendingNextRoundPlayers.delete(playerId);
+      }
+
+      if (!charge.ok) return { ok: false, reason: charge.reason };
+      if (this.phase !== PHASES.PLAYING && this.phase !== PHASES.FINISHED) {
+        await this.db.refundEntryFee(playerId, this.entryFee, this.roundNumber + 1, charge);
+        return { ok: false, reason: 'The next-round card selection closed.' };
+      }
+      this.nextRoundEntrySplits.set(playerId, {
+        bonusUsed: charge.bonusUsed ?? 0,
+        realUsed: charge.realUsed ?? this.entryFee
+      });
+    } else {
+      this.nextRoundClaims.delete(player.nextRoundCardId);
+    }
+
+    player.nextRoundCardId = numericId;
+    this.nextRoundClaims.set(numericId, playerId);
+    this.addLog(`${player.name} held Card #${numericId} for the next round.`, 'claim');
+    this.emitUpdate('NEXT_ROUND_CARD_HELD');
+    return { ok: true, cardId: numericId, nextRound: true };
+  }
+
   async releaseCard(playerId) {
+    if (this.phase === PHASES.PLAYING || this.phase === PHASES.FINISHED) {
+      return this.releaseNextRoundCard(playerId);
+    }
     if (this.phase !== PHASES.WAITING && this.phase !== PHASES.SELECTING) {
       return { ok: false, reason: 'Cannot release card after round has started.' };
     }
@@ -338,6 +427,27 @@ class GameManager extends EventEmitter {
 
     this.emitUpdate('CARD_RELEASED');
     return { ok: true };
+  }
+
+  async releaseNextRoundCard(playerId) {
+    if (this.pendingNextRoundPlayers.has(playerId)) {
+      return { ok: false, reason: 'Please wait for your previous card action to finish.' };
+    }
+
+    const player = this.players.get(playerId);
+    if (!player || player.nextRoundCardId === null) {
+      return { ok: false, reason: 'No next-round card held.' };
+    }
+
+    const oldCardId = player.nextRoundCardId;
+    this.nextRoundClaims.delete(oldCardId);
+    player.nextRoundCardId = null;
+    const split = this.nextRoundEntrySplits.get(playerId) || null;
+    this.nextRoundEntrySplits.delete(playerId);
+    await this.db.refundEntryFee(playerId, this.entryFee, this.roundNumber + 1, split);
+    this.addLog(`${player.name} released next-round Card #${oldCardId}.`, 'claim');
+    this.emitUpdate('NEXT_ROUND_CARD_RELEASED');
+    return { ok: true, nextRound: true };
   }
 
   beginSelectionPeriod() {
@@ -569,6 +679,15 @@ class GameManager extends EventEmitter {
       };
     }
 
+    const nextRoundClaims = {};
+    for (const [cardId, ownerId] of this.nextRoundClaims.entries()) {
+      const owner = this.players.get(ownerId);
+      nextRoundClaims[cardId] = {
+        playerId: ownerId,
+        playerName: owner ? owner.name : 'Unknown'
+      };
+    }
+
     const playersList = Array.from(this.players.values()).map((p) => ({
       id: p.id,
       name: p.name,
@@ -604,6 +723,7 @@ class GameManager extends EventEmitter {
         resetAt: this.resetAt
       },
       claims,
+      nextRoundClaims,
       players: playersList,
       drawnNumbers: this.drawnNumbers,
       drawnLabels: this.drawnNumbers.map(formatBall),
@@ -621,6 +741,7 @@ class GameManager extends EventEmitter {
               ? Number(((dbUser.balance || 0) + (dbUser.bonusBalance || 0)).toFixed(2))
               : 0,
             cardId: player.cardId,
+            nextRoundCardId: player.nextRoundCardId,
             daubed: Array.from(player.daubed)
           }
         : null
@@ -628,6 +749,7 @@ class GameManager extends EventEmitter {
 
     if (includeCards) {
       state.cards = this.cards;
+      state.nextRoundCards = this.nextRoundCards;
     }
 
     return state;

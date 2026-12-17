@@ -10,6 +10,7 @@
   let reconnectTimer = null;
   let gameState = null;
   let cachedCards = [];
+  let cachedNextRoundCards = [];
   let serverTimeOffset = 0;
   let localDaubs = new Set(['2,2']);
   let autoDaub = false;
@@ -58,15 +59,12 @@
     previewSelectBtn: $('previewSelectBtn'),
 
     potEntryFee: $('potEntryFee'),
-    potPlayers: $('potPlayers'),
     potPrize: $('potPrize'),
 
     selectionView: $('selectionView'),
+    selectionInfo: $('selectionInfo'),
     selectionHeading: $('selectionHeading'),
     selectionSubtext: $('selectionSubtext'),
-    mySelectedSummary: $('mySelectedSummary'),
-    randomCardBtn: $('randomCardBtn'),
-    releaseCardBtn: $('releaseCardBtn'),
     selectionProgressBar: $('selectionProgressBar'),
     cardSearchInput: $('cardSearchInput'),
     availableOnlyCheckbox: $('availableOnlyCheckbox'),
@@ -575,6 +573,9 @@
     if (Array.isArray(gameState.cards) && gameState.cards.length > 0) {
       cachedCards = gameState.cards;
     }
+    if (Array.isArray(gameState.nextRoundCards) && gameState.nextRoundCards.length > 0) {
+      cachedNextRoundCards = gameState.nextRoundCards;
+    }
 
     if (gameState.me) {
       toggleClass(els.authModal, 'hidden', true);
@@ -710,13 +711,19 @@
     const isSelection =
       gameState.phase === 'WAITING' ||
       gameState.phase === 'SELECTING';
+    const showSelection =
+      isSelection ||
+      gameState.phase === 'PLAYING';
+    const showPlay =
+      gameState.phase === 'PLAYING' ||
+      gameState.phase === 'FINISHED';
     const showPotStrip =
       isSelection ||
       gameState.phase === 'PLAYING';
 
     toggleClass(document.querySelector('.pot-strip'), 'hidden', !showPotStrip);
-    toggleClass(els.selectionView, 'hidden', !isSelection);
-    toggleClass(els.playView, 'hidden', isSelection);
+    toggleClass(els.selectionView, 'hidden', !showSelection);
+    toggleClass(els.playView, 'hidden', !showPlay);
 
     if (!isSelection) {
       closeCardPreview();
@@ -724,9 +731,10 @@
       renderCardPreviewModal();
     }
 
-    if (isSelection) {
+    if (showSelection) {
       renderSelectionView();
-    } else {
+    }
+    if (showPlay) {
       renderPlayView();
     }
 
@@ -745,7 +753,6 @@
       houseCut: 0
     };
 
-    const minPlayers = cfg.minPlayers ?? 2;
     const winPct = 100 ;
 
     // Subtitle was removed from the new HTML, so this is optional.
@@ -758,11 +765,6 @@
 
     if (els.potEntryFee) {
       els.potEntryFee.textContent = `${pot.entryFee} ETB`;
-    }
-
-    if (els.potPlayers) {
-      els.potPlayers.textContent =
-        `${pot.playerCount} (${minPlayers} minimum)`;
     }
 
     if (els.potPrize) {
@@ -782,13 +784,26 @@
 
   function renderSelectionView() {
     const cfg = gameState.config || {};
-    const myCardId = gameState.me?.cardId || null;
-    const claimedCount = Object.keys(gameState.claims || {}).length;
+    const isNextRound = gameState.phase === 'PLAYING';
+    const myCardId = isNextRound
+      ? gameState.me?.nextRoundCardId || null
+      : gameState.me?.cardId || null;
+    const claims = isNextRound
+      ? gameState.nextRoundClaims || {}
+      : gameState.claims || {};
+    const selectionCards = isNextRound ? cachedNextRoundCards : cachedCards;
+    const claimedCount = Object.keys(claims).length;
     const minPlayers = cfg.minPlayers ?? 2;
     const entryFee = cfg.entryFee ?? 10;
-    const cardCount = cfg.cardCount ?? cachedCards.length;
+    const cardCount = cfg.cardCount ?? selectionCards.length;
     const waitSec = Math.round(
       (cfg.selectionDurationMs ?? 60000) / 1000
+    );
+
+    toggleClass(
+      els.selectionInfo,
+      'hidden',
+      gameState.phase === 'WAITING'
     );
 
     if (els.cardSearchInput) {
@@ -797,10 +812,16 @@
     }
     setText(
       els.cardsClaimedCount,
-      `${claimedCount} / ${cachedCards.length} claimed`
+      `${claimedCount} / ${selectionCards.length} claimed`
     );
 
-    if (gameState.phase === 'WAITING') {
+    if (isNextRound) {
+      setText(els.selectionHeading, 'Hold a Card for the Next Round');
+      setText(
+        els.selectionSubtext,
+        `Browse the next-round cards and hold one now (${entryFee} ETB).`
+      );
+    } else if (gameState.phase === 'WAITING') {
       setText(
         els.selectionHeading,
         `Waiting for Players (${claimedCount} / ${minPlayers} needed ready)`
@@ -822,24 +843,6 @@
       );
     }
 
-    if (els.mySelectedSummary) {
-      if (myCardId) {
-        els.mySelectedSummary.textContent =
-          `Card #${myCardId} Locked In (${entryFee} ETB)`;
-
-        els.mySelectedSummary.classList.remove('empty');
-      } else {
-        els.mySelectedSummary.textContent =
-          `No card selected (${entryFee} ETB entry)`;
-
-        els.mySelectedSummary.classList.add('empty');
-      }
-    }
-
-    if (els.releaseCardBtn) {
-      els.releaseCardBtn.disabled = !myCardId;
-    }
-
     renderCardsGrid();
   }
 
@@ -849,11 +852,15 @@
     const searchNum = Number(els.cardSearchInput?.value || 0);
     const availableOnly = Boolean(els.availableOnlyCheckbox?.checked);
     const myId = gameState.me?.id || null;
-    const claims = gameState.claims || {};
+    const isNextRound = gameState.phase === 'PLAYING';
+    const claims = isNextRound
+      ? gameState.nextRoundClaims || {}
+      : gameState.claims || {};
+    const selectionCards = isNextRound ? cachedNextRoundCards : cachedCards;
 
     const fragment = document.createDocumentFragment();
 
-    for (const card of cachedCards) {
+    for (const card of selectionCards) {
       const claim = claims[card.id];
       const isMine = claim && myId && claim.playerId === myId;
       const isOther = claim && !isMine;
@@ -907,14 +914,20 @@
     if (!previewingCardId || !gameState) return;
     if (!els.previewBingoGrid) return;
 
-    const card = cachedCards.find(
+    const selectionCards = gameState.phase === 'PLAYING'
+      ? cachedNextRoundCards
+      : cachedCards;
+    const card = selectionCards.find(
       (c) => c.id === previewingCardId
     );
 
     if (!card) return;
 
     const myId = gameState.me?.id || null;
-    const claim = (gameState.claims || {})[card.id];
+    const claims = gameState.phase === 'PLAYING'
+      ? gameState.nextRoundClaims || {}
+      : gameState.claims || {};
+    const claim = claims[card.id];
     const isMine = claim && myId && claim.playerId === myId;
     const isOther = claim && !isMine;
     const entryFee = gameState.config?.entryFee ?? 10;
@@ -924,15 +937,20 @@
       ((gameState.me?.balance || 0) +
         (gameState.me?.bonusBalance || 0));
 
+    const heldCardId = gameState.phase === 'PLAYING'
+      ? gameState.me?.nextRoundCardId
+      : gameState.me?.cardId;
     const hasInsufficientFunds =
-      !gameState.me?.cardId && totalBal < entryFee;
+      !heldCardId && totalBal < entryFee;
 
     setText(els.previewCardTitle, `Card #${card.id}`);
 
     setText(
       els.previewCardStatus,
       isMine
-        ? 'Your Current Card'
+        ? gameState.phase === 'PLAYING'
+          ? 'Held for Next Round'
+          : 'Your Current Card'
         : isOther
           ? `Claimed by ${claim.playerName}`
           : hasInsufficientFunds
@@ -943,12 +961,14 @@
     setText(
       els.previewCardSubtext,
       isMine
-        ? 'This card is currently locked in for you.'
+        ? gameState.phase === 'PLAYING'
+          ? 'This card is held for the next round.'
+          : 'This card is currently locked in for you.'
         : isOther
           ? 'This card is already taken by another player. Go back to pick another card.'
           : hasInsufficientFunds
             ? `You need ${entryFee} ETB to join (current total: ${totalBal.toFixed(2)} ETB). Deposit via the Telegram bot to play.`
-            : gameState.me?.cardId
+            : heldCardId
               ? 'Switch to this card at no extra fee and return to the waiting area.'
               : `Select this card (${entryFee} ETB entry) and return to the waiting area.`
     );
@@ -1519,36 +1539,6 @@
   window.addEventListener('bingo:languagechange', (event) => {
     updateLanguageControl(event.detail?.language);
     if (gameState) renderAll();
-  });
-
-  els.randomCardBtn?.addEventListener('click', () => {
-    if (!gameState) return;
-
-    const claims = gameState.claims || {};
-
-    const available = cachedCards.filter(
-      (c) => !claims[c.id]
-    );
-
-    if (available.length === 0) {
-      showToast(
-        `All ${cachedCards.length} cards are currently claimed!`,
-        'error'
-      );
-      return;
-    }
-
-    const pick =
-      available[Math.floor(Math.random() * available.length)];
-
-    send({
-      type: 'SELECT_CARD',
-      cardId: pick.id
-    });
-  });
-
-  els.releaseCardBtn?.addEventListener('click', () => {
-    send({ type: 'RELEASE_CARD' });
   });
 
   els.cardSearchInput?.addEventListener(

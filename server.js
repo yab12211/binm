@@ -700,7 +700,11 @@ function createBingoServer(options = {}) {
   }
 
   function broadcastState(eventType, detail = null) {
-    const includeCards = eventType === 'NEW_ROUND' || eventType === 'CONFIG_UPDATED';
+    const includeCards =
+      eventType === 'NEW_ROUND' ||
+      eventType === 'CONFIG_UPDATED' ||
+      eventType === 'NEXT_ROUND_CARD_HELD' ||
+      eventType === 'NEXT_ROUND_CARD_RELEASED';
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
         sendJson(client, {
