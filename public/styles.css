@@ -1569,7 +1569,7 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
 
 .topbar {
   top: 0;
-  position: sticky;
+  position: static;
   display: grid;
   grid-template-columns: minmax(180px, 1fr) auto auto auto;
   grid-template-areas: "brand round status controls";
