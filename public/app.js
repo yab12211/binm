@@ -58,8 +58,7 @@
     previewBackBtn: $('previewBackBtn'),
     previewSelectBtn: $('previewSelectBtn'),
 
-    potEntryFee: $('potEntryFee'),
-    potPrize: $('potPrize'),
+    headerWinnerPrize: $('headerWinnerPrize'),
 
     selectionView: $('selectionView'),
     selectionInfo: $('selectionInfo'),
@@ -718,11 +717,6 @@
     const showPlay =
       gameState.phase === 'PLAYING' ||
       gameState.phase === 'FINISHED';
-    const showPotStrip =
-      isSelection ||
-      gameState.phase === 'PLAYING';
-
-    toggleClass(document.querySelector('.pot-strip'), 'hidden', !showPotStrip);
     toggleClass(els.selectionView, 'hidden', !showSelection);
     toggleClass(els.playView, 'hidden', !showPlay);
 
@@ -764,19 +758,9 @@
         `${cfg.cardCount ?? 100} Cards • ${pot.entryFee} ETB Entry • Winner Takes ${winPct}% • Single-Round Arena`;
     }
 
-    if (els.potEntryFee) {
-      els.potEntryFee.textContent = `${pot.entryFee} ETB`;
-    }
-
-    if (els.potPrize) {
-      els.potPrize.textContent =
+    if (els.headerWinnerPrize) {
+      els.headerWinnerPrize.textContent =
         `${Number(pot.winnerPrize || 0).toFixed(2)} ETB`;
-
-      const prizeLabel = els.potPrize.previousElementSibling;
-
-      if (prizeLabel) {
-        prizeLabel.textContent = `🏆 Winner Takes (${winPct}%)`;
-      }
     }
 
     // potIncome and potHouse were removed from the HTML.

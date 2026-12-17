@@ -1646,7 +1646,17 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
 .brand-copy strong { font: 800 0.92rem Outfit, sans-serif; letter-spacing: 0.04em; }
 .brand-copy span { color: var(--muted); font-size: 0.62rem; letter-spacing: 0.12em; }
 
-.header-round-status { grid-area: round; gap: 8px; }
+.header-round-status {
+  grid-area: round;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+.header-round-status .conn-dot {
+  align-self: center;
+  justify-self: center;
+}
 .header-metric {
   display: grid;
   gap: 3px;
@@ -1728,8 +1738,11 @@ html[data-theme="light"] .wallet-item strong { color: #075f9f; }
   .header-brand .mini-ball { width: 20px; height: 20px; font-size: 0.61rem; }
   .brand-copy strong { font-size: 0.78rem; }
   .brand-copy span { font-size: 0.55rem; }
-  .header-round-status { gap: 6px; }
-  .header-round-status .header-metric { flex: 1; min-width: 0; padding: 6px 8px; }
+  .header-round-status { gap: 4px; }
+  .header-round-status { grid-template-columns: repeat(4, minmax(0, 1fr)) 9px; }
+  .header-round-status .header-metric { min-width: 0; padding: 5px 6px; }
+  .header-round-status .header-metric .label { font-size: 0.58rem; }
+  .header-round-status .header-metric > strong { font-size: 0.72rem; }
   .status-cluster { justify-content: space-between; gap: 6px; }
   .header-wallet { flex: 1; justify-content: space-around; gap: 6px; padding: 6px 8px; }
   .header-wallet .wallet-item + .wallet-item { padding-left: 8px; }
