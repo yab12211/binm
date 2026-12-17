@@ -591,6 +591,7 @@ test('Telegram deposits pass a typed transaction number to validation without do
     from: { id: 456 },
     text: 'TXN123456789'
   });
+  await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(validationCalls[0].transactionNumber, 'TXN123456789');
   assert.equal(validationCalls[0].screenshot, null);
@@ -602,6 +603,60 @@ test('Telegram deposits pass a typed transaction number to validation without do
     meta: { screenshotRef: 'tg_photo:receipt-file-id' }
   });
   assert.equal(balanceUpdates, 1);
+});
+
+test('Telegram Main Menu remains responsive while deposit validation is pending', async () => {
+  let resolveValidation;
+  const depositCalls = [];
+  const menuMessages = [];
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    db: {
+      getUserByTelegramId: async () => ({ username: 'Alice' }),
+      deposit: async (userId, amount, meta) => {
+        depositCalls.push({ userId, amount, meta });
+        return { ok: true, balance: amount, referralReward: null };
+      }
+    },
+    validateDeposit: () => new Promise((resolve) => {
+      resolveValidation = resolve;
+    })
+  });
+  bot.sendMessage = async () => {};
+  bot.showMainMenu = async (_chatId, _telegramId, message) => {
+    menuMessages.push(message);
+  };
+  bot.chatStates.set(123, {
+    flow: 'DEPOSIT',
+    step: 'TX_ID',
+    data: {
+      userId: 'user-id',
+      amount: 40,
+      screenshotRef: 'tg_photo:receipt-file-id',
+      screenshotFileId: 'receipt-file-id'
+    }
+  });
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: 'TXN123456789'
+  });
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: '🏠 Main Menu'
+  });
+
+  assert.equal(bot.chatStates.has(123), false);
+  assert.deepEqual(menuMessages, ['Choose an option from the main menu below.']);
+
+  resolveValidation({ valid: true, amount: 35 });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(depositCalls.length, 1);
+  assert.deepEqual(menuMessages, ['Choose an option from the main menu below.']);
 });
 
 test('Telegram deposit prompts explain transaction-number verification benefits', async () => {
@@ -833,6 +888,7 @@ test('Telegram deposit skip tells users to wait and validation failures ask them
     from: { id: 456 },
     text: 'Skip'
   });
+  await new Promise((resolve) => setImmediate(resolve));
 
   assert.match(messages[0], /take up to .*3 minutes/i);
   assert.match(messages[1], /validation failed/i);

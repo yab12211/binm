@@ -275,6 +275,80 @@ class TelegramBingoBot {
     }
   }
 
+  async completeDeposit({
+    chatId,
+    tgId,
+    userId,
+    amount,
+    screenshotRef,
+    screenshotFileId,
+    transactionNumber,
+    jobId
+  }) {
+    let screenshot = null;
+    if (!transactionNumber) {
+      screenshot = await this.downloadTelegramFile(screenshotFileId);
+    }
+
+    const check = await this.validateDeposit({
+      screenshot,
+      transactionNumber,
+      amount,
+      userId
+    });
+    if (!check || !check.valid) {
+      const waitingState = this.chatStates.get(chatId);
+      if (
+        waitingState?.flow === 'DEPOSIT' &&
+        waitingState.step === 'WAITING' &&
+        waitingState.data.jobId === jobId
+      ) {
+        this.chatStates.delete(chatId);
+        await this.showMainMenu(
+          chatId,
+          tgId,
+          `❌ Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}\nPlease check your receipt details and try again.`
+        );
+      }
+      return;
+    }
+
+    const dep = await this.db.deposit(userId, check.amount, { screenshotRef });
+    if (dep.ok && dep.referralReward?.referrerTelegramId) {
+      await this.notifyUser(
+        dep.referralReward.referrerTelegramId,
+        `🎉 Your referral made their first deposit. ${dep.referralReward.amount.toFixed(2)} ETB has been added to your bonus balance.`
+      );
+    }
+    if (!dep.ok) {
+      const waitingState = this.chatStates.get(chatId);
+      if (
+        waitingState?.flow === 'DEPOSIT' &&
+        waitingState.step === 'WAITING' &&
+        waitingState.data.jobId === jobId
+      ) {
+        this.chatStates.delete(chatId);
+        await this.showMainMenu(chatId, tgId, `❌ Deposit failed: ${dep.reason}`);
+      }
+      return;
+    }
+
+    this.onBalanceUpdated();
+    const waitingState = this.chatStates.get(chatId);
+    if (
+      waitingState?.flow === 'DEPOSIT' &&
+      waitingState.step === 'WAITING' &&
+      waitingState.data.jobId === jobId
+    ) {
+      this.chatStates.delete(chatId);
+      await this.showMainMenu(
+        chatId,
+        tgId,
+        `✅ <b>Deposit Approved!</b>\nAdded: <b>${check.amount.toFixed(2)} ETB</b>\nNew Cash Balance: <b>${dep.balance.toFixed(2)} ETB</b>`
+      );
+    }
+  }
+
   async handleMessage(msg) {
     const chatId = msg.chat.id;
     const tgId = String(msg.from.id);
@@ -294,6 +368,7 @@ class TelegramBingoBot {
     }
 
     if (text === '🏠 Main Menu') {
+      this.chatStates.delete(chatId);
       await this.showMainMenu(chatId, tgId, 'Choose an option from the main menu below.');
       return;
     }
@@ -580,7 +655,12 @@ if (text === '🎮 Play') {
       if (state.step === 'TX_ID') {
         const transactionNumber = text.toLowerCase() === 'skip' || !text ? null : text.trim();
         const { userId, amount, screenshotRef, screenshotFileId } = state.data;
-        this.chatStates.delete(chatId);
+        const jobId = crypto.randomUUID();
+        this.chatStates.set(chatId, {
+          flow: 'DEPOSIT',
+          step: 'WAITING',
+          data: { jobId }
+        });
 
         await this.sendMessage(
           chatId,
@@ -591,51 +671,31 @@ if (text === '🎮 Play') {
           }
         );
 
-        let screenshot = null;
-        if (!transactionNumber) {
-          try {
-            screenshot = await this.downloadTelegramFile(screenshotFileId);
-          } catch (error) {
+        void this.completeDeposit({
+          chatId,
+          tgId,
+          userId,
+          amount,
+          screenshotRef,
+          screenshotFileId,
+          transactionNumber,
+          jobId
+        }).catch(async (error) => {
+          console.error('Telegram deposit validation error:', error.message);
+          const waitingState = this.chatStates.get(chatId);
+          if (
+            waitingState?.flow === 'DEPOSIT' &&
+            waitingState.step === 'WAITING' &&
+            waitingState.data.jobId === jobId
+          ) {
+            this.chatStates.delete(chatId);
             await this.showMainMenu(
               chatId,
               tgId,
-              `❌ Could not download the receipt screenshot: ${escapeHtml(error.message)}`
+              `❌ Deposit validation failed: ${escapeHtml(error.message)}`
             );
-            return;
           }
-        }
-
-        const check = await this.validateDeposit({
-          screenshot,
-          transactionNumber,
-          amount,
-          userId
         });
-        if (!check || !check.valid) {
-          await this.showMainMenu(
-            chatId,
-            tgId,
-            `❌ Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}\nPlease check your receipt details and try again.`
-          );
-          return;
-        }
-        const dep = await this.db.deposit(userId, check.amount, { screenshotRef });
-        if (dep.ok && dep.referralReward?.referrerTelegramId) {
-          await this.notifyUser(
-            dep.referralReward.referrerTelegramId,
-            `🎉 Your referral made their first deposit. ${dep.referralReward.amount.toFixed(2)} ETB has been added to your bonus balance.`
-          );
-        }
-        if (!dep.ok) {
-          await this.showMainMenu(chatId, tgId, `❌ Deposit failed: ${dep.reason}`);
-          return;
-        }
-        this.onBalanceUpdated();
-        await this.showMainMenu(
-          chatId,
-          tgId,
-          `✅ <b>Deposit Approved!</b>\nAdded: <b>${check.amount.toFixed(2)} ETB</b>\nNew Cash Balance: <b>${dep.balance.toFixed(2)} ETB</b>`
-        );
         return;
       }
     }
