@@ -97,6 +97,13 @@ test('validateBingo verifies rows, columns, diagonals, four corners (with FREE),
     card.grid[4][0]
   ]);
   assert.equal(validateBingo(card, incompleteCorners).valid, false);
+
+  const malformed = { grid: [[1], [2], [3], [4], [5]] };
+  assert.equal(validateBingo(malformed, new Set([1])).valid, false);
+
+  const rowResult = validateBingo(card, fullRow);
+  rowResult.winningCells[0][0] = 99;
+  assert.deepEqual(validateBingo(card, fullRow).winningCells[0], [0, 0]);
 });
 
 test('InMemoryDB handles registration bonus, login, deposits, and withdrawals', () => {

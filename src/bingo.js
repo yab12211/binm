@@ -90,81 +90,107 @@ function formatBall(num) {
  * The center 'FREE' cell [2][2] is always considered matched.
  */
 function validateBingo(card, drawnNumbers) {
-  if (!card || !Array.isArray(card.grid) || card.grid.length !== 5) {
+  if (
+    !card ||
+    !Array.isArray(card.grid) ||
+    card.grid.length !== 5
+  ) {
     return { valid: false, winningLine: null, winningCells: null };
   }
 
   const drawnSet = drawnNumbers instanceof Set ? drawnNumbers : new Set(drawnNumbers);
+  const grid = card.grid;
+  if (
+    !Array.isArray(grid[0]) || grid[0].length !== 5 ||
+    !Array.isArray(grid[1]) || grid[1].length !== 5 ||
+    !Array.isArray(grid[2]) || grid[2].length !== 5 ||
+    !Array.isArray(grid[3]) || grid[3].length !== 5 ||
+    !Array.isArray(grid[4]) || grid[4].length !== 5
+  ) {
+    return { valid: false, winningLine: null, winningCells: null };
+  }
 
-  const isCellMatched = (r, c) => {
-    const val = card.grid[r][c];
-    return val === 'FREE' || drawnSet.has(val);
-  };
-
-  // Check 5 rows
   for (let r = 0; r < 5; r++) {
-    const cells = [];
-    let allMatched = true;
+    let matched = true;
     for (let c = 0; c < 5; c++) {
-      if (!isCellMatched(r, c)) {
-        allMatched = false;
+      const value = grid[r][c];
+      if (value !== 'FREE' && !drawnSet.has(value)) {
+        matched = false;
         break;
       }
-      cells.push([r, c]);
     }
-    if (allMatched) {
-      return { valid: true, winningLine: `Row ${r + 1}`, winningCells: cells };
+    if (matched) {
+      return {
+        valid: true,
+        winningLine: `Row ${r + 1}`,
+        winningCells: [
+          [r, 0], [r, 1], [r, 2], [r, 3], [r, 4]
+        ]
+      };
     }
   }
 
-  // Check 5 columns
   for (let c = 0; c < 5; c++) {
-    const cells = [];
-    let allMatched = true;
+    let matched = true;
     for (let r = 0; r < 5; r++) {
-      if (!isCellMatched(r, c)) {
-        allMatched = false;
+      const value = grid[r][c];
+      if (value !== 'FREE' && !drawnSet.has(value)) {
+        matched = false;
         break;
       }
-      cells.push([r, c]);
     }
-    if (allMatched) {
-      return { valid: true, winningLine: `Column ${COLUMNS[c].letter}`, winningCells: cells };
+    if (matched) {
+      return {
+        valid: true,
+        winningLine: `Column ${COLUMNS[c].letter}`,
+        winningCells: [
+          [0, c], [1, c], [2, c], [3, c], [4, c]
+        ]
+      };
     }
   }
 
-  // Check main diagonal (top-left to bottom-right)
-  const mainDiag = [];
-  let mainOk = true;
+  let matched = true;
   for (let i = 0; i < 5; i++) {
-    if (!isCellMatched(i, i)) {
-      mainOk = false;
+    const value = grid[i][i];
+    if (value !== 'FREE' && !drawnSet.has(value)) {
+      matched = false;
       break;
     }
-    mainDiag.push([i, i]);
   }
-  if (mainOk) {
-    return { valid: true, winningLine: 'Diagonal (TL-BR)', winningCells: mainDiag };
+  if (matched) {
+    return {
+      valid: true,
+      winningLine: 'Diagonal (TL-BR)',
+      winningCells: [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4]]
+    };
   }
 
-  // Check anti-diagonal (top-right to bottom-left)
-  const antiDiag = [];
-  let antiOk = true;
+  matched = true;
   for (let i = 0; i < 5; i++) {
-    if (!isCellMatched(i, 4 - i)) {
-      antiOk = false;
+    const value = grid[i][4 - i];
+    if (value !== 'FREE' && !drawnSet.has(value)) {
+      matched = false;
       break;
     }
-    antiDiag.push([i, 4 - i]);
   }
-  if (antiOk) {
-    return { valid: true, winningLine: 'Diagonal (TR-BL)', winningCells: antiDiag };
+  if (matched) {
+    return {
+      valid: true,
+      winningLine: 'Diagonal (TR-BL)',
+      winningCells: [[0, 4], [1, 3], [2, 2], [3, 1], [4, 0]]
+    };
   }
 
-  // Check the four corners
-  const corners = [[0, 0], [0, 4], [4, 0], [4, 4]];
-  if (corners.every(([r, c]) => isCellMatched(r, c))) {
-    return { valid: true, winningLine: 'Four Corners', winningCells: corners };
+  const cornerValues = [
+    grid[0][0], grid[0][4], grid[4][0], grid[4][4]
+  ];
+  if (cornerValues.every((value) => value === 'FREE' || drawnSet.has(value))) {
+    return {
+      valid: true,
+      winningLine: 'Four Corners',
+      winningCells: [[0, 0], [0, 4], [4, 0], [4, 4]]
+    };
   }
 
   return { valid: false, winningLine: null, winningCells: null };
