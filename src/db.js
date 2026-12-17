@@ -13,6 +13,7 @@ class InMemoryDB {
     this.sessions = new Map();
     this.houseBalance = 0;
     this.transactions = [];
+    this.roundHistory = [];
   }
 
   async init() {
@@ -66,6 +67,7 @@ class InMemoryDB {
       phoneNumber: user.phoneNumber || null,
       telegramId: user.telegramId || null,
       referralCode: user.referralCode || null,
+      suspended: Boolean(user.suspended),
       balance,
       bonusBalance,
       totalBalance: Number((balance + bonusBalance).toFixed(2)),
@@ -100,6 +102,7 @@ class InMemoryDB {
       phoneNumber: null,
       telegramId: null,
       referralCode: this.createReferralCode(),
+      suspended: false,
       referredByUserId: null,
       referralRewardedAt: null,
       passwordHash: this.hashPassword(password),
@@ -133,6 +136,9 @@ class InMemoryDB {
     const existingTgUserId = this.usersByTelegramId.get(tgId);
     if (existingTgUserId) {
       const existing = this.usersById.get(existingTgUserId);
+      if (existing.suspended) {
+        return { ok: false, reason: 'This account has been suspended.' };
+      }
       return {
         ok: true,
         alreadyRegistered: true,
@@ -163,6 +169,7 @@ class InMemoryDB {
       phoneNumber: phone,
       telegramId: tgId,
       referralCode: this.createReferralCode(),
+      suspended: false,
       referredByUserId: referrerId && referrerId !== id ? referrerId : null,
       referralRewardedAt: null,
       passwordHash: this.hashPassword(crypto.randomBytes(16).toString('hex')),
@@ -202,6 +209,9 @@ class InMemoryDB {
     }
 
     const user = this.usersById.get(userId);
+    if (user.suspended) {
+      return { ok: false, reason: 'This account has been suspended.' };
+    }
     if (!this.verifyPassword(password, user.passwordHash)) {
       return { ok: false, reason: 'Invalid username or password.' };
     }
@@ -213,7 +223,8 @@ class InMemoryDB {
     if (!token) return null;
     const userId = this.sessions.get(token);
     if (!userId) return null;
-    return this.usersById.get(userId) || null;
+    const user = this.usersById.get(userId) || null;
+    return user && !user.suspended ? user : null;
   }
 
   getUserById(userId) {
@@ -316,6 +327,126 @@ class InMemoryDB {
 
   getUserTransactions(userId, limit = 15) {
     return this.transactions.filter((tx) => tx.userId === userId).slice(0, limit);
+  }
+
+  listAdminUsers(search = '', limit = 100) {
+    const query = String(search || '').trim().toLowerCase();
+    return Array.from(this.usersById.values())
+      .filter((user) => {
+        if (!query) return true;
+        return [user.username, user.phoneNumber, user.telegramId]
+          .some((value) => String(value || '').toLowerCase().includes(query));
+      })
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, limit)
+      .map((user) => this.sanitizeUser(user));
+  }
+
+  getAdminUser(userId) {
+    return this.sanitizeUser(this.usersById.get(userId));
+  }
+
+  setUserSuspended(userId, suspended) {
+    const user = this.usersById.get(userId);
+    if (!user) return { ok: false, reason: 'User not found.' };
+    user.suspended = Boolean(suspended);
+    return { ok: true, user: this.sanitizeUser(user) };
+  }
+
+  adjustUserBalances(userId, { cashDelta = 0, bonusDelta = 0, reason = '' } = {}) {
+    const user = this.usersById.get(userId);
+    if (!user) return { ok: false, reason: 'User not found.' };
+    const cashChange = Number(cashDelta);
+    const bonusChange = Number(bonusDelta);
+    const note = String(reason || '').trim().slice(0, 180);
+    if (!Number.isFinite(cashChange) || !Number.isFinite(bonusChange) ||
+        (cashChange === 0 && bonusChange === 0)) {
+      return { ok: false, reason: 'Enter a non-zero valid cash or bonus adjustment.' };
+    }
+    if (!note) return { ok: false, reason: 'An audit reason is required for balance adjustments.' };
+    if (user.balance + cashChange < 0 || user.bonusBalance + bonusChange < 0) {
+      return { ok: false, reason: 'An adjustment cannot make a balance negative.' };
+    }
+
+    user.balance = Number((user.balance + cashChange).toFixed(2));
+    user.bonusBalance = Number((user.bonusBalance + bonusChange).toFixed(2));
+    if (cashChange !== 0) {
+      this.recordTx('ADMIN_ADJUSTMENT', cashChange, userId, `Cash adjustment: ${note}`);
+    }
+    if (bonusChange !== 0) {
+      this.recordTx('ADMIN_ADJUSTMENT', bonusChange, userId, `Bonus adjustment: ${note}`);
+    }
+    return { ok: true, user: this.sanitizeUser(user) };
+  }
+
+  listAdminTransactions({ type = 'ALL', limit = 200 } = {}) {
+    return this.transactions
+      .filter((tx) => type === 'ALL' || tx.type === type)
+      .slice(0, limit)
+      .map((tx) => {
+        const user = tx.userId ? this.usersById.get(tx.userId) : null;
+        return { ...tx, username: user ? user.username : null };
+      });
+  }
+
+  listAdminWinners(limit = 100) {
+    return this.transactions
+      .filter((tx) => tx.type === 'WINNER_PAYOUT')
+      .slice(0, limit)
+      .map((tx) => {
+        const user = tx.userId ? this.usersById.get(tx.userId) : null;
+        const roundMatch = tx.note.match(/Round #(\d+)/);
+        return {
+          id: tx.id,
+          time: tx.time,
+          roundNumber: roundMatch ? Number(roundMatch[1]) : null,
+          userId: tx.userId,
+          username: user ? user.username : 'Unknown',
+          amount: tx.amount,
+          note: tx.note
+        };
+      });
+  }
+
+  recordRoundResult({ roundNumber, winner = null, pot = null, drawnCount = 0, finishReason = null }) {
+    if (this.roundHistory.some((round) => round.roundNumber === roundNumber)) {
+      return { ok: false, reason: 'Round result has already been recorded.' };
+    }
+    const user = winner ? this.usersById.get(winner.playerId) : null;
+    const round = {
+      roundNumber,
+      result: winner ? 'WINNER' : 'NO_WINNER',
+      winnerId: winner ? winner.playerId : null,
+      winnerName: user ? user.username : winner?.playerName || null,
+      cardId: winner ? winner.cardId : null,
+      prize: winner ? Number(winner.prize.toFixed(2)) : 0,
+      totalIncome: pot ? Number(pot.totalIncome.toFixed(2)) : 0,
+      houseCut: pot ? Number(pot.houseCut.toFixed(2)) : 0,
+      drawnCount,
+      finishReason,
+      time: Date.now()
+    };
+    this.roundHistory.unshift(round);
+    if (this.roundHistory.length > 500) this.roundHistory.length = 500;
+    return { ok: true, round };
+  }
+
+  listAdminRounds(limit = 100) {
+    return this.roundHistory.slice(0, limit);
+  }
+
+  getAdminStats() {
+    const transactions = this.transactions;
+    return {
+      userCount: this.usersById.size,
+      transactionCount: transactions.length,
+      roundCount: this.roundHistory.length,
+      winnerCount: transactions.filter((tx) => tx.type === 'WINNER_PAYOUT').length,
+      totalDeposits: Number(transactions.filter((tx) => tx.type === 'DEPOSIT').reduce((sum, tx) => sum + tx.amount, 0).toFixed(2)),
+      totalWithdrawals: Number(Math.abs(transactions.filter((tx) => tx.type === 'WITHDRAW').reduce((sum, tx) => sum + tx.amount, 0)).toFixed(2)),
+      totalPayouts: Number(transactions.filter((tx) => tx.type === 'WINNER_PAYOUT').reduce((sum, tx) => sum + tx.amount, 0).toFixed(2)),
+      houseBalance: Number(this.houseBalance.toFixed(2))
+    };
   }
 
   listWithdrawals(status = 'PENDING') {

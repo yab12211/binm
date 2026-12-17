@@ -1,6 +1,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
 const multer = require('multer');
 const { WebSocketServer, WebSocket } = require('ws');
@@ -66,6 +67,8 @@ function createBingoServer(options = {}) {
 
   const app = express();
   app.use(express.json({ limit: '5mb' }));
+  app.get('/admin', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+  app.get('/admin/login', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
   app.use(express.static(path.join(__dirname, 'public')));
 
   const upload = multer({
@@ -73,7 +76,35 @@ function createBingoServer(options = {}) {
     limits: { fileSize: 5 * 1024 * 1024 }
   });
 
-  const adminSecret = options.adminSecret ?? (process.env.ADMIN_SECRET || 'admin1234');
+  const adminSecret = options.adminSecret ?? (process.env.ADMIN_SECRET || '');
+  const configuredAdmins = options.adminUsers ?? process.env.ADMIN_USERS_JSON ?? '';
+  let adminUsers;
+  try {
+    adminUsers = Array.isArray(configuredAdmins)
+      ? configuredAdmins
+      : configuredAdmins ? JSON.parse(configuredAdmins) : [];
+  } catch {
+    throw new Error('ADMIN_USERS_JSON must be a valid JSON array.');
+  }
+  if (!Array.isArray(adminUsers)) {
+    throw new Error('ADMIN_USERS_JSON must be a JSON array.');
+  }
+  const adminUsernames = new Set();
+  for (const admin of adminUsers) {
+    if (!admin || typeof admin.username !== 'string' || !admin.username.trim() ||
+        typeof admin.password !== 'string' || !admin.password ||
+        !['read-only', 'read-write'].includes(admin.role)) {
+      throw new Error('Each admin must have a username, password, and read-only or read-write role.');
+    }
+    admin.username = admin.username.trim();
+    const usernameKey = admin.username.toLowerCase();
+    if (adminUsernames.has(usernameKey)) {
+      throw new Error('Admin usernames must be unique.');
+    }
+    adminUsernames.add(usernameKey);
+  }
+  const adminSessions = new Map();
+  const adminSessionDurationMs = 12 * 60 * 60 * 1000;
   const botToken = options.telegramBotToken ?? (process.env.TELEGRAM_BOT_TOKEN || '');
   const botApiSecret = options.botApiSecret ?? (process.env.BOT_API_SECRET || '');
 
@@ -95,12 +126,183 @@ function createBingoServer(options = {}) {
   }
 
   function requireAdmin(req, res, next) {
-    const provided = req.headers['x-admin-secret'] || req.query.secret || '';
-    if (!adminSecret || provided !== adminSecret) {
-      return res.status(401).json({ ok: false, reason: 'Invalid admin secret.' });
+    const token = extractToken(req);
+    const session = token ? adminSessions.get(token) : null;
+    if (session && session.expiresAt > Date.now()) {
+      req.admin = session.admin;
+      return next();
     }
-    return next();
+    if (session) adminSessions.delete(token);
+
+    // Keep existing installations and API clients working until admin accounts are configured.
+    const provided = req.headers['x-admin-secret'] || req.query.secret || '';
+    if (adminUsers.length === 0 && adminSecret && provided === adminSecret) {
+      req.admin = { username: 'legacy', role: 'read-write' };
+      return next();
+    }
+    return res.status(401).json({ ok: false, reason: 'Admin authentication required.' });
   }
+
+  function requireAdminWrite(req, res, next) {
+    return requireAdmin(req, res, () => {
+      if (req.admin.role !== 'read-write') {
+        return res.status(403).json({ ok: false, reason: 'Read-write admin access is required.' });
+      }
+      return next();
+    });
+  }
+
+  function safeStringEqual(left, right) {
+    const a = Buffer.from(String(left));
+    const b = Buffer.from(String(right));
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  app.post('/api/admin/login', (req, res) => {
+    if (adminUsers.length === 0) {
+      return res.status(503).json({ ok: false, reason: 'Admin accounts are not configured.' });
+    }
+    const username = String(req.body?.username || '').trim();
+    const password = String(req.body?.password || '');
+    const admin = adminUsers.find((candidate) =>
+      safeStringEqual(candidate.username.toLowerCase(), username.toLowerCase()) &&
+      safeStringEqual(candidate.password, password)
+    );
+    if (!admin) {
+      return res.status(401).json({ ok: false, reason: 'Invalid username or password.' });
+    }
+    for (const [sessionToken, session] of adminSessions) {
+      if (session.expiresAt <= Date.now()) adminSessions.delete(sessionToken);
+    }
+    const token = crypto.randomBytes(32).toString('hex');
+    adminSessions.set(token, {
+      admin: { username: admin.username, role: admin.role },
+      expiresAt: Date.now() + adminSessionDurationMs
+    });
+    return res.json({
+      ok: true,
+      token,
+      admin: { username: admin.username, role: admin.role },
+      expiresAt: Date.now() + adminSessionDurationMs
+    });
+  });
+
+  app.get('/api/admin/me', requireAdmin, (req, res) => {
+    return res.json({ ok: true, admin: req.admin });
+  });
+
+  app.post('/api/admin/logout', requireAdmin, (req, res) => {
+    const token = extractToken(req);
+    if (token) adminSessions.delete(token);
+    return res.json({ ok: true });
+  });
+
+  app.get('/api/admin/stats', requireAdmin, async (_req, res) => {
+    return res.json({ ok: true, stats: await db.getAdminStats() });
+  });
+
+  app.get('/api/admin/game', requireAdmin, (_req, res) => {
+    return res.json({ ok: true, state: game.getPublicStateForPlayer(null, { includeCards: false }) });
+  });
+
+  app.get('/api/admin/users', requireAdmin, async (req, res) => {
+    const search = String(req.query.search || '').slice(0, 100);
+    const users = await db.listAdminUsers(search, 100);
+    return res.json({ ok: true, users });
+  });
+
+  app.get('/api/admin/users/:id', requireAdmin, async (req, res) => {
+    const user = await db.getAdminUser(req.params.id);
+    if (!user) return res.status(404).json({ ok: false, reason: 'User not found.' });
+    const transactions = await db.getUserTransactions(user.id, 100);
+    return res.json({ ok: true, user, transactions });
+  });
+
+  app.post('/api/admin/users/:id/balances', requireAdminWrite, async (req, res) => {
+    const result = await db.adjustUserBalances(req.params.id, {
+      cashDelta: req.body?.cashDelta,
+      bonusDelta: req.body?.bonusDelta,
+      reason: req.body?.reason
+    });
+    if (!result.ok) return res.status(400).json(result);
+    broadcastState('BALANCE_UPDATED');
+    return res.json(result);
+  });
+
+  app.post('/api/admin/users/:id/suspension', requireAdminWrite, async (req, res) => {
+    if (typeof req.body?.suspended !== 'boolean') {
+      return res.status(400).json({ ok: false, reason: 'suspended must be a boolean.' });
+    }
+    const result = await db.setUserSuspended(req.params.id, req.body.suspended);
+    if (!result.ok) return res.status(404).json(result);
+    if (result.user.suspended) {
+      for (const client of wss.clients) {
+        if (client.playerId === result.user.id) {
+          client.playerId = null;
+          sendJson(client, { type: 'AUTH_REQUIRED', message: 'This account has been suspended.' });
+          await game.disconnectPlayer(result.user.id);
+        }
+      }
+    }
+    broadcastState('PLAYER_STATUS_UPDATED');
+    return res.json(result);
+  });
+
+  app.get('/api/admin/transactions', requireAdmin, async (req, res) => {
+    const type = String(req.query.type || 'ALL').toUpperCase();
+    const transactions = await db.listAdminTransactions({ type, limit: 200 });
+    return res.json({ ok: true, transactions });
+  });
+
+  app.get('/api/admin/winners', requireAdmin, async (_req, res) => {
+    return res.json({ ok: true, winners: await db.listAdminWinners(100) });
+  });
+
+  app.get('/api/admin/rounds', requireAdmin, async (_req, res) => {
+    return res.json({ ok: true, rounds: await db.listAdminRounds(100) });
+  });
+
+  app.get('/api/admin/withdrawals', requireAdmin, async (req, res) => {
+    const status = String(req.query.status || 'PENDING').toUpperCase();
+    const withdrawals = await db.listWithdrawals(status);
+    return res.json({
+      ok: true,
+      houseBalance: db.houseBalance,
+      withdrawals
+    });
+  });
+
+  app.post('/api/admin/withdrawals/:id/approve', requireAdminWrite, async (req, res) => {
+    const result = await db.approveWithdrawal(req.params.id);
+    if (!result.ok) {
+      return res.status(400).json(result);
+    }
+    const tx = result.transaction;
+    if (tx.telegramId) {
+      await telegramBot.notifyUser(
+        tx.telegramId,
+        `✅ <b>Withdrawal Approved!</b>\nAmount: <b>${tx.amountAbs.toFixed(2)} ETB</b>\nAccount: <b>${tx.accountNumber || ''}</b> (${tx.accountName || ''})\nFunds have been sent!`
+      );
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/admin/withdrawals/:id/reject', requireAdminWrite, async (req, res) => {
+    const reason = String(req.body?.reason || 'Rejected by admin');
+    const result = await db.rejectWithdrawal(req.params.id, reason);
+    if (!result.ok) {
+      return res.status(400).json(result);
+    }
+    broadcastState('BALANCE_UPDATED');
+    const tx = result.transaction;
+    if (tx.telegramId) {
+      await telegramBot.notifyUser(
+        tx.telegramId,
+        `❌ <b>Withdrawal Rejected & Refunded</b>\nAmount: <b>${tx.amountAbs.toFixed(2)} ETB</b> returned to your Cash balance.\nReason: ${reason}`
+      );
+    }
+    return res.json(result);
+  });
 
   app.get('/api/me', async (req, res) => {
     const user = await db.getUserByToken(extractToken(req));
@@ -172,6 +374,9 @@ function createBingoServer(options = {}) {
           ok: false,
           reason: 'Telegram identity verified, but no registered account was found.'
         });
+      }
+      if (user.suspended) {
+        return res.status(403).json({ ok: false, reason: 'This account has been suspended.' });
       }
 
       const token = await db.issueToken(user.id);
@@ -303,48 +508,6 @@ function createBingoServer(options = {}) {
     }
     const transactions = await db.getUserTransactions(user.id, 20);
     return res.json({ ok: true, transactions });
-  });
-
-  app.get('/api/admin/withdrawals', requireAdmin, async (req, res) => {
-    const status = String(req.query.status || 'PENDING').toUpperCase();
-    const withdrawals = await db.listWithdrawals(status);
-    return res.json({
-      ok: true,
-      houseBalance: db.houseBalance,
-      withdrawals
-    });
-  });
-
-  app.post('/api/admin/withdrawals/:id/approve', requireAdmin, async (req, res) => {
-    const result = await db.approveWithdrawal(req.params.id);
-    if (!result.ok) {
-      return res.status(400).json(result);
-    }
-    const tx = result.transaction;
-    if (tx.telegramId) {
-      await telegramBot.notifyUser(
-        tx.telegramId,
-        `✅ <b>Withdrawal Approved!</b>\nAmount: <b>${tx.amountAbs.toFixed(2)} ETB</b>\nAccount: <b>${tx.accountNumber || ''}</b> (${tx.accountName || ''})\nFunds have been sent!`
-      );
-    }
-    return res.json(result);
-  });
-
-  app.post('/api/admin/withdrawals/:id/reject', requireAdmin, async (req, res) => {
-    const reason = String(req.body?.reason || 'Rejected by admin');
-    const result = await db.rejectWithdrawal(req.params.id, reason);
-    if (!result.ok) {
-      return res.status(400).json(result);
-    }
-    broadcastState('BALANCE_UPDATED');
-    const tx = result.transaction;
-    if (tx.telegramId) {
-      await telegramBot.notifyUser(
-        tx.telegramId,
-        `❌ <b>Withdrawal Rejected & Refunded</b>\nAmount: <b>${tx.amountAbs.toFixed(2)} ETB</b> returned to your Cash balance.\nReason: ${reason}`
-      );
-    }
-    return res.json(result);
   });
 
   app.get('/health', (_req, res) => {

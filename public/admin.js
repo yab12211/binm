@@ -1,0 +1,439 @@
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const loginView = $('loginView');
+  const dashboardView = $('dashboardView');
+  const loginMessage = $('loginMessage');
+  const dashboardMessage = $('dashboardMessage');
+  let token = sessionStorage.getItem('bingo_admin_token') || '';
+  let admin = null;
+  let selectedUserId = null;
+  let userSearchTimer = null;
+  let refreshTimer = null;
+
+  function showMessage(element, message = '') {
+    element.textContent = message;
+  }
+
+  function money(value) {
+    return `${Number(value || 0).toFixed(2)} ETB`;
+  }
+
+  function date(value) {
+    return value ? new Date(Number(value)).toLocaleString() : '—';
+  }
+
+  function cell(row, value) {
+    const td = document.createElement('td');
+    td.textContent = value == null || value === '' ? '—' : String(value);
+    row.appendChild(td);
+    return td;
+  }
+
+  function emptyRow(tbody, columns, message) {
+    const row = document.createElement('tr');
+    const td = cell(row, message);
+    td.colSpan = columns;
+    tbody.replaceChildren(row);
+  }
+
+  async function api(url, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(url, {
+      ...options,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body)
+    });
+    const data = await response.json();
+    if (response.status === 401 && token) {
+      clearSession();
+      throw new Error('Your admin session expired. Please sign in again.');
+    }
+    if (!response.ok || !data.ok) throw new Error(data.reason || 'Request failed.');
+    return data;
+  }
+
+  function clearSession() {
+    token = '';
+    admin = null;
+    selectedUserId = null;
+    sessionStorage.removeItem('bingo_admin_token');
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = null;
+    dashboardView.classList.add('hidden');
+    loginView.classList.remove('hidden');
+  }
+
+  function showDashboard() {
+    loginView.classList.add('hidden');
+    dashboardView.classList.remove('hidden');
+    $('adminIdentity').textContent = `${admin.username} · ${admin.role}`;
+    const writable = admin.role === 'read-write';
+    $('balanceFormWrap').classList.toggle('hidden', !writable);
+    loadOverview().catch((error) => showMessage(dashboardMessage, error.message));
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(() => {
+      loadOverview().catch((error) => showMessage(dashboardMessage, error.message));
+      if (!$('section-game').classList.contains('hidden')) {
+        loadGame().catch((error) => showMessage(dashboardMessage, error.message));
+      }
+    }, 20000);
+  }
+
+  async function loadOverview() {
+    const [statsData, gameData] = await Promise.all([
+      api('/api/admin/stats'),
+      api('/api/admin/game')
+    ]);
+    const stats = statsData.stats;
+    const state = gameData.state;
+    $('statUsers').textContent = stats.userCount;
+    $('statRounds').textContent = stats.roundCount;
+    $('statTransactions').textContent = stats.transactionCount;
+    $('statPayouts').textContent = `${stats.winnerCount} · ${money(stats.totalPayouts)}`;
+    $('statHouse').textContent = money(stats.houseBalance);
+    $('statDeposits').textContent = money(stats.totalDeposits);
+    $('statWithdrawals').textContent = money(stats.totalWithdrawals);
+    $('overviewRound').textContent = `#${state.roundNumber}`;
+    $('overviewPhase').textContent = state.phase;
+    $('overviewPlayers').textContent = state.players.length;
+    $('overviewClaims').textContent = Object.keys(state.claims).length;
+    showMessage(dashboardMessage);
+  }
+
+  async function loadUsers(search = '') {
+    const data = await api(`/api/admin/users?search=${encodeURIComponent(search)}`);
+    const tbody = $('usersBody');
+    tbody.replaceChildren();
+    $('usersEmpty').classList.toggle('hidden', data.users.length > 0);
+    for (const user of data.users) {
+      const row = document.createElement('tr');
+      row.dataset.userId = user.id;
+      cell(row, user.username);
+      cell(row, user.phoneNumber);
+      cell(row, money(user.balance));
+      cell(row, money(user.bonusBalance));
+      const status = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = `status-pill ${user.suspended ? 'suspended' : 'active'}`;
+      badge.textContent = user.suspended ? 'Suspended' : 'Active';
+      status.appendChild(badge);
+      row.appendChild(status);
+      cell(row, date(user.createdAt));
+      row.addEventListener('click', () => loadUser(user.id).catch(showError));
+      tbody.appendChild(row);
+    }
+    showMessage(dashboardMessage);
+  }
+
+  async function loadUser(userId) {
+    const data = await api(`/api/admin/users/${encodeURIComponent(userId)}`);
+    const user = data.user;
+    selectedUserId = user.id;
+    $('userDetail').classList.remove('hidden');
+    $('userDetailName').textContent = `${user.username} · ${money(user.balance)} cash · ${money(user.bonusBalance)} bonus`;
+    $('userDetailMeta').textContent = `ID ${user.id} · ${user.phoneNumber || 'No phone'} · Telegram ${user.telegramId || '—'} · Joined ${date(user.createdAt)}`;
+    const suspendButton = $('suspendUserBtn');
+    suspendButton.classList.toggle('hidden', admin.role !== 'read-write');
+    suspendButton.textContent = user.suspended ? 'Unsuspend account' : 'Suspend account';
+    suspendButton.dataset.suspended = String(user.suspended);
+
+    const tbody = $('userTransactionsBody');
+    tbody.replaceChildren();
+    if (!data.transactions.length) {
+      emptyRow(tbody, 5, 'No transactions.');
+    } else {
+      for (const tx of data.transactions) {
+        const row = document.createElement('tr');
+        cell(row, date(tx.time));
+        cell(row, tx.type);
+        cell(row, tx.status);
+        cell(row, money(tx.amount));
+        cell(row, tx.note);
+        tbody.appendChild(row);
+      }
+    }
+    showMessage(dashboardMessage);
+  }
+
+  async function loadTransactions() {
+    const type = $('transactionType').value;
+    const data = await api(`/api/admin/transactions?type=${encodeURIComponent(type)}`);
+    const tbody = $('transactionsBody');
+    tbody.replaceChildren();
+    if (!data.transactions.length) {
+      emptyRow(tbody, 6, 'No transactions found.');
+      return;
+    }
+    for (const tx of data.transactions) {
+      const row = document.createElement('tr');
+      cell(row, date(tx.time));
+      cell(row, tx.username);
+      cell(row, tx.type);
+      cell(row, tx.status);
+      cell(row, money(tx.amount));
+      cell(row, [tx.transactionId, tx.note].filter(Boolean).join(' · '));
+      tbody.appendChild(row);
+    }
+  }
+
+  async function loadWithdrawals() {
+    const status = $('withdrawalStatus').value;
+    const data = await api(`/api/admin/withdrawals?status=${encodeURIComponent(status)}`);
+    const tbody = $('withdrawalsBody');
+    tbody.replaceChildren();
+    if (!data.withdrawals.length) {
+      emptyRow(tbody, 6, 'No withdrawals found.');
+      return;
+    }
+    for (const tx of data.withdrawals) {
+      const row = document.createElement('tr');
+      cell(row, date(tx.time));
+      cell(row, tx.username);
+      cell(row, money(tx.amountAbs));
+      cell(row, `${tx.accountNumber || '—'}${tx.accountName ? ` · ${tx.accountName}` : ''}`);
+      cell(row, tx.status);
+      const actions = document.createElement('td');
+      actions.className = 'row-actions';
+      if (tx.status === 'PENDING' && admin.role === 'read-write') {
+        const approve = document.createElement('button');
+        approve.className = 'btn btn-gold btn-xs';
+        approve.type = 'button';
+        approve.textContent = 'Approve';
+        approve.addEventListener('click', async () => {
+          try {
+            await api(`/api/admin/withdrawals/${encodeURIComponent(tx.id)}/approve`, { method: 'POST', body: {} });
+            await Promise.all([loadWithdrawals(), loadTransactions(), loadOverview()]);
+          } catch (error) {
+            showError(error);
+          }
+        });
+        const reject = document.createElement('button');
+        reject.className = 'btn btn-ghost btn-xs';
+        reject.type = 'button';
+        reject.textContent = 'Reject & refund';
+        reject.addEventListener('click', async () => {
+          const reason = window.prompt('Reason for rejection:', 'Rejected by admin');
+          if (reason === null) return;
+          try {
+            await api(`/api/admin/withdrawals/${encodeURIComponent(tx.id)}/reject`, {
+              method: 'POST',
+              body: { reason }
+            });
+            await Promise.all([loadWithdrawals(), loadTransactions(), loadOverview()]);
+          } catch (error) {
+            showError(error);
+          }
+        });
+        actions.append(approve, reject);
+      } else {
+        actions.textContent = '—';
+      }
+      row.appendChild(actions);
+      tbody.appendChild(row);
+    }
+  }
+
+  async function loadWinners() {
+    const data = await api('/api/admin/winners');
+    const tbody = $('winnersBody');
+    tbody.replaceChildren();
+    if (!data.winners.length) {
+      emptyRow(tbody, 5, 'No winner payouts recorded.');
+      return;
+    }
+    for (const winner of data.winners) {
+      const row = document.createElement('tr');
+      cell(row, date(winner.time));
+      cell(row, winner.roundNumber ? `#${winner.roundNumber}` : '—');
+      cell(row, winner.username);
+      cell(row, money(winner.amount));
+      cell(row, winner.note);
+      tbody.appendChild(row);
+    }
+  }
+
+  async function loadRounds() {
+    const data = await api('/api/admin/rounds');
+    const tbody = $('roundsBody');
+    tbody.replaceChildren();
+    if (!data.rounds.length) {
+      emptyRow(tbody, 8, 'No completed rounds recorded.');
+      return;
+    }
+    for (const round of data.rounds) {
+      const row = document.createElement('tr');
+      cell(row, date(round.time));
+      cell(row, `#${round.roundNumber}`);
+      cell(row, round.result);
+      cell(row, round.winnerName);
+      cell(row, money(round.prize));
+      cell(row, money(round.totalIncome));
+      cell(row, round.drawnCount);
+      cell(row, round.finishReason);
+      tbody.appendChild(row);
+    }
+  }
+
+  async function loadGame() {
+    const data = await api('/api/admin/game');
+    const state = data.state;
+    $('gameRound').textContent = `#${state.roundNumber}`;
+    $('gamePhase').textContent = state.phase;
+    $('gamePlayers').textContent = state.players.length;
+    $('gameClaims').textContent = Object.keys(state.claims).length;
+    $('gameDrawn').textContent = `${state.drawnNumbers.length} / 75`;
+    $('gamePrize').textContent = money(state.pot.winnerPrize);
+    $('gameDrawnNumbers').textContent = state.drawnLabels.length
+      ? state.drawnLabels.join(', ')
+      : 'None';
+    const playersBody = $('gamePlayersBody');
+    playersBody.replaceChildren();
+    if (!state.players.length) {
+      emptyRow(playersBody, 3, 'No players connected.');
+    } else {
+      for (const player of state.players) {
+        const row = document.createElement('tr');
+        cell(row, player.name);
+        cell(row, player.cardId ? `#${player.cardId}` : 'Watching');
+        cell(row, player.connected ? 'Connected' : 'Disconnected');
+        playersBody.appendChild(row);
+      }
+    }
+    const activity = $('gameActivity');
+    activity.replaceChildren();
+    for (const entry of state.activityLog.slice(0, 20)) {
+      const item = document.createElement('li');
+      item.textContent = `${new Date(entry.time).toLocaleTimeString()} · ${entry.message}`;
+      activity.appendChild(item);
+    }
+    if (!state.activityLog.length) {
+      const item = document.createElement('li');
+      item.textContent = 'No recent activity.';
+      activity.appendChild(item);
+    }
+  }
+
+  function showError(error) {
+    showMessage(dashboardMessage, error.message || 'Request failed.');
+  }
+
+  async function loadSection(section) {
+    showMessage(dashboardMessage);
+    if (section === 'overview') await loadOverview();
+    if (section === 'users') await loadUsers($('userSearch').value.trim());
+    if (section === 'transactions') await Promise.all([loadTransactions(), loadWithdrawals()]);
+    if (section === 'winners') await loadWinners();
+    if (section === 'rounds') await loadRounds();
+    if (section === 'game') await loadGame();
+  }
+
+  $('loginForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    showMessage(loginMessage);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    try {
+      const response = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: form.get('username'),
+          password: form.get('password')
+        })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.reason || 'Sign in failed.');
+      token = data.token;
+      admin = data.admin;
+      sessionStorage.setItem('bingo_admin_token', token);
+      formElement.reset();
+      showDashboard();
+    } catch (error) {
+      showMessage(loginMessage, error.message);
+    }
+  });
+
+  $('logoutBtn').addEventListener('click', async () => {
+    try {
+      await api('/api/admin/logout', { method: 'POST', body: {} });
+    } catch (error) {
+      showError(error);
+    } finally {
+      clearSession();
+    }
+  });
+
+  document.querySelectorAll('.admin-tab').forEach((button) => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('.admin-tab').forEach((tab) => tab.classList.toggle('active', tab === button));
+      document.querySelectorAll('.admin-section').forEach((section) => section.classList.add('hidden'));
+      const selected = button.dataset.section;
+      $(`section-${selected}`).classList.remove('hidden');
+      loadSection(selected).catch(showError);
+    });
+  });
+
+  $('userSearch').addEventListener('input', () => {
+    clearTimeout(userSearchTimer);
+    userSearchTimer = setTimeout(() => loadUsers($('userSearch').value.trim()).catch(showError), 250);
+  });
+
+  $('balanceForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!selectedUserId) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    try {
+      const data = await api(`/api/admin/users/${encodeURIComponent(selectedUserId)}/balances`, {
+        method: 'POST',
+        body: {
+          cashDelta: Number(form.get('cashDelta') || 0),
+          bonusDelta: Number(form.get('bonusDelta') || 0),
+          reason: String(form.get('reason') || '').trim()
+        }
+      });
+      formElement.reset();
+      await Promise.all([loadUsers($('userSearch').value.trim()), loadUser(data.user.id), loadOverview()]);
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  $('suspendUserBtn').addEventListener('click', async () => {
+    if (!selectedUserId) return;
+    const suspended = $('suspendUserBtn').dataset.suspended !== 'true';
+    const action = suspended ? 'suspend' : 'unsuspend';
+    if (!window.confirm(`Are you sure you want to ${action} this account?`)) return;
+    try {
+      await api(`/api/admin/users/${encodeURIComponent(selectedUserId)}/suspension`, {
+        method: 'POST',
+        body: { suspended }
+      });
+      await Promise.all([loadUsers($('userSearch').value.trim()), loadUser(selectedUserId)]);
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  $('transactionType').addEventListener('change', () => loadTransactions().catch(showError));
+  $('withdrawalStatus').addEventListener('change', () => loadWithdrawals().catch(showError));
+  $('refreshGameBtn').addEventListener('click', () => loadGame().catch(showError));
+
+  async function restoreSession() {
+    if (!token) return;
+    try {
+      const data = await api('/api/admin/me');
+      admin = data.admin;
+      showDashboard();
+    } catch (error) {
+      clearSession();
+      showMessage(loginMessage, error.message);
+    }
+  }
+
+  restoreSession();
+})();

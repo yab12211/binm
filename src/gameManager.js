@@ -469,6 +469,13 @@ class GameManager extends EventEmitter {
     };
 
     await this.db.payoutWinner(player.id, pot.winnerPrize, pot.houseCut, this.roundNumber);
+    await this.db.recordRoundResult({
+      roundNumber: this.roundNumber,
+      winner: this.winner,
+      pot,
+      drawnCount: this.drawnNumbers.length,
+      finishReason: this.finishReason
+    });
 
     this.addLog(
       `BINGO VALIDATED! ${player.name} wins ${pot.winnerPrize} ETB (Card #${card.id}, ${validation.winningLine})! House took ${pot.houseCut} ETB (10%).`,
@@ -499,6 +506,13 @@ class GameManager extends EventEmitter {
       this.entrySplits.delete(ownerId);
       await this.db.refundEntryFee(ownerId, this.entryFee, this.roundNumber, split);
     }
+
+    await this.db.recordRoundResult({
+      roundNumber: this.roundNumber,
+      pot: this.roundPot || this.computePot(this.cardClaims.size),
+      drawnCount: this.drawnNumbers.length,
+      finishReason: reason
+    });
 
     this.addLog(`${reason} Entry fees refunded.`, 'system');
 

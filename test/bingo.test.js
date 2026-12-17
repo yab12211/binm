@@ -195,6 +195,8 @@ test('GameManager requires min 2 players, charges 10 ETB, takes 10% house fee, a
     assert.equal(db.getUserById(u1.id).balance, 108);
     assert.equal(db.getUserById(u2.id).balance, 90);
     assert.equal(db.houseBalance, 2);
+    assert.equal(db.listAdminRounds()[0].roundNumber, 1);
+    assert.equal(db.listAdminRounds()[0].result, 'WINNER');
 
     // Wait for automatic reset to Round #2
     await new Promise((r) => setTimeout(r, 85));
@@ -504,5 +506,137 @@ test('Telegram registration, screenshot deposit (nullable txId), pending withdra
     assert.equal(meRes.user.balance, 150);
   } finally {
     await srv.stop();
+  }
+});
+
+test('Admin accounts enforce read-only and read-write roles for user management', async () => {
+  const srv = createBingoServer({
+    port: 0,
+    initialBalance: 50,
+    registerBonus: 30,
+    adminUsers: [
+      { username: 'viewer', password: 'viewer-password', role: 'read-only' },
+      { username: 'operator', password: 'operator-password', role: 'read-write' }
+    ]
+  });
+  const { port } = await srv.start();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const registration = srv.db.registerFromTelegram({
+    telegramId: 'admin-test-1',
+    phoneNumber: '+251900000001',
+    username: 'ReadUser'
+  });
+
+  const login = async (username, password) =>
+    fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+
+  try {
+    const adminPage = await fetch(`${baseUrl}/admin`);
+    assert.equal(adminPage.status, 200);
+    assert.match(await adminPage.text(), /Admin sign in/);
+    assert.equal((await fetch(`${baseUrl}/api/admin/stats`)).status, 401);
+    assert.equal((await login('operator', 'wrong-password')).status, 401);
+
+    const viewerLogin = await login('viewer', 'viewer-password').then((r) => r.json());
+    const writerLogin = await login('operator', 'operator-password').then((r) => r.json());
+    assert.equal(viewerLogin.admin.role, 'read-only');
+    assert.equal(writerLogin.admin.role, 'read-write');
+
+    const viewerHeaders = { Authorization: `Bearer ${viewerLogin.token}`, 'Content-Type': 'application/json' };
+    const writerHeaders = { Authorization: `Bearer ${writerLogin.token}`, 'Content-Type': 'application/json' };
+    const users = await fetch(`${baseUrl}/api/admin/users?search=ReadUser`, {
+      headers: viewerHeaders
+    }).then((r) => r.json());
+    assert.equal(users.users.length, 1);
+    assert.equal(users.users[0].username, 'ReadUser');
+
+    const forbiddenAdjustment = await fetch(`${baseUrl}/api/admin/users/${registration.user.id}/balances`, {
+      method: 'POST',
+      headers: viewerHeaders,
+      body: JSON.stringify({ cashDelta: 5, bonusDelta: 0, reason: 'Should be denied' })
+    });
+    assert.equal(forbiddenAdjustment.status, 403);
+
+    const adjusted = await fetch(`${baseUrl}/api/admin/users/${registration.user.id}/balances`, {
+      method: 'POST',
+      headers: writerHeaders,
+      body: JSON.stringify({ cashDelta: 25, bonusDelta: -5, reason: 'Correction' })
+    }).then((r) => r.json());
+    assert.equal(adjusted.user.balance, 75);
+    assert.equal(adjusted.user.bonusBalance, 25);
+
+    const withdrawal = srv.db.withdraw(registration.user.id, 5, {
+      accountNumber: '100001',
+      accountName: 'Read User'
+    });
+    const forbiddenApproval = await fetch(
+      `${baseUrl}/api/admin/withdrawals/${withdrawal.transaction.id}/approve`,
+      { method: 'POST', headers: viewerHeaders }
+    );
+    assert.equal(forbiddenApproval.status, 403);
+    const approved = await fetch(
+      `${baseUrl}/api/admin/withdrawals/${withdrawal.transaction.id}/approve`,
+      { method: 'POST', headers: writerHeaders }
+    ).then((r) => r.json());
+    assert.equal(approved.transaction.status, 'APPROVED');
+
+    assert.equal(srv.db.payoutWinner(registration.user.id, 12.5, 2.5, 7).ok, true);
+    assert.equal(srv.db.recordRoundResult({
+      roundNumber: 7,
+      winner: { playerId: registration.user.id, cardId: 3, prize: 12.5 },
+      pot: { totalIncome: 15, houseCut: 2.5 },
+      drawnCount: 22,
+      finishReason: 'BINGO_VALIDATED'
+    }).ok, true);
+    const winners = await fetch(`${baseUrl}/api/admin/winners`, {
+      headers: viewerHeaders
+    }).then((r) => r.json());
+    assert.equal(winners.winners[0].roundNumber, 7);
+    assert.equal(winners.winners[0].username, 'ReadUser');
+
+    const stats = await fetch(`${baseUrl}/api/admin/stats`, {
+      headers: viewerHeaders
+    }).then((r) => r.json());
+    assert.equal(stats.stats.userCount, 1);
+    assert.equal(stats.stats.winnerCount, 1);
+    assert.equal(stats.stats.roundCount, 1);
+    assert.equal(stats.stats.totalPayouts, 12.5);
+
+    const rounds = await fetch(`${baseUrl}/api/admin/rounds`, {
+      headers: viewerHeaders
+    }).then((r) => r.json());
+    assert.equal(rounds.rounds[0].result, 'WINNER');
+    assert.equal(rounds.rounds[0].drawnCount, 22);
+
+    const suspended = await fetch(`${baseUrl}/api/admin/users/${registration.user.id}/suspension`, {
+      method: 'POST',
+      headers: writerHeaders,
+      body: JSON.stringify({ suspended: true })
+    }).then((r) => r.json());
+    assert.equal(suspended.user.suspended, true);
+    const me = await fetch(`${baseUrl}/api/me`, {
+      headers: { Authorization: `Bearer ${registration.token}` }
+    });
+    assert.equal(me.status, 401);
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('GameManager records completed rounds without a winner', async () => {
+  const db = new InMemoryDB();
+  const game = new GameManager({ db, resetDelayMs: 1000 });
+  try {
+    await game.finishWithoutWinner('No valid Bingo');
+    const [round] = db.listAdminRounds();
+    assert.equal(round.roundNumber, 1);
+    assert.equal(round.result, 'NO_WINNER');
+    assert.equal(round.finishReason, 'No valid Bingo');
+  } finally {
+    game.destroy();
   }
 });
