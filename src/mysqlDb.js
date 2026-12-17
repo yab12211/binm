@@ -15,6 +15,12 @@ class MySQLDB {
     this.botBalance = Math.max(0, Number(options.botAccountBalance ?? 100000) || 0);
     this.bonusAccountBalance = Math.max(0, Number(options.bonusAccountBalance ?? 100000) || 0);
     this.referralAccountBalance = Math.max(0, Number(options.referralAccountBalance ?? 100000) || 0);
+    this.systemAccountNumbers = {
+      house: '',
+      bonus: '',
+      referral: '',
+      bot: ''
+    };
     this.userCache = new Map();
   }
 
@@ -212,6 +218,15 @@ class MySQLDB {
     await this.pool.query(
       'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS accounts_initialized TINYINT(1) NOT NULL DEFAULT 0'
     ).catch(() => {});
+    const accountNumberAlters = [
+      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS house_account_number VARCHAR(128) NULL',
+      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS bonus_account_number VARCHAR(128) NULL',
+      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS referral_account_number VARCHAR(128) NULL',
+      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS bot_account_number VARCHAR(128) NULL'
+    ];
+    for (const sql of accountNumberAlters) {
+      await this.pool.query(sql).catch(() => {});
+    }
     await this.pool.query(
       'INSERT IGNORE INTO bingo_house (id, balance, bonus_balance, referral_balance, bot_balance, accounts_initialized) VALUES (1, 0.00, ?, ?, ?, 1)',
       [this.bonusAccountBalance, this.referralAccountBalance, this.botBalance]
@@ -221,12 +236,18 @@ class MySQLDB {
       [this.bonusAccountBalance, this.referralAccountBalance, this.botBalance]
     );
     const [houseRows] = await this.pool.query(
-      'SELECT balance, bonus_balance, referral_balance, bot_balance FROM bingo_house WHERE id = 1'
+      'SELECT balance, bonus_balance, referral_balance, bot_balance, house_account_number, bonus_account_number, referral_account_number, bot_account_number FROM bingo_house WHERE id = 1'
     );
     this.houseBalance = Number(houseRows[0]?.balance || 0);
     this.bonusAccountBalance = Number(houseRows[0]?.bonus_balance || 0);
     this.referralAccountBalance = Number(houseRows[0]?.referral_balance || 0);
     this.botBalance = Number(houseRows[0]?.bot_balance || 0);
+    this.systemAccountNumbers = {
+      house: houseRows[0]?.house_account_number || '',
+      bonus: houseRows[0]?.bonus_account_number || '',
+      referral: houseRows[0]?.referral_account_number || '',
+      bot: houseRows[0]?.bot_account_number || ''
+    };
 
     const [users] = await this.pool.query(
       'SELECT id, username, phone_number, telegram_id, suspended, balance, bonus_balance, referral_code, created_at FROM bingo_users'
@@ -947,6 +968,110 @@ class MySQLDB {
       referralAccountBalance: Number(this.referralAccountBalance.toFixed(2)),
       botBalance: Number(this.botBalance.toFixed(2))
     };
+  }
+
+  async getAdminAnalytics() {
+    const stats = await this.getAdminStats();
+    const [[analytics]] = await this.pool.query(
+      `SELECT
+        SUM(CASE WHEN type = 'REGISTER_BONUS' THEN amount ELSE 0 END) AS bonus_spent,
+        SUM(CASE WHEN type = 'REFERRAL_BONUS' THEN amount ELSE 0 END) AS referral_spent,
+        SUM(CASE WHEN type = 'HOUSE_FEE' THEN amount ELSE 0 END) AS house_commission,
+        SUM(CASE WHEN type = 'BOT_ENTRY_FEE' THEN -amount ELSE 0 END) AS bot_entry_fees,
+        SUM(CASE WHEN type = 'BOT_WIN_PAYOUT' THEN amount ELSE 0 END) AS bot_prize_payouts
+       FROM bingo_transactions`
+    );
+    const bonusSpent = Number(Number(analytics.bonus_spent || 0).toFixed(2));
+    const referralSpent = Number(Number(analytics.referral_spent || 0).toFixed(2));
+    const houseCommission = Number(Number(analytics.house_commission || 0).toFixed(2));
+    const netProfit = Number((houseCommission - bonusSpent - referralSpent).toFixed(2));
+    return {
+      ...stats,
+      totalBonusSpent: bonusSpent,
+      totalReferralSpent: referralSpent,
+      totalHouseCommission: houseCommission,
+      totalBotEntryFees: Number(Number(analytics.bot_entry_fees || 0).toFixed(2)),
+      totalBotPrizePayouts: Number(Number(analytics.bot_prize_payouts || 0).toFixed(2)),
+      netProfit,
+      profitStatus: netProfit >= 0 ? 'Profit' : 'Loss',
+      accounts: {
+        house: { balance: this.houseBalance, accountNumber: this.systemAccountNumbers.house },
+        bonus: { balance: this.bonusAccountBalance, accountNumber: this.systemAccountNumbers.bonus },
+        referral: { balance: this.referralAccountBalance, accountNumber: this.systemAccountNumbers.referral },
+        bot: { balance: this.botBalance, accountNumber: this.systemAccountNumbers.bot }
+      }
+    };
+  }
+
+  async saveSystemAccountNumbers(numbers = {}) {
+    const allowed = ['house', 'bonus', 'referral', 'bot'];
+    const values = { ...this.systemAccountNumbers };
+    for (const type of allowed) {
+      if (!Object.hasOwn(numbers, type)) continue;
+      const value = String(numbers[type] || '').trim();
+      if (value.length > 128) {
+        return { ok: false, reason: `${type} account number is too long.` };
+      }
+      values[type] = value;
+    }
+    await this.pool.query(
+      `UPDATE bingo_house SET
+        house_account_number = ?, bonus_account_number = ?,
+        referral_account_number = ?, bot_account_number = ?
+       WHERE id = 1`,
+      [values.house, values.bonus, values.referral, values.bot]
+    );
+    this.systemAccountNumbers = values;
+    return { ok: true, accounts: (await this.getAdminAnalytics()).accounts };
+  }
+
+  async transferSystemBalance(fromType, toType, amount) {
+    const columns = {
+      house: 'balance',
+      bonus: 'bonus_balance',
+      referral: 'referral_balance',
+      bot: 'bot_balance'
+    };
+    if (!columns[fromType] || !columns[toType] || fromType === toType) {
+      return { ok: false, reason: 'Choose two different valid accounts.' };
+    }
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      return { ok: false, reason: 'Transfer amount must be greater than zero.' };
+    }
+    const source = columns[fromType];
+    const target = columns[toType];
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [result] = await conn.query(
+        `UPDATE bingo_house SET ${source} = ${source} - ?, ${target} = ${target} + ?
+         WHERE id = 1 AND ${source} >= ?`,
+        [value, value, value]
+      );
+      if (result.affectedRows === 0) {
+        await conn.rollback();
+        return { ok: false, reason: `Insufficient ${fromType} account balance.` };
+      }
+      await conn.query(
+        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), 'SYSTEM_TRANSFER', 'COMPLETED', value, null, `Transfer from ${fromType} account to ${toType} account`, Date.now()]
+      );
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+    const [rows] = await this.pool.query(
+      'SELECT balance, bonus_balance, referral_balance, bot_balance FROM bingo_house WHERE id = 1'
+    );
+    this.houseBalance = Number(rows[0]?.balance || 0);
+    this.bonusAccountBalance = Number(rows[0]?.bonus_balance || 0);
+    this.referralAccountBalance = Number(rows[0]?.referral_balance || 0);
+    this.botBalance = Number(rows[0]?.bot_balance || 0);
+    return { ok: true, accounts: (await this.getAdminAnalytics()).accounts };
   }
 
   async approveWithdrawal(txId) {

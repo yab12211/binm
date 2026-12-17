@@ -392,6 +392,35 @@ function createBingoServer(options = {}) {
     return res.json({ ok: true, stats: await db.getAdminStats() });
   });
 
+  app.get('/api/admin/analytics', requireAdmin, async (_req, res) => {
+    if (typeof db.getAdminAnalytics !== 'function') {
+      return res.status(503).json({ ok: false, reason: 'Analytics storage is unavailable.' });
+    }
+    return res.json({ ok: true, analytics: await db.getAdminAnalytics() });
+  });
+
+  app.post('/api/admin/accounts/numbers', requireAdminWrite, async (req, res) => {
+    if (typeof db.saveSystemAccountNumbers !== 'function') {
+      return res.status(503).json({ ok: false, reason: 'Account storage is unavailable.' });
+    }
+    const result = await db.saveSystemAccountNumbers(req.body || {});
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
+  app.post('/api/admin/accounts/transfer', requireAdminWrite, async (req, res) => {
+    if (typeof db.transferSystemBalance !== 'function') {
+      return res.status(503).json({ ok: false, reason: 'Account transfer is unavailable.' });
+    }
+    const result = await db.transferSystemBalance(
+      req.body?.from,
+      req.body?.to,
+      req.body?.amount
+    );
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
   app.get('/api/admin/game', requireAdmin, (_req, res) => {
     return res.json({ ok: true, state: game.getPublicStateForPlayer(null, { includeCards: false }) });
   });

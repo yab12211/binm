@@ -24,6 +24,8 @@ When a player enters a transaction number, the server sends it directly to the v
 
 The system uses separate house, bonus, referral, and bot accounts. `BONUS_ACCOUNT_BALANCE`, `REFERRAL_ACCOUNT_BALANCE`, and `BOT_ACCOUNT_BALANCE` seed those accounts on first MySQL initialization. Registration bonuses are deducted from the bonus account, successful referral rewards from the referral account, and bot entry fees from the bot account. House commission is added to the house account. Admin statistics show all four balances.
 
+The admin Analytics page shows deposits, withdrawals, winner payouts, house commission, bonus/referral spending, bot entry fees/prizes, net profit, and profit/loss status. Read-write admins can attach account numbers to each system account and transfer funds between accounts. Account numbers are not unique, so the same number can be assigned to multiple account types.
+
 When the bot wins, its prize is added to the persistent house bot balance, while the round's house cut remains in the regular house balance. Both balances are shown in the admin dashboard.
 
 Database credentials, admin credentials, Telegram bot tokens, and deposit verification/account credentials remain deployment-only and are not exposed in the admin settings API.

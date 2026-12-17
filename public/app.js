@@ -61,6 +61,7 @@
     previewSelectBtn: $('previewSelectBtn'),
 
     headerWinnerPrize: $('headerWinnerPrize'),
+    winnerPrizeMetric: $('winnerPrizeMetric'),
 
     selectionView: $('selectionView'),
     selectionHero: $('selectionHero'),
@@ -795,6 +796,11 @@
       els.headerWinnerPrize.textContent =
         `${Number(pot.winnerPrize || 0).toFixed(2)} ETB`;
     }
+    toggleClass(
+      els.winnerPrizeMetric,
+      'hidden',
+      !gameState.me?.cardId
+    );
 
     // potIncome and potHouse were removed from the HTML.
     // They are intentionally not accessed here.
@@ -1011,8 +1017,12 @@
     toggleClass(
       els.previewCancelBtn,
       'hidden',
-      !(isNextRound && isMine)
+      !isMine
     );
+    if (els.previewCancelBtn) {
+      els.previewCancelBtn.textContent =
+        isNextRound ? 'Cancel Hold' : 'Cancel Card';
+    }
 
     els.previewBingoGrid.innerHTML = '';
 

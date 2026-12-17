@@ -1051,6 +1051,37 @@ test('Admin accounts enforce read-only and read-write roles for user management'
     }).then((r) => r.json());
     assert.equal(adminStats.stats.botBalance, 100000);
 
+    const analytics = await fetch(`${baseUrl}/api/admin/analytics`, {
+      headers: viewerHeaders
+    }).then((r) => r.json());
+    assert.equal(analytics.analytics.netProfit, -30);
+    assert.equal(analytics.analytics.accounts.house.balance, 0);
+
+    const forbiddenNumbers = await fetch(`${baseUrl}/api/admin/accounts/numbers`, {
+      method: 'POST',
+      headers: viewerHeaders,
+      body: JSON.stringify({ house: '100001', bonus: '100001' })
+    });
+    assert.equal(forbiddenNumbers.status, 403);
+
+    const numbers = await fetch(`${baseUrl}/api/admin/accounts/numbers`, {
+      method: 'POST',
+      headers: writerHeaders,
+      body: JSON.stringify({ house: '100001', bonus: '100001', referral: '200002', bot: '300003' })
+    }).then((r) => r.json());
+    assert.equal(numbers.ok, true);
+    assert.equal(numbers.accounts.house.accountNumber, '100001');
+    assert.equal(numbers.accounts.bonus.accountNumber, '100001');
+
+    const transfer = await fetch(`${baseUrl}/api/admin/accounts/transfer`, {
+      method: 'POST',
+      headers: writerHeaders,
+      body: JSON.stringify({ from: 'bonus', to: 'house', amount: 50 })
+    }).then((r) => r.json());
+    assert.equal(transfer.ok, true);
+    assert.equal(transfer.accounts.bonus.balance, 99920);
+    assert.equal(transfer.accounts.house.balance, 50);
+
     const forbiddenSettingsChange = await fetch(`${baseUrl}/api/admin/settings`, {
       method: 'PUT',
       headers: viewerHeaders,

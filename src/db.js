@@ -18,6 +18,12 @@ class InMemoryDB {
     this.botBalance = Math.max(0, Number(options.botAccountBalance ?? 100000) || 0);
     this.bonusAccountBalance = Math.max(0, Number(options.bonusAccountBalance ?? 100000) || 0);
     this.referralAccountBalance = Math.max(0, Number(options.referralAccountBalance ?? 100000) || 0);
+    this.systemAccountNumbers = {
+      house: '',
+      bonus: '',
+      referral: '',
+      bot: ''
+    };
     this.transactions = [];
     this.roundHistory = [];
   }
@@ -510,6 +516,84 @@ class InMemoryDB {
       bonusAccountBalance: Number(this.bonusAccountBalance.toFixed(2)),
       referralAccountBalance: Number(this.referralAccountBalance.toFixed(2)),
       botBalance: Number(this.botBalance.toFixed(2))
+    };
+  }
+
+  getAdminAnalytics() {
+    const transactions = this.transactions;
+    const sum = (type) => Number(
+      transactions
+        .filter((tx) => tx.type === type)
+        .reduce((total, tx) => total + tx.amount, 0)
+        .toFixed(2)
+    );
+    const bonusSpent = sum('REGISTER_BONUS');
+    const referralSpent = sum('REFERRAL_BONUS');
+    const houseCommission = sum('HOUSE_FEE');
+    const botEntryFees = Math.abs(sum('BOT_ENTRY_FEE'));
+    const botPrizePayouts = sum('BOT_WIN_PAYOUT');
+    const netProfit = Number((houseCommission - bonusSpent - referralSpent).toFixed(2));
+    return {
+      ...this.getAdminStats(),
+      totalBonusSpent: bonusSpent,
+      totalReferralSpent: referralSpent,
+      totalHouseCommission: houseCommission,
+      totalBotEntryFees: botEntryFees,
+      totalBotPrizePayouts: botPrizePayouts,
+      netProfit,
+      profitStatus: netProfit >= 0 ? 'Profit' : 'Loss',
+      accounts: {
+        house: { balance: this.houseBalance, accountNumber: this.systemAccountNumbers.house },
+        bonus: { balance: this.bonusAccountBalance, accountNumber: this.systemAccountNumbers.bonus },
+        referral: { balance: this.referralAccountBalance, accountNumber: this.systemAccountNumbers.referral },
+        bot: { balance: this.botBalance, accountNumber: this.systemAccountNumbers.bot }
+      }
+    };
+  }
+
+  saveSystemAccountNumbers(numbers = {}) {
+    const allowed = ['house', 'bonus', 'referral', 'bot'];
+    for (const type of allowed) {
+      if (!Object.hasOwn(numbers, type)) continue;
+      const value = String(numbers[type] || '').trim();
+      if (value.length > 128) {
+        return { ok: false, reason: `${type} account number is too long.` };
+      }
+      this.systemAccountNumbers[type] = value;
+    }
+    return { ok: true, accounts: this.getAdminAnalytics().accounts };
+  }
+
+  transferSystemBalance(fromType, toType, amount) {
+    const balances = {
+      house: 'houseBalance',
+      bonus: 'bonusAccountBalance',
+      referral: 'referralAccountBalance',
+      bot: 'botBalance'
+    };
+    if (!balances[fromType] || !balances[toType] || fromType === toType) {
+      return { ok: false, reason: 'Choose two different valid accounts.' };
+    }
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      return { ok: false, reason: 'Transfer amount must be greater than zero.' };
+    }
+    const sourceKey = balances[fromType];
+    const targetKey = balances[toType];
+    if (this[sourceKey] < value) {
+      return { ok: false, reason: `Insufficient ${fromType} account balance.` };
+    }
+    this[sourceKey] = Number((this[sourceKey] - value).toFixed(2));
+    this[targetKey] = Number((this[targetKey] + value).toFixed(2));
+    this.recordTx(
+      'SYSTEM_TRANSFER',
+      value,
+      null,
+      `Transfer from ${fromType} account to ${toType} account`
+    );
+    return {
+      ok: true,
+      accounts: this.getAdminAnalytics().accounts
     };
   }
 

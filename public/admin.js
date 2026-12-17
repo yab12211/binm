@@ -75,6 +75,10 @@
     $('balanceFormWrap').classList.toggle('hidden', !writable);
     $('settingsFields').disabled = !writable;
     $('saveSettingsBtn').classList.toggle('hidden', !writable);
+    $('accountNumbersFields').disabled = !writable;
+    $('accountTransferFields').disabled = !writable;
+    $('saveAccountNumbersBtn').classList.toggle('hidden', !writable);
+    $('transferAccountBtn').classList.toggle('hidden', !writable);
     loadOverview().catch((error) => showMessage(dashboardMessage, error.message));
     loadSettings().catch((error) => showMessage(dashboardMessage, error.message));
     if (refreshTimer) clearInterval(refreshTimer);
@@ -108,6 +112,43 @@
     $('overviewPlayers').textContent = state.players.length;
     $('overviewClaims').textContent = Object.keys(state.claims).length;
     showMessage(dashboardMessage);
+  }
+
+  async function loadAnalytics() {
+    const data = await api('/api/admin/analytics');
+    const analytics = data.analytics;
+    $('analyticsDeposits').textContent = money(analytics.totalDeposits);
+    $('analyticsWithdrawals').textContent = money(analytics.totalWithdrawals);
+    $('analyticsWinnerPayouts').textContent = money(analytics.totalPayouts);
+    $('analyticsHouseCommission').textContent = money(analytics.totalHouseCommission);
+    $('analyticsBonusSpent').textContent = money(analytics.totalBonusSpent);
+    $('analyticsReferralSpent').textContent = money(analytics.totalReferralSpent);
+    $('analyticsBotEntryFees').textContent = money(analytics.totalBotEntryFees);
+    $('analyticsBotPrizes').textContent = money(analytics.totalBotPrizePayouts);
+    $('analyticsNetProfit').textContent = money(analytics.netProfit);
+    $('analyticsProfitStatus').textContent = analytics.profitStatus;
+
+    const labels = {
+      house: 'House',
+      bonus: 'Bonus',
+      referral: 'Referral',
+      bot: 'Bot'
+    };
+    const tbody = $('analyticsAccountsBody');
+    tbody.replaceChildren();
+    for (const [type, account] of Object.entries(analytics.accounts)) {
+      const row = document.createElement('tr');
+      cell(row, labels[type]);
+      cell(row, money(account.balance));
+      cell(row, account.accountNumber || '—');
+      tbody.appendChild(row);
+    }
+
+    const numbersForm = $('accountNumbersForm');
+    for (const [type, account] of Object.entries(analytics.accounts)) {
+      const field = numbersForm.elements.namedItem(type);
+      if (field) field.value = account.accountNumber || '';
+    }
   }
 
   async function loadUsers(search = '') {
@@ -353,6 +394,7 @@
     if (section === 'winners') await loadWinners();
     if (section === 'rounds') await loadRounds();
     if (section === 'game') await loadGame();
+    if (section === 'analytics') await loadAnalytics();
     if (section === 'settings') await loadSettings();
   }
 
@@ -477,6 +519,40 @@
       $('settingsStatus').textContent = error.message || 'Could not save settings.';
     } finally {
       saveButton.disabled = false;
+    }
+  });
+
+  $('accountNumbersForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const numbers = Object.fromEntries(new FormData(form).entries());
+    try {
+      await api('/api/admin/accounts/numbers', { method: 'POST', body: numbers });
+      showMessage($('analyticsStatus'), 'Account numbers saved.');
+      await loadAnalytics();
+    } catch (error) {
+      showMessage($('analyticsStatus'), error.message);
+    }
+  });
+
+  $('accountTransferForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form).entries());
+    try {
+      await api('/api/admin/accounts/transfer', {
+        method: 'POST',
+        body: {
+          from: values.from,
+          to: values.to,
+          amount: Number(values.amount)
+        }
+      });
+      showMessage($('analyticsStatus'), 'Transfer completed.');
+      form.reset();
+      await loadAnalytics();
+    } catch (error) {
+      showMessage($('analyticsStatus'), error.message);
     }
   });
 

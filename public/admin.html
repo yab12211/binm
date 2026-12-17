@@ -41,6 +41,7 @@
         <button class="admin-tab" data-section="winners" type="button">Winners</button>
         <button class="admin-tab" data-section="rounds" type="button">Round history</button>
         <button class="admin-tab" data-section="game" type="button">Live game</button>
+        <button class="admin-tab" data-section="analytics" type="button">Analytics</button>
         <button class="admin-tab" data-section="settings" type="button">Settings</button>
       </nav>
 
@@ -67,6 +68,73 @@
             <span>Players <strong id="overviewPlayers">—</strong></span>
             <span>Cards claimed <strong id="overviewClaims">—</strong></span>
           </div>
+        </article>
+      </section>
+
+      <section id="section-analytics" class="admin-section hidden">
+        <article class="card">
+          <div class="section-heading">
+            <div><h2>Financial analytics</h2><p class="subtitle">Revenue, spending, account balances, and profit.</p></div>
+          </div>
+          <div class="stats-grid">
+            <article class="card stat-card"><span>Total deposits</span><strong id="analyticsDeposits">—</strong></article>
+            <article class="card stat-card"><span>Total withdrawals</span><strong id="analyticsWithdrawals">—</strong></article>
+            <article class="card stat-card"><span>Winner payouts</span><strong id="analyticsWinnerPayouts">—</strong></article>
+            <article class="card stat-card"><span>House commission</span><strong id="analyticsHouseCommission">—</strong></article>
+            <article class="card stat-card"><span>Bonus spent</span><strong id="analyticsBonusSpent">—</strong></article>
+            <article class="card stat-card"><span>Referral spent</span><strong id="analyticsReferralSpent">—</strong></article>
+            <article class="card stat-card"><span>Bot entry fees</span><strong id="analyticsBotEntryFees">—</strong></article>
+            <article class="card stat-card"><span>Bot prizes</span><strong id="analyticsBotPrizes">—</strong></article>
+            <article class="card stat-card"><span>Net profit</span><strong id="analyticsNetProfit">—</strong></article>
+            <article class="card stat-card"><span>Status</span><strong id="analyticsProfitStatus">—</strong></article>
+          </div>
+        </article>
+
+        <article class="card compact-card">
+          <h2>System accounts</h2>
+          <div class="table-scroll"><table class="tx-table">
+            <thead><tr><th>Account</th><th>Balance</th><th>Account number</th></tr></thead>
+            <tbody id="analyticsAccountsBody"></tbody>
+          </table></div>
+          <form id="accountNumbersForm" class="balance-form">
+            <fieldset id="accountNumbersFields">
+              <legend>Attach account numbers</legend>
+              <label>House account number<input name="house" maxlength="128" /></label>
+              <label>Bonus account number<input name="bonus" maxlength="128" /></label>
+              <label>Referral account number<input name="referral" maxlength="128" /></label>
+              <label>Bot account number<input name="bot" maxlength="128" /></label>
+            </fieldset>
+            <button id="saveAccountNumbersBtn" class="btn btn-gold" type="submit">Save account numbers</button>
+          </form>
+          <p class="settings-security-note">Account numbers may be reused by different account types.</p>
+        </article>
+
+        <article class="card compact-card">
+          <h2>Transfer between accounts</h2>
+          <form id="accountTransferForm" class="balance-form">
+            <fieldset id="accountTransferFields">
+              <legend>Transfer funds</legend>
+              <label>From
+                <select name="from" required>
+                  <option value="house">House account</option>
+                  <option value="bonus">Bonus account</option>
+                  <option value="referral">Referral account</option>
+                  <option value="bot">Bot account</option>
+                </select>
+              </label>
+              <label>To
+                <select name="to" required>
+                  <option value="bonus">Bonus account</option>
+                  <option value="house">House account</option>
+                  <option value="referral">Referral account</option>
+                  <option value="bot">Bot account</option>
+                </select>
+              </label>
+              <label>Amount (ETB)<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+            </fieldset>
+            <button id="transferAccountBtn" class="btn btn-gold" type="submit">Transfer amount</button>
+          </form>
+          <p id="analyticsStatus" class="admin-message" role="status"></p>
         </article>
       </section>
 
