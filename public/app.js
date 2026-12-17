@@ -1393,6 +1393,12 @@
   function updateCountdowns() {
     if (!gameState) return;
 
+    const isActivePlayer = Boolean(gameState.me?.cardId);
+    const hideNextBallTimer =
+      gameState.phase === 'PLAYING' && !isActivePlayer;
+    toggleClass(els.timerPill, 'hidden', hideNextBallTimer);
+    if (hideNextBallTimer) return;
+
     const nowServer = Date.now() + serverTimeOffset;
     const cfg = gameState.config || {};
     const timers = gameState.timers || {};

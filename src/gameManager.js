@@ -188,6 +188,10 @@ class GameManager extends EventEmitter {
 
     this.ensureBotPlayer();
 
+    if (this.cardClaims.size >= this.minPlayers) {
+      this.beginSelectionPeriod();
+    }
+
     this.addLog(
       `Round #${this.roundNumber} opened! ${this.cardCount} cards ready. Entry: ${this.entryFee} ETB (min ${this.minPlayers} players).`,
       'system'
@@ -228,10 +232,13 @@ class GameManager extends EventEmitter {
       this.cardClaims.delete(bot.cardId);
     }
 
-    const availableCardId = Array.from(
+    const availableCardIds = Array.from(
       { length: this.cardCount },
       (_, index) => index + 1
-    ).find((cardId) => !this.cardClaims.has(cardId));
+    ).filter((cardId) => !this.cardClaims.has(cardId));
+    const availableCardId = availableCardIds[
+      Math.floor(Math.random() * availableCardIds.length)
+    ];
 
     if (availableCardId) {
       bot.cardId = availableCardId;

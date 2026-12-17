@@ -1182,7 +1182,12 @@ test('Rejected Bingo claims do not broadcast a round-wide state event', async ()
 test('A player can hold a next-round card during an active game', async () => {
   const db = new InMemoryDB({ initialBalance: 100, registerBonus: 0 });
   const user = db.register('NextRoundPlayer', 'pass1234').user;
-  const game = new GameManager({ db, entryFee: 10 });
+  const game = new GameManager({
+    db,
+    entryFee: 10,
+    botEnabled: true,
+    botWinChancePercent: 100
+  });
 
   try {
     game.phase = PHASES.PLAYING;
@@ -1215,7 +1220,30 @@ test('A player can hold a next-round card during an active game', async () => {
     assert.equal(player.cardId, 8);
     assert.equal(player.nextRoundCardId, null);
     assert.equal(game.cardClaims.get(8), player.id);
+    assert.equal(game.phase, PHASES.SELECTING);
   } finally {
+    game.destroy();
+  }
+});
+
+test('Bot selects a random available card', () => {
+  const game = new GameManager({
+    db: new InMemoryDB(),
+    botEnabled: true,
+    botWinChancePercent: 100
+  });
+  const originalRandom = Math.random;
+
+  try {
+    game.cardClaims.clear();
+    for (let cardId = 1; cardId <= 99; cardId += 1) {
+      game.cardClaims.set(cardId, `player-${cardId}`);
+    }
+    Math.random = () => 0.99;
+    game.ensureBotPlayer();
+    assert.equal(game.players.get('system-bot-player').cardId, 100);
+  } finally {
+    Math.random = originalRandom;
     game.destroy();
   }
 });
