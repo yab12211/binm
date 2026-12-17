@@ -22,6 +22,7 @@
   let previewingCardId = null;
   let dismissedWinnerRound = null;
   let claimPending = false;
+  let nextRoundSelectionMode = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -597,6 +598,7 @@
     }
 
     if (prevRound !== gameState.roundNumber) {
+      nextRoundSelectionMode = false;
       localDaubs = new Set(['2,2']);
       lastAnnouncedMinMissing = null;
       lastBallCount = 0;
@@ -614,6 +616,18 @@
       prevPhase !== gameState.phase &&
       msg.eventType === 'ROUND_STARTED'
     ) {
+      if (
+        (prevPhase === 'WAITING' || prevPhase === 'SELECTING') &&
+        !gameState.me?.cardId
+      ) {
+        nextRoundSelectionMode = true;
+        requestAnimationFrame(() => {
+          els.selectionView?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start'
+          });
+        });
+      }
       const drawSec =
         (gameState.config?.drawIntervalMs ?? 3000) / 1000;
 
@@ -621,6 +635,10 @@
         `Selection closed! Drawing a ball every ${drawSec} seconds!`,
         'success'
       );
+    }
+
+    if (prevPhase === 'PLAYING' && gameState.phase === 'FINISHED') {
+      nextRoundSelectionMode = false;
     }
 
     const drawnCount = (gameState.drawnNumbers || []).length;
@@ -636,7 +654,8 @@
 
     if (
       msg.eventType === 'WINNER_ANNOUNCED' &&
-      gameState.winner
+      gameState.winner &&
+      gameState.me?.cardId
     ) {
       playSfx('bingo');
 
@@ -715,8 +734,9 @@
       (gameState.phase === 'PLAYING' && !gameState.me?.cardId) ||
       gameState.phase === 'FINISHED';
     const showPlay =
-      gameState.phase === 'PLAYING' ||
-      gameState.phase === 'FINISHED';
+      !nextRoundSelectionMode &&
+      (gameState.phase === 'PLAYING' ||
+        gameState.phase === 'FINISHED');
     toggleClass(els.selectionView, 'hidden', !showSelection);
     toggleClass(els.playView, 'hidden', !showPlay);
 
@@ -1244,7 +1264,10 @@
   function renderWinnerBanner() {
     if (!els.winnerBanner) return;
 
-    if (gameState.phase !== 'FINISHED') {
+    if (
+      gameState.phase !== 'FINISHED' ||
+      !gameState.me?.cardId
+    ) {
       els.winnerBanner.classList.add('hidden');
       return;
     }

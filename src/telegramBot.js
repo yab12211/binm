@@ -145,7 +145,7 @@ class TelegramBingoBot {
     form.append('chat_id', String(chatId));
     form.append('caption', caption);
     form.append('parse_mode', 'HTML');
-    form.append('photo', new Blob([photo], { type: 'image/png' }), 'winning-pattern.png');
+    form.append('photo', new Blob([photo], { type: 'image/jpeg' }), 'winning-pattern.jpg');
 
     const response = await this.fetch(
       `https://api.telegram.org/bot${this.token}/sendPhoto`,
@@ -160,7 +160,7 @@ class TelegramBingoBot {
 
   async sendWinningPattern(chatId) {
     const photo = await fs.promises.readFile(
-      path.join(__dirname, '..', 'public', 'winning-pattern.png')
+      path.join(__dirname, '..', 'public', 'winning-pattern.jpg')
     );
     return this.sendPhoto(
       chatId,
@@ -195,7 +195,9 @@ class TelegramBingoBot {
     rows.push([{ text: '🆘 Support' }]);
     rows.push([{ text: '🎯 Winning Pattern' }, { text: '📖 Instructions' }]);
 
-    if (user) rows.push([{ text: '🤝 Referral' }]);
+    if (user) {
+      rows.push([{ text: '🤝 Referral' }, { text: '✏️ Change Username' }]);
+    }
     await this.sendMessage(chatId, text, {
       keyboard: rows,
       resize_keyboard: true,
@@ -286,7 +288,7 @@ class TelegramBingoBot {
       else this.pendingReferralCodes.delete(tgId);
       const welcome = user
         ? `Welcome back, <b>${user.username}</b>!\nCash: <b>${user.balance.toFixed(2)} ETB</b> | Bonus: <b>${user.bonusBalance.toFixed(2)} ETB</b>\nTap <b>🎮 Play</b> to launch Bingo!`
-        : `Welcome to <b>${escapeHtml(this.appName)}</b>!\nTap <b>📝 Register</b> to share your phone number and get your unwithdrawable welcome bonus.`;
+        : `Welcome to <b>${escapeHtml(this.appName)}</b>!\nTap <b>📝 Register</b> to share your phone number and get your welcome bonus.`;
       await this.showMainMenu(chatId, tgId, welcome);
       return;
     }
@@ -348,7 +350,7 @@ class TelegramBingoBot {
       const u = res.user;
       const note = res.alreadyRegistered
         ? `You are already registered as <b>${u.username}</b>!`
-        : `✅ Registration complete!\nUsername: <b>${u.username}</b>\nPhone: <b>${u.phoneNumber}</b>\nUnwithdrawable Bonus: <b>${u.bonusBalance.toFixed(2)} ETB</b>`;
+        : `✅ Registration complete!\nUsername: <b>${u.username}</b>\nPhone: <b>${u.phoneNumber}</b>\nBonus: <b>${u.bonusBalance.toFixed(2)} ETB</b>`;
       await this.showMainMenu(chatId, tgId, `${note}\n\nTap <b>🎮 Play</b> to enter the arena!`);
       return;
     }
@@ -423,6 +425,25 @@ if (text === '🎮 Play') {
       return;
     }
 
+    if (text === '✏️ Change Username') {
+      const user = await this.db.getUserByTelegramId(tgId);
+      if (!user) {
+        await this.showMainMenu(chatId, tgId, 'Please tap <b>📝 Register</b> first.');
+        return;
+      }
+      this.chatStates.set(chatId, {
+        flow: 'CHANGE_USERNAME',
+        step: 'USERNAME',
+        data: { userId: user.id }
+      });
+      await this.sendMessage(
+        chatId,
+        'Enter your new username (2-24 letters, numbers, or underscores):',
+        { keyboard: [[{ text: '❌ Cancel' }]], resize_keyboard: true }
+      );
+      return;
+    }
+
 
     if (text === '👛 Balance') {
       const user = await this.db.getUserByTelegramId(tgId);
@@ -433,7 +454,7 @@ if (text === '🎮 Play') {
       await this.showMainMenu(
         chatId,
         tgId,
-        `👛 <b>Your Wallet</b>\nWithdrawable Cash: <b>${user.balance.toFixed(2)} ETB</b>\nUnwithdrawable Bonus: <b>${user.bonusBalance.toFixed(2)} ETB</b>`
+        `👛 <b>Your Wallet</b>\nWithdrawable Cash: <b>${user.balance.toFixed(2)} ETB</b>\nBonus: <b>${user.bonusBalance.toFixed(2)} ETB</b>`
       );
       return;
     }
@@ -487,7 +508,7 @@ if (text === '🎮 Play') {
         await this.showMainMenu(
           chatId,
           tgId,
-          `❌ Your withdrawable cash balance is <b>0.00 ETB</b>.\n(Bonus balance of ${user.bonusBalance.toFixed(2)} ETB is unwithdrawable.)`
+          `❌ Your withdrawable cash balance is <b>0.00 ETB</b>.\nBonus balance: <b>${user.bonusBalance.toFixed(2)} ETB</b>`
         );
         return;
       }
@@ -503,6 +524,21 @@ if (text === '🎮 Play') {
     const state = this.chatStates.get(chatId);
     if (!state) {
       await this.showMainMenu(chatId, tgId, 'Please choose an option from the menu below.');
+      return;
+    }
+
+    if (state.flow === 'CHANGE_USERNAME' && state.step === 'USERNAME') {
+      this.chatStates.delete(chatId);
+      const result = await this.db.updateUsername(state.data.userId, text);
+      if (!result.ok) {
+        await this.showMainMenu(chatId, tgId, `❌ ${escapeHtml(result.reason)}`);
+        return;
+      }
+      await this.showMainMenu(
+        chatId,
+        tgId,
+        `✅ <b>Username changed!</b>\nNew username: <b>${escapeHtml(result.user.username)}</b>`
+      );
       return;
     }
 

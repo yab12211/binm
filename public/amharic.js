@@ -151,7 +151,6 @@
     [/^Connecting via Telegram\.\.\.$/i, 'ከቴሌግራም ጋር በመገናኘት ላይ...'],
     [/^Verifying your Telegram session\.$/i, 'የቴሌግራም መለያዎን በማረጋገጥ ላይ።'],
     [/^Cash$/i, 'ገንዘብ'], [/^Bonus$/i, 'ቦነስ'], [/^Timer$/i, 'ቆጣሪ'],
-    [/^Unwithdrawable registration bonus$/i, 'ሊወጣ የማይችል የምዝገባ ቦነስ'],
     [/^Available$/i, 'ይገኛል'], [/^Unavailable$/i, 'አይገኝም'],
     [/^Inspect this card's numbers before locking it in\.$/i, 'ከመምረጥዎ በፊት የካርዱን ቁጥሮች ይመልከቱ።'],
     [/^← Back$/i, '← ተመለስ'], [/^Select\s*$/i, 'ምረጥ'],

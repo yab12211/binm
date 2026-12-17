@@ -12,6 +12,7 @@ class MySQLDB {
     this.databaseUrl = options.databaseUrl || null;
     this.pool = null;
     this.houseBalance = 0;
+    this.botBalance = 0;
     this.userCache = new Map();
   }
 
@@ -136,7 +137,8 @@ class MySQLDB {
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS bingo_house (
         id INT PRIMARY KEY,
-        balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00
+        balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        bot_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00
       )
     `);
 
@@ -193,9 +195,13 @@ class MySQLDB {
       await this.pool.query(sql).catch(() => {});
     }
 
-    await this.pool.query('INSERT IGNORE INTO bingo_house (id, balance) VALUES (1, 0.00)');
-    const [houseRows] = await this.pool.query('SELECT balance FROM bingo_house WHERE id = 1');
+    await this.pool.query(
+      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS bot_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00'
+    ).catch(() => {});
+    await this.pool.query('INSERT IGNORE INTO bingo_house (id, balance, bot_balance) VALUES (1, 0.00, 0.00)');
+    const [houseRows] = await this.pool.query('SELECT balance, bot_balance FROM bingo_house WHERE id = 1');
     this.houseBalance = Number(houseRows[0]?.balance || 0);
+    this.botBalance = Number(houseRows[0]?.bot_balance || 0);
 
     const [users] = await this.pool.query(
       'SELECT id, username, phone_number, telegram_id, suspended, balance, bonus_balance, referral_code, created_at FROM bingo_users'
@@ -309,6 +315,60 @@ class MySQLDB {
     return sanitized;
   }
 
+  async updateUsername(userId, username) {
+    const cleanUsername = String(username || '').trim();
+    if (cleanUsername.length < 2 || cleanUsername.length > 24) {
+      return { ok: false, reason: 'Username must be between 2 and 24 characters.' };
+    }
+    if (!/^[a-zA-Z0-9_]+$/.test(cleanUsername)) {
+      return { ok: false, reason: 'Username can only contain letters, numbers, and underscores.' };
+    }
+
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [rows] = await conn.query(
+        'SELECT id FROM bingo_users WHERE id = ? FOR UPDATE',
+        [userId]
+      );
+      if (!rows.length) {
+        await conn.rollback();
+        return { ok: false, reason: 'User not found.' };
+      }
+
+      const [duplicates] = await conn.query(
+        'SELECT id FROM bingo_users WHERE username_lower = ? AND id <> ? LIMIT 1',
+        [cleanUsername.toLowerCase(), userId]
+      );
+      if (duplicates.length) {
+        await conn.rollback();
+        return { ok: false, reason: 'Username is already taken.' };
+      }
+
+      await conn.query(
+        'UPDATE bingo_users SET username = ?, username_lower = ? WHERE id = ?',
+        [cleanUsername, cleanUsername.toLowerCase(), userId]
+      );
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      if (error?.code === 'ER_DUP_ENTRY') {
+        return { ok: false, reason: 'Username is already taken.' };
+      }
+      throw error;
+    } finally {
+      conn.release();
+    }
+
+    const [updatedRows] = await this.pool.query(
+      'SELECT id, username, phone_number, telegram_id, suspended, balance, bonus_balance, referral_code, created_at FROM bingo_users WHERE id = ?',
+      [userId]
+    );
+    const user = this.sanitizeUser(updatedRows[0]);
+    this.userCache.set(userId, user);
+    return { ok: true, user };
+  }
+
   async register(username, password) {
     const cleanUsername = String(username || '').trim();
     if (cleanUsername.length < 2 || cleanUsername.length > 24) {
@@ -341,7 +401,7 @@ class MySQLDB {
     if (this.registerBonus > 0) {
       await this.pool.query(
         'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [crypto.randomUUID(), 'REGISTER_BONUS', 'COMPLETED', this.registerBonus, id, `Unwithdrawable registration bonus for ${cleanUsername}`, now]
+        [crypto.randomUUID(), 'REGISTER_BONUS', 'COMPLETED', this.registerBonus, id, `Registration bonus for ${cleanUsername}`, now]
       );
     }
 
@@ -413,7 +473,7 @@ class MySQLDB {
     if (this.registerBonus > 0) {
       await this.pool.query(
         'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [crypto.randomUUID(), 'REGISTER_BONUS', 'COMPLETED', this.registerBonus, id, `Unwithdrawable registration bonus for ${finalName}`, now]
+        [crypto.randomUUID(), 'REGISTER_BONUS', 'COMPLETED', this.registerBonus, id, `Registration bonus for ${finalName}`, now]
       );
     }
 
@@ -546,7 +606,7 @@ class MySQLDB {
       const bonus = Number(rows[0].bonus_balance);
       return {
         ok: false,
-        reason: `Insufficient withdrawable balance (${bal.toFixed(2)} ETB). Bonus (${bonus.toFixed(2)} ETB) is unwithdrawable.`
+        reason: `Insufficient withdrawable balance (${bal.toFixed(2)} ETB). Bonus balance: ${bonus.toFixed(2)} ETB.`
       };
     }
 
@@ -808,7 +868,8 @@ class MySQLDB {
       totalDeposits: Number(Number(stats.total_deposits || 0).toFixed(2)),
       totalWithdrawals: Number(Number(stats.total_withdrawals || 0).toFixed(2)),
       totalPayouts: Number(Number(stats.total_payouts || 0).toFixed(2)),
-      houseBalance: Number(this.houseBalance.toFixed(2))
+      houseBalance: Number(this.houseBalance.toFixed(2)),
+      botBalance: Number(this.botBalance.toFixed(2))
     };
   }
 
@@ -1030,14 +1091,19 @@ class MySQLDB {
     };
   }
 
-  async recordBotWinner(houseCut, roundNumber) {
+  async recordBotWinner(winnerAmount, houseCut, roundNumber) {
+    const winVal = Number(winnerAmount.toFixed(2));
     const houseVal = Number(houseCut.toFixed(2));
     const conn = await this.pool.getConnection();
     try {
       await conn.beginTransaction();
       await conn.query(
-        'UPDATE bingo_house SET balance = balance + ? WHERE id = 1',
-        [houseVal]
+        'UPDATE bingo_house SET balance = balance + ?, bot_balance = bot_balance + ? WHERE id = 1',
+        [houseVal, winVal]
+      );
+      await conn.query(
+        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), 'BOT_WIN_PAYOUT', 'COMPLETED', winVal, null, `Round #${roundNumber} bot prize`, Date.now()]
       );
       await conn.query(
         'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -1050,9 +1116,10 @@ class MySQLDB {
     } finally {
       conn.release();
     }
-    const [hRows] = await this.pool.query('SELECT balance FROM bingo_house WHERE id = 1');
+    const [hRows] = await this.pool.query('SELECT balance, bot_balance FROM bingo_house WHERE id = 1');
     this.houseBalance = Number(hRows[0]?.balance || 0);
-    return { ok: true, houseBalance: this.houseBalance };
+    this.botBalance = Number(hRows[0]?.bot_balance || 0);
+    return { ok: true, botBalance: this.botBalance, houseBalance: this.houseBalance };
   }
 }
 

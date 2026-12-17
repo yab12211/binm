@@ -15,6 +15,7 @@ class InMemoryDB {
     this.usersByReferralCode = new Map();
     this.sessions = new Map();
     this.houseBalance = 0;
+    this.botBalance = 0;
     this.transactions = [];
     this.roundHistory = [];
   }
@@ -130,7 +131,7 @@ class InMemoryDB {
         'REGISTER_BONUS',
         this.registerBonus,
         id,
-        `Unwithdrawable registration bonus for ${cleanUsername}`
+        `Registration bonus for ${cleanUsername}`
       );
     }
 
@@ -200,7 +201,7 @@ class InMemoryDB {
         'REGISTER_BONUS',
         this.registerBonus,
         id,
-        `Unwithdrawable registration bonus for ${finalName}`
+        `Registration bonus for ${finalName}`
       );
     }
 
@@ -245,6 +246,29 @@ class InMemoryDB {
   getUserByTelegramId(telegramId) {
     const userId = this.usersByTelegramId.get(String(telegramId || '').trim());
     return userId ? this.usersById.get(userId) || null : null;
+  }
+
+  updateUsername(userId, username) {
+    const user = this.usersById.get(userId);
+    if (!user) return { ok: false, reason: 'User not found.' };
+
+    const cleanUsername = String(username || '').trim();
+    if (cleanUsername.length < 2 || cleanUsername.length > 24) {
+      return { ok: false, reason: 'Username must be between 2 and 24 characters.' };
+    }
+    if (!/^[a-zA-Z0-9_]+$/.test(cleanUsername)) {
+      return { ok: false, reason: 'Username can only contain letters, numbers, and underscores.' };
+    }
+
+    const existingId = this.usersByUsername.get(cleanUsername.toLowerCase());
+    if (existingId && existingId !== userId) {
+      return { ok: false, reason: 'Username is already taken.' };
+    }
+
+    this.usersByUsername.delete(user.username.toLowerCase());
+    user.username = cleanUsername;
+    this.usersByUsername.set(cleanUsername.toLowerCase(), userId);
+    return { ok: true, user: this.sanitizeUser(user) };
   }
 
   createReferralCode() {
@@ -321,7 +345,7 @@ class InMemoryDB {
     if (user.balance < num) {
       return {
         ok: false,
-        reason: `Insufficient withdrawable balance (${user.balance.toFixed(2)} ETB). Bonus (${user.bonusBalance.toFixed(2)} ETB) is unwithdrawable.`
+        reason: `Insufficient withdrawable balance (${user.balance.toFixed(2)} ETB). Bonus balance: ${user.bonusBalance.toFixed(2)} ETB.`
       };
     }
 
@@ -461,7 +485,8 @@ class InMemoryDB {
       totalDeposits: Number(transactions.filter((tx) => tx.type === 'DEPOSIT').reduce((sum, tx) => sum + tx.amount, 0).toFixed(2)),
       totalWithdrawals: Number(Math.abs(transactions.filter((tx) => tx.type === 'WITHDRAW').reduce((sum, tx) => sum + tx.amount, 0)).toFixed(2)),
       totalPayouts: Number(transactions.filter((tx) => tx.type === 'WINNER_PAYOUT').reduce((sum, tx) => sum + tx.amount, 0).toFixed(2)),
-      houseBalance: Number(this.houseBalance.toFixed(2))
+      houseBalance: Number(this.houseBalance.toFixed(2)),
+      botBalance: Number(this.botBalance.toFixed(2))
     };
   }
 
@@ -602,11 +627,14 @@ class InMemoryDB {
     };
   }
 
-  recordBotWinner(houseCut, roundNumber) {
+  recordBotWinner(winnerAmount, houseCut, roundNumber) {
+    const winVal = Number(winnerAmount.toFixed(2));
     const houseVal = Number(houseCut.toFixed(2));
+    this.botBalance = Number((this.botBalance + winVal).toFixed(2));
     this.houseBalance = Number((this.houseBalance + houseVal).toFixed(2));
+    this.recordTx('BOT_WIN_PAYOUT', winVal, null, `Round #${roundNumber} bot prize`);
     this.recordTx('HOUSE_FEE', houseVal, null, `Round #${roundNumber} bot house fee`);
-    return { ok: true, houseBalance: this.houseBalance };
+    return { ok: true, botBalance: this.botBalance, houseBalance: this.houseBalance };
   }
 }
 

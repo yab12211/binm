@@ -81,7 +81,7 @@ test('validateBingo verifies rows, columns, diagonals (with FREE), and rejects i
   assert.equal(diagRes.winningLine, 'Diagonal (TR-BL)');
 });
 
-test('InMemoryDB handles registration bonus (unwithdrawable), login, deposits, and withdrawals', () => {
+test('InMemoryDB handles registration bonus, login, deposits, and withdrawals', () => {
   const db = new InMemoryDB({ initialBalance: 0, registerBonus: 100 });
   const reg = db.register('Alice', 'secret123');
   assert.equal(reg.ok, true);
@@ -89,7 +89,7 @@ test('InMemoryDB handles registration bonus (unwithdrawable), login, deposits, a
   assert.equal(reg.user.bonusBalance, 100);
   assert.equal(reg.user.totalBalance, 100);
 
-  // Cannot withdraw unwithdrawable bonus
+  // Cannot withdraw bonus as cash
   const badWithdraw = db.withdraw(reg.user.id, 10);
   assert.equal(badWithdraw.ok, false);
 
@@ -102,6 +102,13 @@ test('InMemoryDB handles registration bonus (unwithdrawable), login, deposits, a
   // Valid login succeeds
   const login = db.login('Alice', 'secret123');
   assert.equal(login.ok, true);
+
+  const renamed = db.updateUsername(reg.user.id, 'Alice_2');
+  assert.equal(renamed.ok, true);
+  assert.equal(renamed.user.username, 'Alice_2');
+  assert.equal(db.login('Alice', 'secret123').ok, false);
+  assert.equal(db.login('alice_2', 'secret123').ok, true);
+  assert.equal(db.updateUsername(reg.user.id, 'bad name').ok, false);
 
   // Deposit increases withdrawable balance
   const dep = db.deposit(reg.user.id, 50);
@@ -618,6 +625,37 @@ test('Telegram main-menu pattern and instruction buttons respond', async () => {
       getUserByTelegramId: async () => ({ id: 'user-id' })
     }
   });
+
+  test('Telegram main menu allows changing the username', async () => {
+    const bot = new TelegramBingoBot({
+      token: 'test-token',
+      db: {
+        getUserByTelegramId: async () => ({ id: 'user-id', username: 'OldName' }),
+        updateUsername: async (userId, username) => ({
+          ok: true,
+          user: { id: userId, username }
+        })
+      }
+    });
+    const sentMessages = [];
+    bot.sendMessage = async (_chatId, text) => { sentMessages.push(text); };
+    bot.showMainMenu = async (_chatId, _tgId, text) => { sentMessages.push(text); };
+
+    await bot.handleMessage({
+      chat: { id: 123 },
+      from: { id: 456 },
+      text: '✏️ Change Username'
+    });
+    await bot.handleMessage({
+      chat: { id: 123 },
+      from: { id: 456 },
+      text: 'NewName'
+    });
+
+    assert.match(sentMessages[0], /new username/i);
+    assert.match(sentMessages[1], /Username changed!/i);
+    assert.match(sentMessages[1], /NewName/);
+  });
   let patternChatId = null;
   const sentMessages = [];
   bot.sendWinningPattern = async (chatId) => { patternChatId = chatId; };
@@ -663,6 +701,26 @@ test('Telegram pattern button sends the winning-pattern image', async () => {
     }
   });
   assert.deepEqual(sentPhotos, [123]);
+});
+
+test('Telegram winning-pattern image uploads the provided JPG file', async () => {
+  let uploadedPhoto;
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    db: {},
+    fetch: async (_url, options) => {
+      uploadedPhoto = options.body.get('photo');
+      return {
+        json: async () => ({ ok: true, result: { message_id: 1 } })
+      };
+    }
+  });
+
+  await bot.sendWinningPattern(123);
+
+  assert.ok(uploadedPhoto instanceof Blob);
+  assert.equal(uploadedPhoto.type, 'image/jpeg');
+  assert.ok(uploadedPhoto.size > 10000);
 });
 
 test('Telegram instruction button sends the full Amharic game instructions', async () => {
@@ -939,6 +997,10 @@ test('Admin accounts enforce read-only and read-write roles for user management'
     assert.equal(settings.settings.minDeposit, 1);
     assert.equal(settings.settings.minWithdraw, 1);
     assert.equal(JSON.stringify(settings).includes('DEPOSIT_VALIDATION_SECRET'), false);
+    const adminStats = await fetch(`${baseUrl}/api/admin/stats`, {
+      headers: viewerHeaders
+    }).then((r) => r.json());
+    assert.equal(adminStats.stats.botBalance, 0);
 
     const forbiddenSettingsChange = await fetch(`${baseUrl}/api/admin/settings`, {
       method: 'PUT',
@@ -1192,6 +1254,9 @@ test('Bot wins with a configurable 100 percent chance', async () => {
     assert.equal(game.winner.playerId, 'system-bot-player');
     assert.equal(game.winner.prize, 18);
     assert.equal(game.drawnNumbers.length, 5);
+    assert.equal(db.botBalance, 18);
+    assert.equal(db.houseBalance, 2);
+    assert.equal(db.getAdminStats().botBalance, 18);
   } finally {
     game.destroy();
   }

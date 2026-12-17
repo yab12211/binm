@@ -22,4 +22,6 @@ When a player enters a transaction number, the server sends it directly to the v
 
 `MIN_DEPOSIT` and `MIN_WITHDRAW` set the minimum accepted amounts in ETB (both default to 1). `BOT_ENABLED=true` adds a bot player; `BOT_WIN_CHANCE_PERCENT` controls its chance to win (0–100, default 100). Read-write admins can change these along with the application name, game rules, reward amounts, public support/deposit instructions, and other non-secret runtime settings from the Settings section. Changes are saved in MySQL and survive restarts when using `DB_DRIVER=mysql`; the in-memory database mode does not persist data or settings between restarts. Game-rule changes apply to the next round; minimums and public instructions apply immediately.
 
+When the bot wins, its prize is added to the persistent house bot balance, while the round's house cut remains in the regular house balance. Both balances are shown in the admin dashboard.
+
 Database credentials, admin credentials, Telegram bot tokens, and deposit verification/account credentials remain deployment-only and are not exposed in the admin settings API.

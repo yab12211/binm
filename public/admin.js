@@ -98,6 +98,7 @@
     $('statTransactions').textContent = stats.transactionCount;
     $('statPayouts').textContent = `${stats.winnerCount} · ${money(stats.totalPayouts)}`;
     $('statHouse').textContent = money(stats.houseBalance);
+    $('statBotBalance').textContent = money(stats.botBalance);
     $('statDeposits').textContent = money(stats.totalDeposits);
     $('statWithdrawals').textContent = money(stats.totalWithdrawals);
     $('overviewRound').textContent = `#${state.roundNumber}`;

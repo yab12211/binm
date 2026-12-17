@@ -686,7 +686,7 @@ class GameManager extends EventEmitter {
     };
 
     if (player.isBot) {
-      await this.db.recordBotWinner(pot.houseCut, this.roundNumber);
+      await this.db.recordBotWinner(pot.winnerPrize, pot.houseCut, this.roundNumber);
     } else {
       await this.db.payoutWinner(player.id, pot.winnerPrize, pot.houseCut, this.roundNumber);
     }
