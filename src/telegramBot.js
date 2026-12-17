@@ -417,7 +417,7 @@ if (text === '🎮 Play') {
         state.step = 'TX_ID';
         await this.sendMessage(
           chatId,
-          'Enter the <b>Transaction Number</b> from your receipt, or tap <b>Skip</b>:',
+          'Enter the <b>Transaction Number</b> from your receipt for faster, more accurate verification, or tap <b>Skip</b>:',
           { keyboard: [[{ text: 'Skip' }], [{ text: '❌ Cancel' }]], resize_keyboard: true }
         );
         return;
@@ -430,6 +430,7 @@ if (text === '🎮 Play') {
 
         let screenshot = null;
         if (!transactionNumber) {
+          await this.sendMessage(chatId, '⏳ Please wait up to 30 seconds while we read your receipt and verify the transaction.');
           try {
             screenshot = await this.downloadTelegramFile(screenshotFileId);
           } catch (error) {
@@ -452,7 +453,7 @@ if (text === '🎮 Play') {
           await this.showMainMenu(
             chatId,
             tgId,
-            `❌ Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}`
+            `❌ Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}\nPlease check your receipt details and try again.`
           );
           return;
         }

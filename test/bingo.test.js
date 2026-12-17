@@ -533,6 +533,61 @@ test('Telegram deposits pass a typed transaction number to validation without do
   assert.equal(balanceUpdates, 1);
 });
 
+test('Telegram deposit prompts explain transaction-number verification benefits', async () => {
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    db: {},
+    validateDeposit: async () => ({ valid: true, amount: 10 })
+  });
+  const messages = [];
+  bot.sendMessage = async (_chatId, text) => { messages.push(text); };
+  bot.chatStates.set(123, {
+    flow: 'DEPOSIT',
+    step: 'SCREENSHOT',
+    data: { userId: 'user-id', amount: 10 }
+  });
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    photo: [{ file_id: 'receipt-file-id' }]
+  });
+
+  assert.match(messages[0], /faster, more accurate verification/i);
+});
+
+test('Telegram deposit skip tells users to wait and validation failures ask them to retry', async () => {
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    db: {},
+    validateDeposit: async () => ({ valid: false, reason: 'Receipt could not be verified.' })
+  });
+  const messages = [];
+  bot.sendMessage = async (_chatId, text) => { messages.push(text); };
+  bot.showMainMenu = async (_chatId, _telegramId, message) => { messages.push(message); };
+  bot.downloadTelegramFile = async () => Buffer.from('receipt image');
+  bot.chatStates.set(123, {
+    flow: 'DEPOSIT',
+    step: 'TX_ID',
+    data: {
+      userId: 'user-id',
+      amount: 10,
+      screenshotRef: 'tg_photo:receipt-file-id',
+      screenshotFileId: 'receipt-file-id'
+    }
+  });
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: 'Skip'
+  });
+
+  assert.match(messages[0], /wait up to 30 seconds/i);
+  assert.match(messages[1], /validation failed/i);
+  assert.match(messages[1], /try again/i);
+});
+
 test('createDatabaseFromEnv selects InMemoryDB by default and MySQLDB when configured', () => {
   const memDb = createDatabaseFromEnv({ driver: 'memory' });
   assert.ok(memDb instanceof InMemoryDB);

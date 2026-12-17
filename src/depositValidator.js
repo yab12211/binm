@@ -25,37 +25,35 @@ async function recognizeTransactionText(screenshot) {
   }
 }
 
-// function extractTransactionNumber(text) {
-//   const lines = String(text || '').split(/\r?\n/).map((line) => line.trim());
-//   const labelPattern =
-//     /\b(?:transaction(?:\s*(?:number|no\.?|id))?|txn(?:\s*(?:number|no\.?|id))?|reference(?:\s*(?:number|no\.?|id))?|ref(?:\s*(?:number|no\.?|id))?)\b/i;
-
-//   for (let index = 0; index < lines.length; index += 1) {
-//     const label = lines[index].match(labelPattern);
-//     if (!label) continue;
-
-//     let value = lines[index]
-//       .slice(label.index + label[0].length)
-//       .replace(/^[\s:#-]+/, '')
-//       .trim();
-//     if (!value) {
-//       value = lines.slice(index + 1).find(Boolean) || '';
-//     }
-
-//     const candidate = value.match(/^([A-Z0-9][A-Z0-9/-]{4,})/i)?.[1];
-//     if (
-//       candidate &&
-//       /\d/.test(candidate) &&
-//       !/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(candidate)
-//     ) {
-//       return candidate;
-//     }
-//   }
-//   return null;
-// }
 function extractTransactionNumber(text) {
-  const match = text.match(/\bDL[A-Z0-9]{8}\b/i);
-  return match ? match[0].toUpperCase() : null;
+  const lines = String(text || '').split(/\r?\n/).map((line) => line.trim());
+  const labelPattern =
+    /\b(?:transaction(?:\s*(?:number|no\.?|id))?|txn(?:\s*(?:number|no\.?|id))?|reference(?:\s*(?:number|no\.?|id))?|ref(?:\s*(?:number|no\.?|id))?)\b/i;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const label = lines[index].match(labelPattern);
+    if (!label) continue;
+
+    let value = lines[index]
+      .slice(label.index + label[0].length)
+      .replace(/^[\s:#-]+/, '')
+      .trim();
+    if (!value) {
+      value = lines.slice(index + 1).find(Boolean) || '';
+    }
+
+    const candidate = value.match(/^([A-Z0-9][A-Z0-9/-]{4,})/i)?.[1];
+    if (
+      candidate &&
+      /\d/.test(candidate) &&
+      !/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(candidate)
+    ) {
+      return candidate.toUpperCase();
+    }
+  }
+
+  const dlMatch = String(text || '').match(/\bDL[A-Z0-9]{8}\b/i);
+  return dlMatch ? dlMatch[0].toUpperCase() : null;
 }
 async function validateDeposit({
   screenshot = null,

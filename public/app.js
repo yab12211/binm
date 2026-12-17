@@ -20,6 +20,7 @@
   let lastBallCount = 0;
   let previewingCardId = null;
   let dismissedWinnerRound = null;
+  let claimPending = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -96,8 +97,6 @@
     spectatorNotice: $('spectatorNotice'),
     masterBoard: $('masterBoard'),
 
-    playerCountBadge: $('playerCountBadge'),
-    playersList: $('playersList'),
     activityFeed: $('activityFeed')
   };
 
@@ -511,13 +510,32 @@
   function send(payload) {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(payload));
+      return true;
     } else {
       showToast('Not connected to the game server. Please wait.', 'error');
+      return false;
     }
+  }
+
+  function updateClaimButton() {
+    const button = els.claimBingoBtn;
+    if (!button) return;
+
+    button.disabled = claimPending || gameState?.phase !== 'PLAYING';
+    button.setAttribute('aria-busy', claimPending ? 'true' : 'false');
+    button.textContent = claimPending
+      ? '⏳ Checking your BINGO...'
+      : '⚡ BINGO! CLAIM WIN';
+  }
+
+  function resetClaimPending() {
+    claimPending = false;
+    updateClaimButton();
   }
 
   function handleActionResult(msg) {
     if (msg.action === 'CLAIM_BINGO') {
+      resetClaimPending();
       if (!msg.ok) {
         playSfx('error');
         showToast(msg.reason || 'BINGO claim rejected.', 'error');
@@ -698,8 +716,11 @@
     const isSelection =
       gameState.phase === 'WAITING' ||
       gameState.phase === 'SELECTING';
+    const showPotStrip =
+      isSelection ||
+      gameState.phase === 'PLAYING';
 
-    toggleClass(document.querySelector('.pot-strip'), 'hidden', !isSelection);
+    toggleClass(document.querySelector('.pot-strip'), 'hidden', !showPotStrip);
     toggleClass(els.selectionView, 'hidden', !isSelection);
     toggleClass(els.playView, 'hidden', isSelection);
 
@@ -731,7 +752,6 @@
     };
 
     const minPlayers = cfg.minPlayers ?? 2;
-    const housePct = Math.round((cfg.houseFeeRate ?? 0.1) * 100);
     const winPct = 100 ;
 
     // Subtitle was removed from the new HTML, so this is optional.
@@ -1178,10 +1198,7 @@
       }
     }
 
-    if (els.claimBingoBtn) {
-      els.claimBingoBtn.disabled =
-        gameState.phase !== 'PLAYING';
-    }
+    updateClaimButton();
   }
 
   function renderMasterBoard() {
@@ -1238,10 +1255,6 @@
     if (gameState.winner) {
       const w = gameState.winner;
 
-      const housePct = Math.round(
-        (gameState.config?.houseFeeRate ?? 0.1) * 100
-      );
-
       setText(els.winnerTag, 'SERVER VALIDATED WINNER');
 
       setText(
@@ -1254,7 +1267,7 @@
         : w.winningLine;
       setText(
         els.winnerDetails,
-        `Card #${w.cardId} verified (${winningLine}) after ${w.drawnCount} balls. Round pot: ${Number(w.totalIncome || 0).toFixed(2)} ETB • House ${housePct}%: ${Number(w.houseCut || 0).toFixed(2)} ETB.`
+        `Card #${w.cardId} verified (${winningLine}) after ${w.drawnCount} balls. Round pot: ${Number(w.totalIncome || 0).toFixed(2)} ETB.`
       );
 
       const winnerKey = `${gameState.roundNumber}:${w.cardId}:${w.playerId}`;
@@ -1334,42 +1347,12 @@
   });
 
   function renderSidebar() {
-    const players = gameState.players || [];
-    const myId = gameState.me?.id || null;
-
-    setText(els.playerCountBadge, players.length);
-
-    if (els.playersList) {
-      els.playersList.innerHTML = '';
-
-      for (const p of players) {
-        const li = document.createElement('li');
-        li.className = 'player-row';
-
-        const nameSpan = document.createElement('span');
-
-        nameSpan.textContent =
-          `${p.name}${p.id === myId ? ' (You)' : ''}${p.connected ? '' : ' • offline'}`;
-
-        const badge = document.createElement('span');
-
-        badge.className =
-          `player-card-badge${p.cardId ? '' : ' none'}`;
-
-        badge.textContent =
-          p.cardId ? `Card #${p.cardId}` : 'Spectating';
-
-        li.appendChild(nameSpan);
-        li.appendChild(badge);
-
-        els.playersList.appendChild(li);
-      }
-    }
-
     if (els.activityFeed) {
       els.activityFeed.innerHTML = '';
 
-      for (const item of gameState.activityLog || []) {
+      for (const item of (gameState.activityLog || []).filter(
+        (entry) => !/\bhouse\b/i.test(entry.message || '')
+      )) {
         const li = document.createElement('li');
 
         li.className =
@@ -1615,7 +1598,13 @@
   });
 
   els.claimBingoBtn?.addEventListener('click', () => {
-    send({ type: 'CLAIM_BINGO' });
+    if (claimPending) return;
+    claimPending = true;
+    updateClaimButton();
+    showToast('Checking your BINGO claim...', 'info');
+    if (!send({ type: 'CLAIM_BINGO' })) {
+      resetClaimPending();
+    }
   });
 
   // Keep countdown updates running.
