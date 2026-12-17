@@ -302,7 +302,7 @@ class TelegramBingoBot {
         tgId,
         jobId,
         this.depositFailureMessage(
-          `Deposit validation failed: ${escapeHtml(check?.reason || 'Invalid receipt')}\nPlease check your receipt details and try again.`
+          escapeHtml(check?.reason || 'Invalid receipt')
         )
       );
       return;

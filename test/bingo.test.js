@@ -868,7 +868,7 @@ test('Telegram instruction button sends the full Amharic game instructions', asy
   assert.match(sentMessages[0], /📝ስለሆነም/);
 });
 
-test('Telegram deposit skip tells users to wait and validation failures ask them to retry', async () => {
+test('Telegram deposit skip returns the API error reason and support prompt', async () => {
   const bot = new TelegramBingoBot({
     token: 'test-token',
     db: {},
@@ -898,8 +898,8 @@ test('Telegram deposit skip tells users to wait and validation failures ask them
 
   assert.match(messages[0], /take up to .*3 minutes/i);
   assert.match(messages[0], /send you a notification once validation is complete/i);
-  assert.match(messages[1], /validation failed/i);
-  assert.match(messages[1], /try again/i);
+  assert.match(messages[1], /Receipt could not be verified\./i);
+  assert.doesNotMatch(messages[1], /Deposit validation failed/i);
   assert.match(messages[1], /contact support for assistance/i);
   assert.match(messages[1], /@support/i);
 });
