@@ -4,6 +4,7 @@ const { MySQLDB } = require('./mysqlDb');
 function createDatabaseFromEnv(options = {}) {
   const initialBalance = options.initialBalance ?? Number(process.env.INITIAL_BALANCE ?? 0);
   const registerBonus = options.registerBonus ?? Number(process.env.REGISTER_BONUS ?? 100);
+  const referralBonus = options.referralBonus ?? Number(process.env.REFERRAL_BONUS ?? 10);
   const driver = (options.driver || process.env.DB_DRIVER || '').toLowerCase();
   const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
   const host = options.host ?? process.env.DB_HOST;
@@ -17,6 +18,7 @@ function createDatabaseFromEnv(options = {}) {
     return new MySQLDB({
       initialBalance,
       registerBonus,
+      referralBonus,
       databaseUrl: databaseUrl || null,
       connectionConfig: {
         host: host || '127.0.0.1',
@@ -29,7 +31,7 @@ function createDatabaseFromEnv(options = {}) {
     });
   }
 
-  return new InMemoryDB({ initialBalance, registerBonus });
+  return new InMemoryDB({ initialBalance, registerBonus, referralBonus });
 }
 
 module.exports = { createDatabaseFromEnv, InMemoryDB, MySQLDB };

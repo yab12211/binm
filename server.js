@@ -25,7 +25,8 @@ function createBingoServer(options = {}) {
   const port = options.port ?? readNumberEnv('PORT', 3000);
   const db = options.db || createDatabaseFromEnv({
     initialBalance: options.initialBalance ?? readNumberEnv('INITIAL_BALANCE', 0),
-    registerBonus: options.registerBonus ?? readNumberEnv('REGISTER_BONUS', 100)
+    registerBonus: options.registerBonus ?? readNumberEnv('REGISTER_BONUS', 100),
+    referralBonus: options.referralBonus ?? readNumberEnv('REFERRAL_BONUS', 10)
   });
 
   const houseFeeRate =
@@ -114,8 +115,8 @@ function createBingoServer(options = {}) {
       if (botApiSecret && req.headers['x-bot-secret'] !== botApiSecret) {
         return res.status(401).json({ ok: false, reason: 'Unauthorized bot request.' });
       }
-      const { telegramId, phoneNumber, username } = req.body || {};
-      const result = await db.registerFromTelegram({ telegramId, phoneNumber, username });
+      const { telegramId, phoneNumber, username, referralCode } = req.body || {};
+      const result = await db.registerFromTelegram({ telegramId, phoneNumber, username, referralCode });
       if (!result.ok) {
         return res.status(400).json(result);
       }
@@ -123,6 +124,17 @@ function createBingoServer(options = {}) {
     } catch (err) {
       return res.status(500).json({ ok: false, reason: err.message });
     }
+  });
+
+  app.get('/api/referral', async (req, res) => {
+    const user = await db.getUserByToken(extractToken(req));
+    if (!user) return res.status(401).json({ ok: false, reason: 'Unauthorized' });
+    const info = await db.getReferralInfo(user.id);
+    if (!info) return res.status(404).json({ ok: false, reason: 'User not found.' });
+    const referralUrl = telegramBot.botUsername
+      ? `https://t.me/${telegramBot.botUsername}?start=${encodeURIComponent(info.referralCode)}`
+      : null;
+    return res.json({ ok: true, ...info, referralUrl });
   });
 
 
@@ -227,6 +239,12 @@ function createBingoServer(options = {}) {
         : String(screenshot).slice(0, 250);
 
       const result = await db.deposit(user.id, amount, { transactionId, screenshotRef });
+      if (result.ok && result.referralReward?.referrerTelegramId) {
+        await telegramBot.notifyUser(
+          result.referralReward.referrerTelegramId,
+          `🎉 Your referral made their first deposit. ${result.referralReward.amount.toFixed(2)} ETB has been added to your bonus balance.`
+        );
+      }
       if (!result.ok) {
         return res.status(400).json(result);
       }
@@ -238,6 +256,7 @@ function createBingoServer(options = {}) {
         balance: result.balance,
         bonusBalance: result.bonusBalance,
         totalBalance: result.totalBalance,
+        referralReward: result.referralReward ? { amount: result.referralReward.amount } : null,
         user: db.sanitizeUser(updated || user)
       });
     } catch (err) {

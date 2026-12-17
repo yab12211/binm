@@ -43,6 +43,7 @@ function verifyTelegramWebAppInitData(initData, botToken) {
 class TelegramBingoBot {
   constructor(options = {}) {
     this.token = options.token || process.env.TELEGRAM_BOT_TOKEN || '';
+    this.botUsername = String(options.botUsername || process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '');
     this.webAppUrl = options.webAppUrl || process.env.WEBAPP_URL || '';
     this.supportContact = options.supportContact || process.env.SUPPORT_CONTACT || 'Contact @support for help.';
     this.depositInstructions =
@@ -54,6 +55,7 @@ class TelegramBingoBot {
     this.running = false;
     this.offset = 0;
     this.chatStates = new Map();
+    this.pendingReferralCodes = new Map();
   }
 
   async api(method, body = {}) {
@@ -101,6 +103,7 @@ class TelegramBingoBot {
     rows.push([{ text: '📜 Transaction History' }, { text: '👛 Balance' }]);
     rows.push([{ text: '🆘 Support' }]);
 
+    if (user) rows.push([{ text: '🤝 Referral' }]);
     await this.sendMessage(chatId, text, {
       keyboard: rows,
       resize_keyboard: true,
@@ -111,6 +114,14 @@ class TelegramBingoBot {
 
   async start() {
     if (!this.token) return;
+    if (!this.botUsername) {
+      try {
+        const bot = await this.api('getMe');
+        this.botUsername = bot?.username || '';
+      } catch (err) {
+        console.error('Could not read Telegram bot username:', err.message);
+      }
+    }
     this.running = true;
     this.pollLoop();
   }
@@ -148,13 +159,37 @@ class TelegramBingoBot {
     const tgId = String(msg.from.id);
     const text = (msg.text || '').trim();
 
-    if (text === '/start' || text === '❌ Cancel') {
+    const startMatch = text.match(/^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]{6,64}))?$/i);
+    if (startMatch || text === '❌ Cancel') {
       this.chatStates.delete(chatId);
       const user = await this.db.getUserByTelegramId(tgId);
+      if (startMatch?.[1] && !user) this.pendingReferralCodes.set(tgId, startMatch[1]);
+      else this.pendingReferralCodes.delete(tgId);
       const welcome = user
         ? `Welcome back, <b>${user.username}</b>!\nCash: <b>${user.balance.toFixed(2)} ETB</b> | Bonus: <b>${user.bonusBalance.toFixed(2)} ETB</b>\nTap <b>🎮 Play</b> to launch Bingo!`
         : `Welcome to <b>Royal Bingo 75</b>!\nTap <b>📝 Register</b> to share your phone number and get your unwithdrawable welcome bonus.`;
       await this.showMainMenu(chatId, tgId, welcome);
+      return;
+    }
+
+    if (text === '/referral' || text === '🤝 Referral') {
+      const user = await this.db.getUserByTelegramId(tgId);
+      if (!user) {
+        await this.showMainMenu(chatId, tgId, 'Register first to get your personal referral link.');
+        return;
+      }
+      const info = await this.db.getReferralInfo(user.id);
+      const link = this.botUsername
+        ? `https://t.me/${this.botUsername}?start=${encodeURIComponent(info.referralCode)}`
+        : null;
+      const linkText = link
+        ? `<a href="${link}">Invite a friend to Royal Bingo</a>`
+        : `Referral code: <code>${info.referralCode}</code> (bot username is not configured)`;
+      await this.showMainMenu(
+        chatId,
+        tgId,
+        `🤝 <b>Refer a friend</b>\n${linkText}\n\nEarn <b>${info.referralBonus.toFixed(2)} ETB</b> in bonus balance when a friend registers through your link and makes their first deposit.\n\nInvited: <b>${info.referralCount}</b> | Rewarded: <b>${info.rewardedCount}</b>\nReferral bonus earned: <b>${info.totalBonusEarned.toFixed(2)} ETB</b>`
+      );
       return;
     }
 
@@ -167,9 +202,11 @@ class TelegramBingoBot {
       const res = await this.db.registerFromTelegram({
         telegramId: tgId,
         phoneNumber: msg.contact.phone_number,
-        username: msg.from.username || msg.from.first_name
+        username: msg.from.username || msg.from.first_name,
+        referralCode: this.pendingReferralCodes.get(tgId) || null
       });
       this.chatStates.delete(chatId);
+      this.pendingReferralCodes.delete(tgId);
       if (!res.ok) {
         await this.showMainMenu(chatId, tgId, `❌ Registration failed: ${res.reason}`);
         return;
@@ -369,6 +406,12 @@ if (text === '🎮 Play') {
           return;
         }
         const dep = await this.db.deposit(userId, amount, { transactionId: txId, screenshotRef });
+        if (dep.ok && dep.referralReward?.referrerTelegramId) {
+          await this.notifyUser(
+            dep.referralReward.referrerTelegramId,
+            `🎉 Your referral made their first deposit. ${dep.referralReward.amount.toFixed(2)} ETB has been added to your bonus balance.`
+          );
+        }
         if (!dep.ok) {
           await this.showMainMenu(chatId, tgId, `❌ Deposit failed: ${dep.reason}`);
           return;

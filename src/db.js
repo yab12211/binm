@@ -4,10 +4,12 @@ class InMemoryDB {
   constructor(options = {}) {
     this.initialBalance = options.initialBalance ?? 0;
     this.registerBonus = options.registerBonus ?? 100;
+    this.referralBonus = Math.max(0, Number(options.referralBonus ?? 10) || 0);
     this.usersById = new Map();
     this.usersByUsername = new Map();
     this.usersByTelegramId = new Map();
     this.usersByPhone = new Map();
+    this.usersByReferralCode = new Map();
     this.sessions = new Map();
     this.houseBalance = 0;
     this.transactions = [];
@@ -63,6 +65,7 @@ class InMemoryDB {
       username: user.username,
       phoneNumber: user.phoneNumber || null,
       telegramId: user.telegramId || null,
+      referralCode: user.referralCode || null,
       balance,
       bonusBalance,
       totalBalance: Number((balance + bonusBalance).toFixed(2)),
@@ -96,6 +99,9 @@ class InMemoryDB {
       username: cleanUsername,
       phoneNumber: null,
       telegramId: null,
+      referralCode: this.createReferralCode(),
+      referredByUserId: null,
+      referralRewardedAt: null,
       passwordHash: this.hashPassword(password),
       balance: Number(this.initialBalance),
       bonusBalance: Number(this.registerBonus),
@@ -104,6 +110,7 @@ class InMemoryDB {
 
     this.usersById.set(id, user);
     this.usersByUsername.set(key, id);
+    this.usersByReferralCode.set(user.referralCode, id);
     if (this.registerBonus > 0) {
       this.recordTx(
         'REGISTER_BONUS',
@@ -117,7 +124,7 @@ class InMemoryDB {
     return { ok: true, token, user: this.sanitizeUser(user) };
   }
 
-  registerFromTelegram({ telegramId, phoneNumber, username }) {
+  registerFromTelegram({ telegramId, phoneNumber, username, referralCode = null }) {
     const tgId = String(telegramId || '').trim();
     const phone = String(phoneNumber || '').trim();
     if (!tgId) return { ok: false, reason: 'Telegram ID is required.' };
@@ -149,11 +156,15 @@ class InMemoryDB {
     }
 
     const id = crypto.randomUUID();
+    const referrerId = referralCode ? this.usersByReferralCode.get(String(referralCode).trim()) : null;
     const user = {
       id,
       username: finalName,
       phoneNumber: phone,
       telegramId: tgId,
+      referralCode: this.createReferralCode(),
+      referredByUserId: referrerId && referrerId !== id ? referrerId : null,
+      referralRewardedAt: null,
       passwordHash: this.hashPassword(crypto.randomBytes(16).toString('hex')),
       balance: Number(this.initialBalance),
       bonusBalance: Number(this.registerBonus),
@@ -164,6 +175,7 @@ class InMemoryDB {
     this.usersByUsername.set(finalName.toLowerCase(), id);
     this.usersByTelegramId.set(tgId, id);
     this.usersByPhone.set(phone, id);
+    this.usersByReferralCode.set(user.referralCode, id);
 
     if (this.registerBonus > 0) {
       this.recordTx(
@@ -213,6 +225,28 @@ class InMemoryDB {
     return userId ? this.usersById.get(userId) || null : null;
   }
 
+  createReferralCode() {
+    let code;
+    do {
+      code = crypto.randomBytes(6).toString('hex');
+    } while (this.usersByReferralCode.has(code));
+    return code;
+  }
+
+  getReferralInfo(userId) {
+    const user = this.usersById.get(userId);
+    if (!user) return null;
+    const referrals = Array.from(this.usersById.values()).filter((candidate) => candidate.referredByUserId === userId);
+    const rewards = this.transactions.filter((tx) => tx.type === 'REFERRAL_BONUS' && tx.userId === userId);
+    return {
+      referralCode: user.referralCode,
+      referralCount: referrals.length,
+      rewardedCount: referrals.filter((candidate) => candidate.referralRewardedAt).length,
+      referralBonus: Number(this.referralBonus),
+      totalBonusEarned: Number(rewards.reduce((sum, tx) => sum + tx.amount, 0).toFixed(2))
+    };
+  }
+
   deposit(userId, amount, meta = {}) {
     const user = this.usersById.get(userId);
     const num = Number(amount);
@@ -226,12 +260,27 @@ class InMemoryDB {
       transactionId: meta.transactionId ?? null,
       screenshotRef: meta.screenshotRef ?? null
     });
+    let referralReward = null;
+    if (user.referredByUserId && !user.referralRewardedAt) {
+      const referrer = this.usersById.get(user.referredByUserId);
+      user.referralRewardedAt = Date.now();
+      if (referrer && this.referralBonus > 0) {
+        const reward = Number(this.referralBonus);
+        referrer.bonusBalance = Number((referrer.bonusBalance + reward).toFixed(2));
+        const referralTx = this.recordTx(
+          'REFERRAL_BONUS', reward, referrer.id,
+          `Referral bonus: ${user.username} made their first deposit`
+        );
+        referralReward = { amount: reward, referrerUserId: referrer.id, referrerTelegramId: referrer.telegramId, transaction: referralTx };
+      }
+    }
     return {
       ok: true,
       transaction: tx,
       balance: user.balance,
       bonusBalance: user.bonusBalance,
-      totalBalance: Number((user.balance + user.bonusBalance).toFixed(2))
+      totalBalance: Number((user.balance + user.bonusBalance).toFixed(2)),
+      referralReward
     };
   }
 
