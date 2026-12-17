@@ -136,7 +136,7 @@
     [/^WAITING$/, 'በመጠባበቅ ላይ'], [/^SELECTING$/, 'በመምረጥ ላይ'],
     [/^PLAYING$/, 'ጨዋታ ላይ'], [/^FINISHED$/, 'ተጠናቋል'],
     [/^Round$/i, 'ዙር'], [/^Phase$/i, 'የጨዋታ ሁኔታ'],
-    [/^ROYAL BINGO 75$/i, 'ሮያል ቢንጎ 75'], [/^LIVE MULTIPLAYER$/i, 'የቀጥታ ብዙ ተጫዋች'],
+    [/^LIVE MULTIPLAYER$/i, 'የቀጥታ ብዙ ተጫዋች'],
     [/^Switch to light mode$/i, 'ወደ ብርሃን ገጽታ ቀይር'],
     [/^Switch to dark mode$/i, 'ወደ ጨለማ ገጽታ ቀይር'],
     [/^Switch language to English$/i, 'ቋንቋውን ወደ እንግሊዝኛ ቀይር'],

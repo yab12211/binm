@@ -76,6 +76,7 @@
     $('settingsFields').disabled = !writable;
     $('saveSettingsBtn').classList.toggle('hidden', !writable);
     loadOverview().catch((error) => showMessage(dashboardMessage, error.message));
+    loadSettings().catch((error) => showMessage(dashboardMessage, error.message));
     if (refreshTimer) clearInterval(refreshTimer);
     refreshTimer = setInterval(() => {
       loadOverview().catch((error) => showMessage(dashboardMessage, error.message));
@@ -326,6 +327,9 @@
       const field = form.elements.namedItem(key);
       if (field) field.value = value;
     }
+    const appName = data.settings.appName || 'Bingo 75';
+    document.title = `${appName} — Admin`;
+    $('adminAppName').textContent = `${appName} Admin`;
     $('settingsStatus').textContent = data.pendingGameChanges
       ? 'Saved game changes are waiting for the next round.'
       : 'Game settings are active.';

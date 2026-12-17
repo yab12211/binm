@@ -43,6 +43,7 @@
     connDot: $('connDot'),
     toastContainer: $('toastContainer'),
     bingoValidationOverlay: $('bingoValidationOverlay'),
+    appBrandName: $('appBrandName'),
 
     authModal: $('authModal'),
     tgGateTitle: $('tgGateTitle'),
@@ -695,6 +696,9 @@
 
     setText(els.roundNumber, `#${gameState.roundNumber}`);
     setText(els.phaseBadge, gameState.phase);
+    const appName = gameState.config?.appName || 'Bingo 75';
+    setText(els.appBrandName, appName);
+    document.title = `${appName} — Live Multiplayer`;
 
     if (els.phaseBadge) {
       els.phaseBadge.className =

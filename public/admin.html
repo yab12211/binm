@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Royal Bingo — Admin</title>
+  <title>Bingo 75 — Admin</title>
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/admin.css" />
 </head>
@@ -28,7 +28,7 @@
     <section id="dashboardView" class="hidden">
       <header class="admin-header card">
         <div>
-          <h1>Royal Bingo Admin</h1>
+          <h1 id="adminAppName">Bingo 75 Admin</h1>
           <p id="adminIdentity" class="subtitle"></p>
         </div>
         <button id="logoutBtn" class="btn btn-ghost" type="button">Sign out</button>
@@ -211,6 +211,7 @@
 
               <h3>Public and integration settings</h3>
               <div class="settings-grid">
+                <label>Application name<input name="appName" type="text" maxlength="64" required /></label>
                 <label>Support contact<input name="supportContact" type="text" maxlength="250" /></label>
                 <label>Telegram bot username<input name="telegramBotUsername" type="text" maxlength="64" /></label>
                 <label>Web app URL<input name="webAppUrl" type="url" maxlength="500" /></label>

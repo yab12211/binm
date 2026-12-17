@@ -20,6 +20,6 @@ When a player enters a transaction number, the server sends it directly to the v
 
 ## Runtime settings
 
-`MIN_DEPOSIT` and `MIN_WITHDRAW` set the minimum accepted amounts in ETB (both default to 1). Read-write admins can change these along with game rules, reward amounts, public support/deposit instructions, and other non-secret runtime settings from the Settings section. Changes are saved in MySQL and survive restarts when using `DB_DRIVER=mysql`; the in-memory database mode does not persist data or settings between restarts. Game-rule changes apply to the next round; minimums and public instructions apply immediately.
+`MIN_DEPOSIT` and `MIN_WITHDRAW` set the minimum accepted amounts in ETB (both default to 1). Read-write admins can change these along with the application name, game rules, reward amounts, public support/deposit instructions, and other non-secret runtime settings from the Settings section. Changes are saved in MySQL and survive restarts when using `DB_DRIVER=mysql`; the in-memory database mode does not persist data or settings between restarts. Game-rule changes apply to the next round; minimums and public instructions apply immediately.
 
 Database credentials, admin credentials, Telegram bot tokens, and deposit verification/account credentials remain deployment-only and are not exposed in the admin settings API.

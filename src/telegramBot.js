@@ -3,6 +3,34 @@ const fs = require('fs');
 const path = require('path');
 const { validateDeposit } = require('./depositValidator');
 
+const GAME_INSTRUCTIONS = `1 ለመጫወት ወደቦቱ ሲገቡ register የሚለውን በመንካት ስልክ ቁጥሮትን ያጋሩ
+
+2 menu ውስጥ በመግባት deposit fund የሚለውን በመንካት በሚፈልጉት የባንክ አካውንት ገንዘብ ገቢ ያድርጉ
+
+3 menu ውስጥ በመግባት start play የሚለውን በመንካት መወራረድ የሚፈልጉበትን የብር መጠን ይምረጡ።
+
+
+1 ወደጨዋታው እድገቡ ከሚመጣሎት 100 የመጫወቻ ቁጥሮች መርጠው accept የሚለውን በመንካት የቀጥሉ
+
+2 ጨዋታው ለመጀመር የተሰጠውን ጊዜ ሲያልቅ ቁጥሮች መውጣት ይጀምራል
+
+3 የሚወጡት ቁጥሮች የመረጡት ካርቴላ ላይ መኖሩን እያረጋገጡ ያቅልሙ
+
+4 ያቀለሙት አንድ መስመር ወይንም አራት ጠርዝ ላይ ሲመጣ ቢንጎ በማለት ማሸነፍ የችላሉ
+ —አንድ መስመር ማለት
+    አንድ ወደጎን ወይንም ወደታች ወይንም ዲያጎናል ሲዘጉ
+ — አራት ጠርዝ ልይ ሲመጣሎት
+
+5 እነዚህ ማሸነፊያ ቁጥሮች ሳይመጣሎት bingo እሚለውን ከነኩ ከጨዋታው ይባረራሉ
+
+ማሳሰቢያ
+
+1 የጨዋታ ማስጀመሪያ ሰከንድ (countdown) ሲያልቅ ያሉት ተጫዋች ብዛት ከ2 በታች ከሆነ ያ ጨዋታ አይጀምርም
+2 ጨዋታ ከጀመረ በህዋላ ካርቴላ መምረጫ ቦርዱ ይፀዳል
+3 እርሶ በዘጉበት ቁጥር ሌላ ተጫዋች ዘግቶ ቀድሞ bingo ካለ አሸናፊነትዋን ያጣሉ
+
+📝ስለሆነም እንዚህን ማሳሰቢያዎች ተመልክተው እንዲጠቀሙበት ካርቴላ ቢንጎ ያሳስባል`;
+
 function verifyTelegramWebAppInitData(initData, botToken) {
   if (!initData || !botToken) return { ok: false, reason: 'Missing initData or bot token.' };
   const params = new URLSearchParams(initData);
@@ -56,6 +84,7 @@ class TelegramBingoBot {
     this.token = options.token || process.env.TELEGRAM_BOT_TOKEN || '';
     this.fetch = options.fetch || fetch;
     this.validateDeposit = options.validateDeposit || validateDeposit;
+    this.appName = String(options.appName || process.env.APP_NAME || 'Bingo 75').trim();
     this.botUsername = String(options.botUsername || process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '');
     this.webAppUrl = options.webAppUrl || process.env.WEBAPP_URL || '';
     this.supportContact = options.supportContact || process.env.SUPPORT_CONTACT || 'Contact @support for help.';
@@ -116,7 +145,7 @@ class TelegramBingoBot {
     form.append('chat_id', String(chatId));
     form.append('caption', caption);
     form.append('parse_mode', 'HTML');
-    form.append('photo', new Blob([photo], { type: 'image/png' }), 'winning-pattern.jpg');
+    form.append('photo', new Blob([photo], { type: 'image/png' }), 'winning-pattern.png');
 
     const response = await this.fetch(
       `https://api.telegram.org/bot${this.token}/sendPhoto`,
@@ -131,7 +160,7 @@ class TelegramBingoBot {
 
   async sendWinningPattern(chatId) {
     const photo = await fs.promises.readFile(
-      path.join(__dirname, '..', 'public', 'winning-pattern.jpg')
+      path.join(__dirname, '..', 'public', 'winning-pattern.png')
     );
     return this.sendPhoto(
       chatId,
@@ -164,6 +193,7 @@ class TelegramBingoBot {
     rows.push([{ text: '💰 Deposit' }, { text: '💸 Withdraw' }]);
     rows.push([{ text: '📜 Transaction History' }, { text: '👛 Balance' }]);
     rows.push([{ text: '🆘 Support' }]);
+    rows.push([{ text: '🎯 Winning Pattern' }, { text: '📖 Instructions' }]);
 
     if (user) rows.push([{ text: '🤝 Referral' }]);
     await this.sendMessage(chatId, text, {
@@ -222,15 +252,25 @@ class TelegramBingoBot {
   }
 
   async handleCallbackQuery(query) {
-    if (query?.data !== 'SHOW_WINNING_PATTERN') return;
     const chatId = query.message?.chat?.id;
     if (!chatId) return;
 
-    await this.api('answerCallbackQuery', {
-      callback_query_id: query.id,
-      text: 'Sending the winning pattern...'
-    });
-    await this.sendWinningPattern(chatId);
+    if (query.data === 'SHOW_WINNING_PATTERN') {
+      await this.api('answerCallbackQuery', {
+        callback_query_id: query.id,
+        text: 'Sending the winning pattern...'
+      });
+      await this.sendWinningPattern(chatId);
+      return;
+    }
+
+    if (query.data === 'SHOW_INSTRUCTIONS') {
+      await this.api('answerCallbackQuery', {
+        callback_query_id: query.id,
+        text: 'Sending game instructions...'
+      });
+      await this.sendMessage(chatId, GAME_INSTRUCTIONS);
+    }
   }
 
   async handleMessage(msg) {
@@ -246,7 +286,7 @@ class TelegramBingoBot {
       else this.pendingReferralCodes.delete(tgId);
       const welcome = user
         ? `Welcome back, <b>${user.username}</b>!\nCash: <b>${user.balance.toFixed(2)} ETB</b> | Bonus: <b>${user.bonusBalance.toFixed(2)} ETB</b>\nTap <b>🎮 Play</b> to launch Bingo!`
-        : `Welcome to <b>Royal Bingo 75</b>!\nTap <b>📝 Register</b> to share your phone number and get your unwithdrawable welcome bonus.`;
+        : `Welcome to <b>${escapeHtml(this.appName)}</b>!\nTap <b>📝 Register</b> to share your phone number and get your unwithdrawable welcome bonus.`;
       await this.showMainMenu(chatId, tgId, welcome);
       return;
     }
@@ -262,32 +302,28 @@ class TelegramBingoBot {
         ? `https://t.me/${this.botUsername}?start=${encodeURIComponent(info.referralCode)}`
         : null;
       const linkText = link
-        ? `<a href="${link}">Invite a friend to Royal Bingo</a>`
+        ? `<a href="${link}">Invite a friend to ${escapeHtml(this.appName)}</a>`
         : `Referral code: <code>${info.referralCode}</code> (bot username is not configured)`;
       await this.showMainMenu(
         chatId,
         tgId,
         `🤝 <b>Refer a friend</b>\n${linkText}\n\nEarn <b>${info.referralBonus.toFixed(2)} ETB</b> in bonus balance when a friend registers through your link and makes their first deposit.\n\nInvited: <b>${info.referralCount}</b> | Rewarded: <b>${info.rewardedCount}</b>\nReferral bonus earned: <b>${info.totalBonusEarned.toFixed(2)} ETB</b>`
       );
-      const inlineKeyboard = [];
       if (link) {
         const shareUrl =
           `https://t.me/share/url?url=${encodeURIComponent(link)}&text=` +
-          encodeURIComponent('Join Royal Bingo 75 using my referral link!');
-        inlineKeyboard.push([{
-          text: '📤 Share Referral Link',
-          url: shareUrl
-        }]);
+          encodeURIComponent(`Join ${this.appName} using my referral link!`);
+        await this.sendMessage(
+          chatId,
+          'Tap the button below to choose a person or chat to share your referral link with:',
+          {
+            inline_keyboard: [[{
+              text: '📤 Share Referral Link',
+              url: shareUrl
+            }]]
+          }
+        );
       }
-      inlineKeyboard.push([{
-        text: '🎯 Winning Pattern',
-        callback_data: 'SHOW_WINNING_PATTERN'
-      }]);
-      await this.sendMessage(
-        chatId,
-        'Choose an option below:',
-        { inline_keyboard: inlineKeyboard }
-      );
       return;
     }
 
@@ -359,7 +395,7 @@ if (text === '🎮 Play') {
 
   await this.sendMessage(
     chatId,
-    'Welcome back to Royal Bingo 75! 🎮\n\nTap below to enter the arena:',
+    `Welcome back to ${escapeHtml(this.appName)}! 🎮\n\nTap below to enter the arena:`,
     {
       inline_keyboard: [
         [
@@ -376,6 +412,16 @@ if (text === '🎮 Play') {
 
   return;
 }
+
+    if (text === '🎯 Winning Pattern') {
+      await this.sendWinningPattern(chatId);
+      return;
+    }
+
+    if (text === '📖 Instructions') {
+      await this.sendMessage(chatId, GAME_INSTRUCTIONS);
+      return;
+    }
 
 
     if (text === '👛 Balance') {

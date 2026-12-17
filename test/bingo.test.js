@@ -227,7 +227,8 @@ test('End-to-end HTTP auth + WebSocket multiplayer round with 10 ETB pot and 10%
     resetDelayMs: 500
   });
 
-  const { port } = await srv.start();
+  const started = await srv.start();
+  const { port } = started;
   const baseUrl = `http://127.0.0.1:${port}`;
 
   // Manual password signup/login endpoints are disabled
@@ -587,9 +588,52 @@ test('Telegram referral response includes a share button for choosing a recipien
   assert.equal(shareButton.text, '📤 Share Referral Link');
   assert.match(shareButton.url, /^https:\/\/t\.me\/share\/url\?/);
   assert.match(decodeURIComponent(shareButton.url), /https:\/\/t\.me\/royal_bingo_bot\?start=REF123/);
-  const patternButton = sentMessages[0].replyMarkup.inline_keyboard[1][0];
-  assert.equal(patternButton.text, '🎯 Winning Pattern');
-  assert.equal(patternButton.callback_data, 'SHOW_WINNING_PATTERN');
+});
+
+test('Telegram main menu places referral, pattern, and instruction buttons', async () => {
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    db: {
+      getUserByTelegramId: async () => ({ id: 'user-id' })
+    }
+  });
+  let keyboard;
+  bot.sendMessage = async (_chatId, _text, replyMarkup) => {
+    keyboard = replyMarkup.keyboard;
+  };
+
+  await bot.showMainMenu(123, '456', 'Main menu');
+
+  assert.ok(keyboard.flat().some((button) => button.text === '🤝 Referral'));
+  assert.ok(keyboard.flat().some((button) => button.text === '🎯 Winning Pattern'));
+  assert.ok(keyboard.flat().some((button) => button.text === '📖 Instructions'));
+});
+
+test('Telegram main-menu pattern and instruction buttons respond', async () => {
+  const bot = new TelegramBingoBot({
+    token: 'test-token',
+    db: {
+      getUserByTelegramId: async () => ({ id: 'user-id' })
+    }
+  });
+  let patternChatId = null;
+  const sentMessages = [];
+  bot.sendWinningPattern = async (chatId) => { patternChatId = chatId; };
+  bot.sendMessage = async (_chatId, text) => { sentMessages.push(text); };
+
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: '🎯 Winning Pattern'
+  });
+  await bot.handleMessage({
+    chat: { id: 123 },
+    from: { id: 456 },
+    text: '📖 Instructions'
+  });
+
+  assert.equal(patternChatId, 123);
+  assert.match(sentMessages[0], /^1 ለመጫወት/);
 });
 
 test('Telegram pattern button sends the winning-pattern image', async () => {
@@ -617,6 +661,29 @@ test('Telegram pattern button sends the winning-pattern image', async () => {
     }
   });
   assert.deepEqual(sentPhotos, [123]);
+});
+
+test('Telegram instruction button sends the full Amharic game instructions', async () => {
+  const bot = new TelegramBingoBot({ token: 'test-token', db: {} });
+  const apiCalls = [];
+  const sentMessages = [];
+  bot.api = async (method, body) => {
+    apiCalls.push({ method, body });
+  };
+  bot.sendMessage = async (_chatId, text) => {
+    sentMessages.push(text);
+  };
+
+  await bot.handleCallbackQuery({
+    id: 'instruction-callback',
+    data: 'SHOW_INSTRUCTIONS',
+    message: { chat: { id: 123 } }
+  });
+
+  assert.equal(apiCalls[0].body.text, 'Sending game instructions...');
+  assert.match(sentMessages[0], /^1 ለመጫወት/);
+  assert.match(sentMessages[0], /ማሳሰቢያ/);
+  assert.match(sentMessages[0], /📝ስለሆነም/);
 });
 
 test('Telegram deposit skip tells users to wait and validation failures ask them to retry', async () => {
@@ -830,7 +897,8 @@ test('Admin accounts enforce read-only and read-write roles for user management'
       { username: 'operator', password: 'operator-password', role: 'read-write' }
     ]
   });
-  const { port } = await srv.start();
+  const started = await srv.start();
+  const { port } = started;
   const baseUrl = `http://127.0.0.1:${port}`;
   const registration = srv.db.registerFromTelegram({
     telegramId: 'admin-test-1',
@@ -877,6 +945,7 @@ test('Admin accounts enforce read-only and read-write roles for user management'
       method: 'PUT',
       headers: writerHeaders,
       body: JSON.stringify({
+        appName: 'My Bingo',
         minDeposit: 20,
         minWithdraw: 25,
         entryFee: 15,
@@ -885,9 +954,11 @@ test('Admin accounts enforce read-only and read-write roles for user management'
     }).then((r) => r.json());
     assert.equal(updatedSettings.ok, true);
     assert.equal(updatedSettings.settings.minDeposit, 20);
+    assert.equal(updatedSettings.settings.appName, 'My Bingo');
     assert.equal(updatedSettings.pendingGameChanges, false);
     assert.equal(srv.game.entryFee, 15);
     assert.equal(srv.db.minDeposit, 20);
+    assert.equal(started.telegramBot.appName, 'My Bingo');
     assert.equal((await srv.db.getAppSettings()).minWithdraw, 25);
     assert.equal(srv.db.deposit(registration.user.id, 19).ok, false);
     assert.equal(srv.db.withdraw(registration.user.id, 24).ok, false);

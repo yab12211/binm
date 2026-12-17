@@ -53,6 +53,7 @@ function getEnvironmentSettings(options = {}) {
     waitingSeconds: options.waitingSeconds ?? selectionDurationMs / 1000,
     callOutSeconds: options.callOutSeconds ?? drawIntervalMs / 1000,
     winnerScreenSeconds: options.winnerScreenSeconds ?? resetDelayMs / 1000,
+    appName: options.appName ?? process.env.APP_NAME ?? 'Bingo 75',
     supportContact: options.supportContact ?? process.env.SUPPORT_CONTACT ?? 'Contact @support for help.',
     depositInstructions: options.depositInstructions ?? process.env.DEPOSIT_INSTRUCTIONS ?? '',
     webAppUrl: options.webAppUrl ?? process.env.WEBAPP_URL ?? process.env.RENDER_EXTERNAL_URL ?? '',
@@ -83,6 +84,7 @@ function normalizeRuntimeSettings(input, current) {
     winnerScreenSeconds: { min: 0.01, max: 3600 }
   };
   const stringRules = {
+    appName: { min: 1, max: 64 },
     supportContact: { max: 250 },
     depositInstructions: { max: 1000 },
     webAppUrl: { max: 500, url: 'http' },
@@ -114,6 +116,7 @@ function normalizeRuntimeSettings(input, current) {
     if (!Object.hasOwn(input, key)) continue;
     if (typeof input[key] !== 'string') throw new Error(`${key} must be text.`);
     const value = input[key].trim();
+    if (rule.min && value.length < rule.min) throw new Error(`${key} cannot be empty.`);
     if (value.length > rule.max) throw new Error(`${key} must be ${rule.max} characters or fewer.`);
     if (rule.url && value) {
       let parsed;
@@ -206,6 +209,7 @@ function createBingoServer(options = {}) {
 
   const telegramBot = new TelegramBingoBot({
     token: botToken,
+    appName: runtimeSettings.appName,
     botUsername: runtimeSettings.telegramBotUsername,
     webAppUrl: runtimeSettings.webAppUrl,
     supportContact: runtimeSettings.supportContact,
@@ -222,6 +226,8 @@ function createBingoServer(options = {}) {
     db.initialBalance = settings.initialBalance;
     db.registerBonus = settings.registerBonus;
     db.referralBonus = settings.referralBonus;
+    telegramBot.appName = settings.appName;
+    game.appName = settings.appName;
     telegramBot.botUsername = settings.telegramBotUsername;
     telegramBot.webAppUrl = settings.webAppUrl;
     telegramBot.supportContact = settings.supportContact;

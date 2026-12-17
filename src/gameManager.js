@@ -14,6 +14,7 @@ class GameManager extends EventEmitter {
   constructor(options = {}) {
     super();
     this.db = options.db || new InMemoryDB();
+    this.appName = options.appName || 'Bingo 75';
     this.cardCount = options.cardCount || 100;
     this.minPlayers = options.minPlayers ?? 2;
     this.entryFee = options.entryFee ?? 10; // 10 ETB per round
@@ -585,6 +586,7 @@ class GameManager extends EventEmitter {
       roundNumber: this.roundNumber,
       phase: this.phase,
       config: {
+        appName: this.appName,
         cardCount: this.cardCount,
         minPlayers: this.minPlayers,
         entryFee: this.entryFee,
