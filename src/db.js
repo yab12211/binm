@@ -601,6 +601,13 @@ class InMemoryDB {
       houseBalance: this.houseBalance
     };
   }
+
+  recordBotWinner(houseCut, roundNumber) {
+    const houseVal = Number(houseCut.toFixed(2));
+    this.houseBalance = Number((this.houseBalance + houseVal).toFixed(2));
+    this.recordTx('HOUSE_FEE', houseVal, null, `Round #${roundNumber} bot house fee`);
+    return { ok: true, houseBalance: this.houseBalance };
+  }
 }
 
 module.exports = { InMemoryDB };

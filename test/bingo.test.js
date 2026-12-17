@@ -221,6 +221,7 @@ test('End-to-end HTTP auth + WebSocket multiplayer round with 10 ETB pot and 10%
   const srv = createBingoServer({
     port: 0,
     initialBalance: 0,
+    botWinChancePercent: 0,
     registerBonus: 100,
     selectionDurationMs: 60,
     drawIntervalMs: 25,
@@ -757,6 +758,7 @@ test('Telegram registration, validated screenshot deposit, pending withdrawal, a
   const srv = createBingoServer({
     port: 0,
     initialBalance: 0,
+    botWinChancePercent: 0,
     registerBonus: 100,
     telegramBotToken: botToken,
     adminSecret,
@@ -891,6 +893,7 @@ test('Admin accounts enforce read-only and read-write roles for user management'
   const srv = createBingoServer({
     port: 0,
     initialBalance: 50,
+    botWinChancePercent: 0,
     registerBonus: 30,
     adminUsers: [
       { username: 'viewer', password: 'viewer-password', role: 'read-only' },
@@ -946,6 +949,7 @@ test('Admin accounts enforce read-only and read-write roles for user management'
       headers: writerHeaders,
       body: JSON.stringify({
         appName: 'My Bingo',
+        botWinChancePercent: 75,
         minDeposit: 20,
         minWithdraw: 25,
         entryFee: 15,
@@ -955,10 +959,12 @@ test('Admin accounts enforce read-only and read-write roles for user management'
     assert.equal(updatedSettings.ok, true);
     assert.equal(updatedSettings.settings.minDeposit, 20);
     assert.equal(updatedSettings.settings.appName, 'My Bingo');
+    assert.equal(updatedSettings.settings.botWinChancePercent, 75);
     assert.equal(updatedSettings.pendingGameChanges, false);
     assert.equal(srv.game.entryFee, 15);
     assert.equal(srv.db.minDeposit, 20);
     assert.equal(started.telegramBot.appName, 'My Bingo');
+    assert.equal(srv.game.botWinChancePercent, 75);
     assert.equal((await srv.db.getAppSettings()).minWithdraw, 25);
     assert.equal(srv.db.deposit(registration.user.id, 19).ok, false);
     assert.equal(srv.db.withdraw(registration.user.id, 24).ok, false);
@@ -1123,6 +1129,34 @@ test('A player can hold a next-round card during an active game', async () => {
     assert.equal(player.cardId, 8);
     assert.equal(player.nextRoundCardId, null);
     assert.equal(game.cardClaims.get(8), player.id);
+  } finally {
+    game.destroy();
+  }
+});
+
+test('Bot wins with a configurable 100 percent chance', async () => {
+  const db = new InMemoryDB({ initialBalance: 100, registerBonus: 0 });
+  const user = db.register('HumanPlayer', 'pass1234').user;
+  const game = new GameManager({
+    db,
+    entryFee: 10,
+    botWinChancePercent: 100
+  });
+
+  try {
+    const player = game.registerPlayer({ userId: user.id, name: user.username });
+    assert.equal((await game.selectCard(player.id, 2)).ok, true);
+    assert.equal(game.cardClaims.size, 2);
+    assert.equal(game.players.get('system-bot-player').isBot, true);
+
+    game.phase = PHASES.SELECTING;
+    game.startRoundPlay();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    assert.equal(game.phase, PHASES.FINISHED);
+    assert.equal(game.winner.playerId, 'system-bot-player');
+    assert.equal(game.winner.prize, 18);
+    assert.equal(game.drawnNumbers.length, 5);
   } finally {
     game.destroy();
   }

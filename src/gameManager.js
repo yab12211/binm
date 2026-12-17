@@ -10,6 +10,8 @@ const PHASES = {
   FINISHED: 'FINISHED'
 };
 
+const BOT_PLAYER_ID = 'system-bot-player';
+
 class GameManager extends EventEmitter {
   constructor(options = {}) {
     super();
@@ -22,6 +24,7 @@ class GameManager extends EventEmitter {
     this.selectionDurationMs = options.selectionDurationMs ?? 60_000; // 1 minute
     this.drawIntervalMs = options.drawIntervalMs ?? 3_000; // 3 seconds
     this.resetDelayMs = options.resetDelayMs ?? 10_000; // 10 seconds post-winner
+    this.botWinChancePercent = options.botWinChancePercent ?? 0;
 
     this.roundNumber = 0;
     this.phase = PHASES.WAITING;
@@ -112,6 +115,9 @@ class GameManager extends EventEmitter {
     if (!deferUntilNextRound || canApplyNow) {
       Object.assign(this, settings);
       this.pendingSettings = null;
+      if (Object.hasOwn(settings, 'botWinChancePercent')) {
+        this.ensureBotPlayer();
+      }
       if (canApplyNow && this.cards.length !== this.cardCount) {
         this.cards = generateCards(this.cardCount);
       }
@@ -175,11 +181,56 @@ class GameManager extends EventEmitter {
       }
     }
 
+    this.ensureBotPlayer();
+
     this.addLog(
       `Round #${this.roundNumber} opened! ${this.cardCount} cards ready. Entry: ${this.entryFee} ETB (min ${this.minPlayers} players).`,
       'system'
     );
     this.emitUpdate('NEW_ROUND');
+  }
+
+  ensureBotPlayer() {
+    if (this.botWinChancePercent <= 0) {
+      const bot = this.players.get(BOT_PLAYER_ID);
+      if (bot && bot.cardId !== null) {
+        this.cardClaims.delete(bot.cardId);
+      }
+      this.players.delete(BOT_PLAYER_ID);
+      return;
+    }
+
+    let bot = this.players.get(BOT_PLAYER_ID);
+    if (!bot) {
+      bot = {
+        id: BOT_PLAYER_ID,
+        name: 'Bot',
+        cardId: null,
+        nextRoundCardId: null,
+        connected: true,
+        daubed: new Set(['2,2']),
+        isBot: true
+      };
+      this.players.set(BOT_PLAYER_ID, bot);
+    } else {
+      bot.connected = true;
+    }
+
+    if (bot.cardId !== null) {
+      this.cardClaims.delete(bot.cardId);
+    }
+
+    const availableCardId = Array.from(
+      { length: this.cardCount },
+      (_, index) => index + 1
+    ).find((cardId) => !this.cardClaims.has(cardId));
+
+    if (availableCardId) {
+      bot.cardId = availableCardId;
+      this.cardClaims.set(availableCardId, BOT_PLAYER_ID);
+    } else {
+      bot.cardId = null;
+    }
   }
 
   registerPlayer({ userId, name }) {
@@ -490,6 +541,21 @@ class GameManager extends EventEmitter {
     this.drawnSet.clear();
     this.nextDrawAt = Date.now() + this.drawIntervalMs;
 
+    const bot = this.players.get(BOT_PLAYER_ID);
+    if (
+      bot?.cardId &&
+      Math.random() * 100 < this.botWinChancePercent
+    ) {
+      const botCard = this.cards[bot.cardId - 1];
+      const winningNumbers = botCard.grid[0].filter((value) => value !== 'FREE');
+      this.drawnNumbers = [...winningNumbers];
+      this.drawnSet = new Set(winningNumbers);
+      this.ballDeck = this.ballDeck.filter((number) => !this.drawnSet.has(number));
+      this.nextDrawAt = null;
+      void this.claimBingo(BOT_PLAYER_ID);
+      return;
+    }
+
     const roundSnapshot = this.roundNumber;
     this.addLog(
       `Round #${roundSnapshot} started! ${this.roundPot.playerCount} players • Pot: ${this.roundPot.totalIncome} ETB (Winner: ${this.roundPot.winnerPrize} ETB, House ${Math.round(this.houseFeeRate * 100)}%: ${this.roundPot.houseCut} ETB).`,
@@ -608,7 +674,11 @@ class GameManager extends EventEmitter {
       prize: pot.winnerPrize
     };
 
-    await this.db.payoutWinner(player.id, pot.winnerPrize, pot.houseCut, this.roundNumber);
+    if (player.isBot) {
+      await this.db.recordBotWinner(pot.houseCut, this.roundNumber);
+    } else {
+      await this.db.payoutWinner(player.id, pot.winnerPrize, pot.houseCut, this.roundNumber);
+    }
     await this.db.recordRoundResult({
       roundNumber: this.roundNumber,
       winner: this.winner,
@@ -713,7 +783,8 @@ class GameManager extends EventEmitter {
         registerBonus: this.db.registerBonus ?? 0,
         selectionDurationMs: this.selectionDurationMs,
         drawIntervalMs: this.drawIntervalMs,
-        resetDelayMs: this.resetDelayMs
+        resetDelayMs: this.resetDelayMs,
+        botWinChancePercent: this.botWinChancePercent
       },
       pot,
       houseBalance: this.db.houseBalance,

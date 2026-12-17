@@ -53,6 +53,8 @@ function getEnvironmentSettings(options = {}) {
     waitingSeconds: options.waitingSeconds ?? selectionDurationMs / 1000,
     callOutSeconds: options.callOutSeconds ?? drawIntervalMs / 1000,
     winnerScreenSeconds: options.winnerScreenSeconds ?? resetDelayMs / 1000,
+    botWinChancePercent: options.botWinChancePercent ??
+      readNumberEnv('BOT_WIN_CHANCE_PERCENT', 100),
     appName: options.appName ?? process.env.APP_NAME ?? 'Bingo 75',
     supportContact: options.supportContact ?? process.env.SUPPORT_CONTACT ?? 'Contact @support for help.',
     depositInstructions: options.depositInstructions ?? process.env.DEPOSIT_INSTRUCTIONS ?? '',
@@ -81,7 +83,8 @@ function normalizeRuntimeSettings(input, current) {
     minPlayers: { min: 2, max: 100, integer: true },
     waitingSeconds: { min: 0.01, max: 3600 },
     callOutSeconds: { min: 0.01, max: 300 },
-    winnerScreenSeconds: { min: 0.01, max: 3600 }
+    winnerScreenSeconds: { min: 0.01, max: 3600 },
+    botWinChancePercent: { min: 0, max: 100 }
   };
   const stringRules = {
     appName: { min: 1, max: 64 },
@@ -154,7 +157,8 @@ function createBingoServer(options = {}) {
     houseFeeRate: runtimeSettings.houseCutPercent / 100,
     selectionDurationMs: runtimeSettings.waitingSeconds * 1000,
     drawIntervalMs: runtimeSettings.callOutSeconds * 1000,
-    resetDelayMs: runtimeSettings.winnerScreenSeconds * 1000
+    resetDelayMs: runtimeSettings.winnerScreenSeconds * 1000,
+    botWinChancePercent: runtimeSettings.botWinChancePercent
   });
 
   const app = express();
@@ -240,7 +244,8 @@ function createBingoServer(options = {}) {
       houseFeeRate: settings.houseCutPercent / 100,
       selectionDurationMs: settings.waitingSeconds * 1000,
       drawIntervalMs: settings.callOutSeconds * 1000,
-      resetDelayMs: settings.winnerScreenSeconds * 1000
+      resetDelayMs: settings.winnerScreenSeconds * 1000,
+      botWinChancePercent: settings.botWinChancePercent
     }, { deferUntilNextRound: !startup });
   }
 

@@ -1029,6 +1029,31 @@ class MySQLDB {
       houseBalance: this.houseBalance
     };
   }
+
+  async recordBotWinner(houseCut, roundNumber) {
+    const houseVal = Number(houseCut.toFixed(2));
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query(
+        'UPDATE bingo_house SET balance = balance + ? WHERE id = 1',
+        [houseVal]
+      );
+      await conn.query(
+        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), 'HOUSE_FEE', 'COMPLETED', houseVal, null, `Round #${roundNumber} bot house fee`, Date.now()]
+      );
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+    const [hRows] = await this.pool.query('SELECT balance FROM bingo_house WHERE id = 1');
+    this.houseBalance = Number(hRows[0]?.balance || 0);
+    return { ok: true, houseBalance: this.houseBalance };
+  }
 }
 
 module.exports = { MySQLDB };
