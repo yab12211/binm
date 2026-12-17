@@ -1,11 +1,19 @@
 
 <!DOCTYPE html>
-<html lang="am">
+<html lang="am" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vamos Bingo 75 — Live Multiplayer</title>
 
+  <script>
+    try {
+      const savedTheme = localStorage.getItem('bingo-theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        document.documentElement.dataset.theme = savedTheme;
+      }
+    } catch {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet" />
@@ -19,58 +27,62 @@
 
   <div id="app">
     <header class="topbar">
-      <div class="brand">
+      <div class="header-brand">
         <div class="brand-balls" aria-hidden="true">
-          <span class="mini-ball ball-b">B</span>
-          <span class="mini-ball ball-i">I</span>
-          <span class="mini-ball ball-n">N</span>
-          <span class="mini-ball ball-g">G</span>
+          <span class="mini-ball ball-b">B</span><span class="mini-ball ball-i">I</span>
+          <span class="mini-ball ball-n">N</span><span class="mini-ball ball-g">G</span>
           <span class="mini-ball ball-o">O</span>
         </div>
-        <div class="stat-pill">
-          <!-- <span class="label">Game</span> -->
+        <div class="brand-copy">
+          <strong>ROYAL BINGO 75</strong>
+          <span>LIVE MULTIPLAYER</span>
+        </div>
+      </div>
+
+      <div class="header-round-status">
+        <div class="header-metric">
+          <span class="label">Round</span>
           <strong id="roundNumber">#1</strong>
         </div>
-
-        <div class="stat-pill">
-          <!-- <span class="label">Phase</span> -->
+        <div class="header-metric">
+          <span class="label">Phase</span>
           <strong id="phaseBadge" class="phase-badge">WAITING</strong>
         </div>
-
-        
-        <button id="soundToggleBtn voiceToggleBtn" class="btn btn-ghost btn-xs sound-btn" type="button" title="Toggle sound effects">
-            🔊
-        </button>
-
+        <span id="connDot" class="conn-dot offline" role="status" aria-label="Connection status" title="Connection status"></span>
       </div>
 
       <div class="status-cluster">
-        
-        <div>  
-          <div class="stat-pill balance-pill">
+        <div class="header-wallet">
+          <div class="wallet-item">
             <span class="label">Cash</span>
             <strong id="balanceDisplay">0.00 ETB</strong>
+          </div>
+          <div class="wallet-item">
             <span class="label" title="Unwithdrawable registration bonus">Bonus</span>
             <strong id="bonusDisplay">0.00 ETB</strong>
-            <span class="label" title="Unwithdrawable registration bonus">Timer</span>
-
-            <strong id="timerValue">01:00</strong>
           </div>
-          <!-- <div class="stat-pill timer-pill" id="timerPill"> -->
-          <!-- <span class="label" id="timerLabel">Countdown</span> -->
         </div>
-
-          
+        <div id="timerPill" class="header-metric timer-pill">
+          <span id="timerLabel" class="label">Selection</span>
+          <strong id="timerValue">01:00</strong>
         </div>
+      </div>
 
-        <!-- <button id="voiceToggleBtn" class="btn btn-ghost btn-xs sound-btn" type="button" title="Toggle Amharic voice narration">
-          
-        </button> -->
-
-        <!-- <div class="player-pill">
-          <span id="connDot" class="conn-dot offline" title="Connection status"></span>
-          <span id="playerNameDisplay"></span>
-        </div> -->
+      <div class="header-controls" aria-label="Display and audio settings">
+        <button id="soundToggleBtn" class="header-icon-btn" type="button" aria-label="Toggle sound effects" title="Toggle sound effects">
+          <span aria-hidden="true">🔊</span>
+        </button>
+        <button id="voiceToggleBtn" class="header-icon-btn" type="button" aria-label="Toggle voice caller" title="Toggle voice caller">
+          <span aria-hidden="true">🗣️</span>
+        </button>
+        <button id="themeToggleBtn" class="header-icon-btn" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+          <svg id="themeSunIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+          <svg id="themeMoonIcon" class="hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.6 8.6 0 1 0 20.2 15.1Z"></path></svg>
+        </button>
+        <button id="languageToggleBtn" class="header-icon-btn language-toggle" type="button" aria-label="Switch language to English" title="Switch language to English">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>
+          <span id="languageToggleLabel">EN</span>
+        </button>
       </div>
     </header>
 

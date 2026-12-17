@@ -34,8 +34,12 @@
     bonusDisplay: $('bonusDisplay'),
     soundToggleBtn: $('soundToggleBtn'),
     voiceToggleBtn: $('voiceToggleBtn'),
+    themeToggleBtn: $('themeToggleBtn'),
+    themeSunIcon: $('themeSunIcon'),
+    themeMoonIcon: $('themeMoonIcon'),
+    languageToggleBtn: $('languageToggleBtn'),
+    languageToggleLabel: $('languageToggleLabel'),
     connDot: $('connDot'),
-    // playerNameDisplay: $('playerNameDisplay'),
     toastContainer: $('toastContainer'),
 
     authModal: $('authModal'),
@@ -109,6 +113,40 @@
   function toggleClass(element, className, enabled) {
     if (element) element.classList.toggle(className, enabled);
   }
+
+  function currentLanguage() {
+    return window.AmharicBingo?.getUiLanguage() || 'am';
+  }
+
+  function updateLanguageControl(language = currentLanguage()) {
+    const targetLanguage = language === 'am' ? 'English' : 'Amharic';
+    setText(els.languageToggleLabel, language === 'am' ? 'EN' : 'አማ');
+    if (els.languageToggleBtn) {
+      els.languageToggleBtn.title = `Switch language to ${targetLanguage}`;
+      els.languageToggleBtn.setAttribute('aria-label', `Switch language to ${targetLanguage}`);
+    }
+  }
+
+  function applyTheme(theme) {
+    const selectedTheme = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = selectedTheme;
+    try {
+      window.localStorage.setItem('bingo-theme', selectedTheme);
+    } catch {}
+
+    const isDark = selectedTheme === 'dark';
+    toggleClass(els.themeSunIcon, 'hidden', !isDark);
+    toggleClass(els.themeMoonIcon, 'hidden', isDark);
+    if (els.themeToggleBtn) {
+      const targetTheme = isDark ? 'light' : 'dark';
+      els.themeToggleBtn.title = `Switch to ${targetTheme} mode`;
+      els.themeToggleBtn.setAttribute('aria-label', `Switch to ${targetTheme} mode`);
+      els.themeToggleBtn.setAttribute('aria-pressed', String(!isDark));
+    }
+  }
+
+  applyTheme(document.documentElement.dataset.theme || 'dark');
+  updateLanguageControl();
 
   function speakAmharic(amharicText, phoneticText) {
     if (
@@ -957,11 +995,12 @@
       `;
 
       if (window.AmharicBingo && els.amharicCallText) {
-        const call =
-          window.AmharicBingo.formatAmharicCall(latest.number);
-
-        els.amharicCallText.textContent =
-          `${call.amharicText} (${call.phoneticText})`;
+        if (currentLanguage() === 'am') {
+          const call = window.AmharicBingo.formatAmharicCall(latest.number);
+          els.amharicCallText.textContent = `${call.amharicText} (${call.phoneticText})`;
+        } else {
+          els.amharicCallText.textContent = `${LETTERS[getBallColIndex(latest.number)]}-${latest.number}`;
+        }
       }
     } else {
       if (els.currentBall) {
@@ -975,7 +1014,7 @@
 
       setText(
         els.amharicCallText,
-        'ቁጥር በመጠበቅ ላይ...'
+        currentLanguage() === 'am' ? 'ቁጥር በመጠበቅ ላይ...' : 'Waiting for the next ball...'
       );
     }
 
@@ -1204,19 +1243,13 @@
         `🏆 ${w.playerName} Wins ${Number(w.prize || 0).toFixed(2)} ETB!`
       );
 
+      const winningLine = currentLanguage() === 'am' && window.AmharicBingo
+        ? window.AmharicBingo.translateUiText(w.winningLine)
+        : w.winningLine;
       setText(
         els.winnerDetails,
-        `Card #${w.cardId} verified (${w.winningLine}) after ${w.drawnCount} balls. Round pot: ${Number(w.totalIncome || 0).toFixed(2)} ETB • House ${housePct}%: ${Number(w.houseCut || 0).toFixed(2)} ETB.`
+        `Card #${w.cardId} verified (${winningLine}) after ${w.drawnCount} balls. Round pot: ${Number(w.totalIncome || 0).toFixed(2)} ETB • House ${housePct}%: ${Number(w.houseCut || 0).toFixed(2)} ETB.`
       );
-
-      const winningLine = String(w.winningLine || '')
-        .replace(/^Row (\d+)$/i, 'ረድፍ $1')
-        .replace(/^Column ([BINGO])$/i, 'አምድ $1')
-        .replace(/^Diagonal \(TL-BR\)$/i, 'ሰያፍ (ከላይ ግራ ወደ ታች ቀኝ)')
-        .replace(/^Diagonal \(TR-BL\)$/i, 'ሰያፍ (ከላይ ቀኝ ወደ ታች ግራ)');
-      setText(els.winnerTag, 'በሰርቨር የተረጋገጠ አሸናፊ');
-      setText(els.winnerTitle, `🏆 ${w.playerName} ${Number(w.prize || 0).toFixed(2)} ETB አሸንፏል!`);
-      setText(els.winnerDetails, `አሸናፊ ካርድ #${w.cardId} • የማሸነፊያ መስመር: ${winningLine} • ከ${w.drawnCount} ቁጥሮች በኋላ። ጠቅላላ ገንዘብ: ${Number(w.totalIncome || 0).toFixed(2)} ETB • የቤት ድርሻ ${housePct}%: ${Number(w.houseCut || 0).toFixed(2)} ETB።`);
 
       const winnerKey = `${gameState.roundNumber}:${w.cardId}:${w.playerId}`;
       if (els.winnerCardPreview?.dataset.winnerKey !== winnerKey) {
@@ -1262,7 +1295,7 @@
 
       if (els.winnerCardPreview) {
         els.winnerCardPreview.innerHTML =
-          `<div class="mini-card-head"><span>አሸናፊ ካርድ #${w.cardId}</span></div>`;
+          `<div class="mini-card-head"><span>Winner Card #${w.cardId}</span></div>`;
 
         els.winnerCardPreview.appendChild(table);
         els.winnerCardPreview.dataset.winnerKey = winnerKey;
@@ -1270,8 +1303,8 @@
       }
       }
     } else {
-      setText(els.winnerTag, 'ዙሩ ተጠናቋል');
-      setText(els.winnerTitle, 'በዚህ ዙር አሸናፊ የለም');
+      setText(els.winnerTag, 'ROUND COMPLETE');
+      setText(els.winnerTitle, 'No Winner This Round');
 
       setText(
         els.winnerDetails,
@@ -1476,21 +1509,33 @@
 
   els.soundToggleBtn?.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
-    voiceEnabled = !voiceEnabled;
-
-    els.soundToggleBtn.textContent =
-      soundEnabled ? '🔊' : '🔇';
+    setText(els.soundToggleBtn.querySelector('span'), soundEnabled ? '🔊' : '🔇');
+    els.soundToggleBtn.setAttribute('aria-pressed', String(soundEnabled));
   });
 
   els.voiceToggleBtn?.addEventListener('click', () => {
     voiceEnabled = !voiceEnabled;
 
-    els.voiceToggleBtn.textContent =
-      voiceEnabled ? '🗣️' : '🔇';
+    setText(els.voiceToggleBtn.querySelector('span'), voiceEnabled ? '🗣️' : '🔇');
+    els.voiceToggleBtn.setAttribute('aria-pressed', String(voiceEnabled));
 
     if (!voiceEnabled && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+  });
+
+  els.themeToggleBtn?.addEventListener('click', () => {
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  });
+
+  els.languageToggleBtn?.addEventListener('click', () => {
+    if (!window.AmharicBingo) return;
+    window.AmharicBingo.setUiLanguage(currentLanguage() === 'am' ? 'en' : 'am');
+  });
+
+  window.addEventListener('bingo:languagechange', (event) => {
+    updateLanguageControl(event.detail?.language);
+    if (gameState) renderAll();
   });
 
   els.randomCardBtn?.addEventListener('click', () => {

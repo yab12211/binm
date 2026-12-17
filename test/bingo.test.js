@@ -3,7 +3,13 @@ const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const { WebSocket } = require('ws');
 const { generateCards, validateBingo, formatBall } = require('../src/bingo');
-const { formatAmharicCall, numberToAmharic } = require('../public/amharic');
+const {
+  formatAmharicCall,
+  numberToAmharic,
+  getUiLanguage,
+  setUiLanguage,
+  translateUiText
+} = require('../public/amharic');
 const { InMemoryDB } = require('../src/db');
 const { createDatabaseFromEnv, MySQLDB } = require('../src/createDb');
 const { GameManager, PHASES } = require('../src/gameManager');
@@ -347,6 +353,18 @@ test('AmharicBingo translates all balls 1-75 to Amharic and phonetic calls', () 
     assert.ok(call.amharicText.length > 0);
     assert.ok(call.phoneticText.length > 0);
   }
+});
+
+test('UI language can switch between Amharic and English and defaults to Amharic', () => {
+  assert.equal(getUiLanguage(), 'am');
+  assert.equal(translateUiText('Cash'), 'ገንዘብ');
+
+  setUiLanguage('en');
+  assert.equal(getUiLanguage(), 'en');
+  assert.equal(translateUiText('Cash'), 'Cash');
+
+  setUiLanguage('am');
+  assert.equal(translateUiText('Switch to light mode'), 'ወደ ብርሃን ገጽታ ቀይር');
 });
 
 test('createDatabaseFromEnv selects InMemoryDB by default and MySQLDB when configured', () => {

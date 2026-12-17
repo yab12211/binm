@@ -135,7 +135,19 @@
   const UI_TRANSLATIONS = [
     [/^WAITING$/, 'በመጠባበቅ ላይ'], [/^SELECTING$/, 'በመምረጥ ላይ'],
     [/^PLAYING$/, 'ጨዋታ ላይ'], [/^FINISHED$/, 'ተጠናቋል'],
+    [/^Round$/i, 'ዙር'], [/^Phase$/i, 'የጨዋታ ሁኔታ'],
+    [/^ROYAL BINGO 75$/i, 'ሮያል ቢንጎ 75'], [/^LIVE MULTIPLAYER$/i, 'የቀጥታ ብዙ ተጫዋች'],
+    [/^Switch to light mode$/i, 'ወደ ብርሃን ገጽታ ቀይር'],
+    [/^Switch to dark mode$/i, 'ወደ ጨለማ ገጽታ ቀይር'],
+    [/^Switch language to English$/i, 'ቋንቋውን ወደ እንግሊዝኛ ቀይር'],
+    [/^Switch language to Amharic$/i, 'ቋንቋውን ወደ አማርኛ ቀይር'],
+    [/^Toggle sound effects$/i, 'የድምፅ ውጤቶችን ቀይር'],
+    [/^Toggle voice caller$/i, 'የድምፅ ጥሪን ቀይር'],
     [/^TELEGRAM MINI APP$/i, 'የቴሌግራም ሚኒ መተግበሪያ'],
+    [/^Telegram Mini App Only$/i, 'በቴሌግራም ሚኒ መተግበሪያ ብቻ'],
+    [/^Open our Telegram Bot, tap Register to share your phone number, and launch the game using the Play button\.$/i, 'የቴሌግራም ቦታችንን ይክፈቱ፣ ለመመዝገብ የስልክ ቁጥርዎን ያጋሩ፣ ከዚያም በPlay ቁልፍ ጨዋታውን ይክፈቱ።'],
+    [/^Connection status$/i, 'የግንኙነት ሁኔታ'],
+    [/^Display and audio settings$/i, 'የማሳያ እና የድምፅ ቅንብሮች'],
     [/^Connecting via Telegram\.\.\.$/i, 'ከቴሌግራም ጋር በመገናኘት ላይ...'],
     [/^Verifying your Telegram session\.$/i, 'የቴሌግራም መለያዎን በማረጋገጥ ላይ።'],
     [/^Cash$/i, 'ገንዘብ'], [/^Bonus$/i, 'ቦነስ'], [/^Timer$/i, 'ቆጣሪ'],
@@ -161,7 +173,7 @@
     [/^Card #(\d+) Locked In \((.+) ETB\)$/i, 'ካርድ #$1 ተይዟል ($2 ETB)'],
     [/^No card selected \((.+) ETB entry\)$/i, 'ካርድ አልተመረጠም (የመግቢያ ክፍያ $1 ETB)'],
     [/^Yours$/i, 'የእርስዎ'], [/^Free$/i, 'ነፃ'], [/^Your Current Card$/i, 'የአሁኑ ካርድዎ'],
-    [/^Claimed by (.+)$/i, 'በ$1 ተይዟል'], [/^Insufficient Balance$/i, 'ቀ余额 անբավարար'],
+    [/^Claimed by (.+)$/i, 'በ$1 ተይዟል'],
     [/^Insufficient Balance$/i, 'በቂ ቀሪ ሂሳብ የለም'],
     [/^This card is currently locked in for you\.$/i, 'ይህ ካርድ አሁን ለእርስዎ ተይዟል።'],
     [/^This card is already taken by another player\. Go back to pick another card\.$/i, 'ይህ ካርድ በሌላ ተጫዋች ተይዟል። ሌላ ካርድ ለመምረጥ ይመለሱ።'],
@@ -203,10 +215,27 @@
     [/^Not connected to the game server\. Please wait\.$/i, 'ከጨዋታው ሰርቨር ጋር አልተገናኘም። እባክዎ ይጠብቁ።'],
     [/^An unexpected error occurred\.$/i, 'ያልተጠበቀ ስህተት ተከስቷል።'],
     [/^Card #(\d+)$/i, 'ካርድ #$1'], [/^Card #(\d+) verified \((.+)\) after (\d+) balls\. Round pot: (.+) ETB • House (\d+%): (.+) ETB\.$/i, 'ካርድ #$1 ተረጋግጧል ($2) ከ$3 ቁጥሮች በኋላ። የዙሩ ገንዘብ: $4 ETB • የቤት ድርሻ $5: $6 ETB።'],
-    [/^Winning Card #(\d+)$/i, 'አሸናፊ ካርድ #$1'], [/^Spectating$/i, 'ተመልካች'], [/^Card #(\d+)$/i, 'ካርድ #$1']
+    [/^Row (\d+)$/i, 'ረድፍ $1'], [/^Column ([BINGO])$/i, 'አምድ $1'],
+    [/^Diagonal \(TL-BR\)$/i, 'ሰያፍ (ከላይ ግራ ወደ ታች ቀኝ)'],
+    [/^Diagonal \(TR-BL\)$/i, 'ሰያፍ (ከላይ ቀኝ ወደ ታች ግራ)'],
+    [/^Winner Card #(\d+)$/i, 'የአሸናፊው ካርድ #$1'],
+    [/^Winning Card #(\d+)$/i, 'አሸናፊ ካርድ #$1'], [/^Spectating$/i, 'ተመልካች']
   ];
 
-  function translateUiText(value) {
+  let uiLanguage = 'am';
+  const originalText = new WeakMap();
+  const appliedText = new WeakMap();
+  const originalAttributes = new WeakMap();
+  const appliedAttributes = new WeakMap();
+
+  if (typeof window !== 'undefined') {
+    try {
+      const savedLanguage = window.localStorage.getItem('bingo-language');
+      if (savedLanguage === 'en' || savedLanguage === 'am') uiLanguage = savedLanguage;
+    } catch {}
+  }
+
+  function translateToAmharic(value) {
     const text = String(value ?? '');
     const trimmed = text.trim();
     if (!trimmed) return text;
@@ -219,43 +248,102 @@
     return text;
   }
 
+  function translateUiText(value) {
+    return uiLanguage === 'am' ? translateToAmharic(value) : String(value ?? '');
+  }
+
+  function applyTextNode(node) {
+    const current = node.nodeValue;
+    if (!originalText.has(node) || current !== appliedText.get(node)) {
+      originalText.set(node, current);
+    }
+    const translated = translateUiText(originalText.get(node));
+    appliedText.set(node, translated);
+    if (translated !== current) node.nodeValue = translated;
+  }
+
+  function applyAttribute(element, name) {
+    if (!element.hasAttribute(name)) return;
+    let originals = originalAttributes.get(element);
+    if (!originals) {
+      originals = new Map();
+      originalAttributes.set(element, originals);
+    }
+    let applied = appliedAttributes.get(element);
+    if (!applied) {
+      applied = new Map();
+      appliedAttributes.set(element, applied);
+    }
+    const current = element.getAttribute(name);
+    if (!originals.has(name) || current !== applied.get(name)) originals.set(name, current);
+    const translated = translateUiText(originals.get(name));
+    applied.set(name, translated);
+    if (translated !== current) element.setAttribute(name, translated);
+  }
+
   function translateUi(rootNode) {
     if (!rootNode || typeof document === 'undefined') return;
     const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT);
     const textNodes = [];
     while (walker.nextNode()) textNodes.push(walker.currentNode);
-    textNodes.forEach((node) => {
-      node.nodeValue = translateUiText(node.nodeValue);
-    });
+    textNodes.forEach(applyTextNode);
     if (rootNode.nodeType === 1 && rootNode.attributes) {
       ['placeholder', 'title', 'aria-label'].forEach((name) => {
-        if (rootNode.hasAttribute(name)) rootNode.setAttribute(name, translateUiText(rootNode.getAttribute(name)));
+        applyAttribute(rootNode, name);
       });
       rootNode.querySelectorAll('[placeholder], [title], [aria-label]').forEach((element) => {
-        ['placeholder', 'title', 'aria-label'].forEach((name) => {
-          if (element.hasAttribute(name)) element.setAttribute(name, translateUiText(element.getAttribute(name)));
-        });
+        ['placeholder', 'title', 'aria-label'].forEach((name) => applyAttribute(element, name));
       });
     }
   }
 
+  function setUiLanguage(language) {
+    if (language !== 'am' && language !== 'en') {
+      throw new Error(`Unsupported UI language: ${language}`);
+    }
+    uiLanguage = language;
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+      if (document.body) translateUi(document.body);
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('bingo-language', language);
+      } catch {}
+      window.dispatchEvent(new CustomEvent('bingo:languagechange', { detail: { language } }));
+    }
+    return uiLanguage;
+  }
+
+  function getUiLanguage() {
+    return uiLanguage;
+  }
+
   if (typeof document !== 'undefined') {
     const startUiTranslation = () => {
+      document.documentElement.lang = uiLanguage;
       translateUi(document.body);
       const observer = new MutationObserver((records) => {
         records.forEach((record) => {
           if (record.type === 'characterData') {
-            const translated = translateUiText(record.target.nodeValue);
-            if (translated !== record.target.nodeValue) record.target.nodeValue = translated;
+            applyTextNode(record.target);
+          } else if (record.type === 'attributes') {
+            applyAttribute(record.target, record.attributeName);
           } else {
             record.addedNodes.forEach((node) => {
-              if (node.nodeType === 3) node.nodeValue = translateUiText(node.nodeValue);
+              if (node.nodeType === 3) applyTextNode(node);
               else if (node.nodeType === 1) translateUi(node);
             });
           }
         });
       });
-      observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+      observer.observe(document.body, {
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['placeholder', 'title', 'aria-label'],
+        subtree: true
+      });
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startUiTranslation, { once: true });
     else startUiTranslation();
@@ -265,6 +353,8 @@
     numberToAmharic,
     numberToAmharicPhonetic,
     formatAmharicCall,
-    translateUiText
+    translateUiText,
+    setUiLanguage,
+    getUiLanguage
   };
 });
