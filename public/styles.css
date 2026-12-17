@@ -404,7 +404,7 @@ input:focus {
 /* Main Layout */
 .layout {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   padding: 18px 24px 48px;
   max-width: 1520px;
@@ -519,6 +519,10 @@ input:focus {
   align-items: center;
   gap: 12px;
   margin: 10px 0 16px;
+}
+
+#cardSearchInput {
+  width: min(150px, 42vw);
 }
 
 .filter-group {
@@ -1183,9 +1187,9 @@ input:focus {
   }
 
   .bingo-cta-wrap {
-    position: relative;
-    left: 12px;
-    right: 12px;
+    position: sticky;
+    left: auto;
+    right: auto;
     bottom: 12px;
     z-index: 50;
   }
@@ -1644,6 +1648,11 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
 .header-brand .mini-ball { width: 23px; height: 23px; font-size: 0.68rem; }
 .brand-copy { display: grid; min-width: 0; gap: 1px; }
 .brand-copy strong { font: 800 0.92rem Outfit, sans-serif; letter-spacing: 0.04em; }
+.brand-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .brand-copy span { color: var(--muted); font-size: 0.62rem; letter-spacing: 0.12em; }
 
 .header-round-status {
@@ -1675,6 +1684,11 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
   letter-spacing: 0.05em;
 }
 .header-metric > strong { font-size: 0.82rem; }
+.header-metric > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .header-metric .phase-badge { justify-self: start; }
 
 .status-cluster { grid-area: status; gap: 8px; }
@@ -1743,6 +1757,7 @@ html[data-theme="light"] .wallet-item strong { color: #075f9f; }
   .header-round-status .header-metric { min-width: 0; padding: 5px 6px; }
   .header-round-status .header-metric .label { font-size: 0.58rem; }
   .header-round-status .header-metric > strong { font-size: 0.72rem; }
+  .filter-group { flex-wrap: wrap; gap: 8px; }
   .status-cluster { justify-content: space-between; gap: 6px; }
   .header-wallet { flex: 1; justify-content: space-around; gap: 6px; padding: 6px 8px; }
   .header-wallet .wallet-item + .wallet-item { padding-left: 8px; }

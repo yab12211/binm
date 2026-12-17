@@ -62,6 +62,7 @@
     headerWinnerPrize: $('headerWinnerPrize'),
 
     selectionView: $('selectionView'),
+    selectionHero: $('selectionHero'),
     selectionInfo: $('selectionInfo'),
     selectionHeading: $('selectionHeading'),
     selectionSubtext: $('selectionSubtext'),
@@ -807,11 +808,7 @@
       (cfg.selectionDurationMs ?? 60000) / 1000
     );
 
-    toggleClass(
-      els.selectionInfo,
-      'hidden',
-      gameState.phase === 'WAITING'
-    );
+    toggleClass(els.selectionHero, 'hidden', gameState.phase === 'WAITING');
 
     if (els.cardSearchInput) {
       els.cardSearchInput.max = String(cardCount);
