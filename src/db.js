@@ -15,7 +15,9 @@ class InMemoryDB {
     this.usersByReferralCode = new Map();
     this.sessions = new Map();
     this.houseBalance = 0;
-    this.botBalance = 0;
+    this.botBalance = Math.max(0, Number(options.botAccountBalance ?? 100000) || 0);
+    this.bonusAccountBalance = Math.max(0, Number(options.bonusAccountBalance ?? 100000) || 0);
+    this.referralAccountBalance = Math.max(0, Number(options.referralAccountBalance ?? 100000) || 0);
     this.transactions = [];
     this.roundHistory = [];
   }
@@ -108,6 +110,13 @@ class InMemoryDB {
     }
 
     const id = crypto.randomUUID();
+    const grantedBonus = this.registerBonus > 0 &&
+      this.bonusAccountBalance >= this.registerBonus
+      ? this.registerBonus
+      : 0;
+    if (grantedBonus > 0) {
+      this.bonusAccountBalance = Number((this.bonusAccountBalance - grantedBonus).toFixed(2));
+    }
     const user = {
       id,
       username: cleanUsername,
@@ -119,17 +128,17 @@ class InMemoryDB {
       referralRewardedAt: null,
       passwordHash: this.hashPassword(password),
       balance: Number(this.initialBalance),
-      bonusBalance: Number(this.registerBonus),
+      bonusBalance: grantedBonus,
       createdAt: Date.now()
     };
 
     this.usersById.set(id, user);
     this.usersByUsername.set(key, id);
     this.usersByReferralCode.set(user.referralCode, id);
-    if (this.registerBonus > 0) {
+    if (grantedBonus > 0) {
       this.recordTx(
         'REGISTER_BONUS',
-        this.registerBonus,
+        grantedBonus,
         id,
         `Registration bonus for ${cleanUsername}`
       );
@@ -175,6 +184,13 @@ class InMemoryDB {
 
     const id = crypto.randomUUID();
     const referrerId = referralCode ? this.usersByReferralCode.get(String(referralCode).trim()) : null;
+    const grantedBonus = this.registerBonus > 0 &&
+      this.bonusAccountBalance >= this.registerBonus
+      ? this.registerBonus
+      : 0;
+    if (grantedBonus > 0) {
+      this.bonusAccountBalance = Number((this.bonusAccountBalance - grantedBonus).toFixed(2));
+    }
     const user = {
       id,
       username: finalName,
@@ -186,7 +202,7 @@ class InMemoryDB {
       referralRewardedAt: null,
       passwordHash: this.hashPassword(crypto.randomBytes(16).toString('hex')),
       balance: Number(this.initialBalance),
-      bonusBalance: Number(this.registerBonus),
+      bonusBalance: grantedBonus,
       createdAt: Date.now()
     };
 
@@ -196,10 +212,10 @@ class InMemoryDB {
     this.usersByPhone.set(phone, id);
     this.usersByReferralCode.set(user.referralCode, id);
 
-    if (this.registerBonus > 0) {
+    if (grantedBonus > 0) {
       this.recordTx(
         'REGISTER_BONUS',
-        this.registerBonus,
+        grantedBonus,
         id,
         `Registration bonus for ${finalName}`
       );
@@ -309,11 +325,16 @@ class InMemoryDB {
       screenshotRef: meta.screenshotRef ?? null
     });
     let referralReward = null;
-    if (user.referredByUserId && !user.referralRewardedAt) {
+    if (
+      user.referredByUserId &&
+      !user.referralRewardedAt &&
+      this.referralAccountBalance >= this.referralBonus
+    ) {
       const referrer = this.usersById.get(user.referredByUserId);
-      user.referralRewardedAt = Date.now();
       if (referrer && this.referralBonus > 0) {
         const reward = Number(this.referralBonus);
+        this.referralAccountBalance = Number((this.referralAccountBalance - reward).toFixed(2));
+        user.referralRewardedAt = Date.now();
         referrer.bonusBalance = Number((referrer.bonusBalance + reward).toFixed(2));
         const referralTx = this.recordTx(
           'REFERRAL_BONUS', reward, referrer.id,
@@ -486,6 +507,8 @@ class InMemoryDB {
       totalWithdrawals: Number(Math.abs(transactions.filter((tx) => tx.type === 'WITHDRAW').reduce((sum, tx) => sum + tx.amount, 0)).toFixed(2)),
       totalPayouts: Number(transactions.filter((tx) => tx.type === 'WINNER_PAYOUT').reduce((sum, tx) => sum + tx.amount, 0).toFixed(2)),
       houseBalance: Number(this.houseBalance.toFixed(2)),
+      bonusAccountBalance: Number(this.bonusAccountBalance.toFixed(2)),
+      referralAccountBalance: Number(this.referralAccountBalance.toFixed(2)),
       botBalance: Number(this.botBalance.toFixed(2))
     };
   }
@@ -580,6 +603,22 @@ class InMemoryDB {
       bonusUsed,
       realUsed
     };
+  }
+
+  chargeBotEntryFee(amount, roundNumber) {
+    const num = Number(amount);
+    if (!Number.isFinite(num) || num <= 0 || this.botBalance < num) {
+      return { ok: false, reason: 'Bot account balance is insufficient.' };
+    }
+
+    this.botBalance = Number((this.botBalance - num).toFixed(2));
+    this.recordTx(
+      'BOT_ENTRY_FEE',
+      -num,
+      null,
+      `Round #${roundNumber} bot entry fee`
+    );
+    return { ok: true, botBalance: this.botBalance };
   }
 
   refundEntryFee(userId, amount, roundNumber, split = null) {

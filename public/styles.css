@@ -634,8 +634,14 @@ input:focus {
 
 .preview-modal-actions {
   display: grid;
-  grid-template-columns: 1fr 1.5fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+}
+
+@media (max-width: 420px) {
+  .preview-modal-actions {
+    grid-template-columns: 1fr;
+  }
 }
 
 .mini-card {

@@ -12,7 +12,9 @@ class MySQLDB {
     this.databaseUrl = options.databaseUrl || null;
     this.pool = null;
     this.houseBalance = 0;
-    this.botBalance = 0;
+    this.botBalance = Math.max(0, Number(options.botAccountBalance ?? 100000) || 0);
+    this.bonusAccountBalance = Math.max(0, Number(options.bonusAccountBalance ?? 100000) || 0);
+    this.referralAccountBalance = Math.max(0, Number(options.referralAccountBalance ?? 100000) || 0);
     this.userCache = new Map();
   }
 
@@ -138,7 +140,10 @@ class MySQLDB {
       CREATE TABLE IF NOT EXISTS bingo_house (
         id INT PRIMARY KEY,
         balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
-        bot_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00
+        bonus_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        referral_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        bot_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        accounts_initialized TINYINT(1) NOT NULL DEFAULT 0
       )
     `);
 
@@ -198,9 +203,29 @@ class MySQLDB {
     await this.pool.query(
       'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS bot_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00'
     ).catch(() => {});
-    await this.pool.query('INSERT IGNORE INTO bingo_house (id, balance, bot_balance) VALUES (1, 0.00, 0.00)');
-    const [houseRows] = await this.pool.query('SELECT balance, bot_balance FROM bingo_house WHERE id = 1');
+    await this.pool.query(
+      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS bonus_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00'
+    ).catch(() => {});
+    await this.pool.query(
+      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS referral_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00'
+    ).catch(() => {});
+    await this.pool.query(
+      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS accounts_initialized TINYINT(1) NOT NULL DEFAULT 0'
+    ).catch(() => {});
+    await this.pool.query(
+      'INSERT IGNORE INTO bingo_house (id, balance, bonus_balance, referral_balance, bot_balance, accounts_initialized) VALUES (1, 0.00, ?, ?, ?, 1)',
+      [this.bonusAccountBalance, this.referralAccountBalance, this.botBalance]
+    );
+    await this.pool.query(
+      'UPDATE bingo_house SET bonus_balance = ?, referral_balance = ?, bot_balance = ?, accounts_initialized = 1 WHERE id = 1 AND accounts_initialized = 0',
+      [this.bonusAccountBalance, this.referralAccountBalance, this.botBalance]
+    );
+    const [houseRows] = await this.pool.query(
+      'SELECT balance, bonus_balance, referral_balance, bot_balance FROM bingo_house WHERE id = 1'
+    );
     this.houseBalance = Number(houseRows[0]?.balance || 0);
+    this.bonusAccountBalance = Number(houseRows[0]?.bonus_balance || 0);
+    this.referralAccountBalance = Number(houseRows[0]?.referral_balance || 0);
     this.botBalance = Number(houseRows[0]?.bot_balance || 0);
 
     const [users] = await this.pool.query(
@@ -391,25 +416,43 @@ class MySQLDB {
     const now = Date.now();
     const passwordHash = this.hashPassword(password);
     const referralCode = await this.createReferralCode();
-
-    await this.pool.query(
-      'INSERT INTO bingo_users (id, username, username_lower, password_hash, balance, bonus_balance, referral_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, cleanUsername, key, passwordHash, this.initialBalance, this.registerBonus, referralCode, now]
-    );
-    const token = await this.issueToken(id);
-
-    if (this.registerBonus > 0) {
-      await this.pool.query(
-        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [crypto.randomUUID(), 'REGISTER_BONUS', 'COMPLETED', this.registerBonus, id, `Registration bonus for ${cleanUsername}`, now]
+    const conn = await this.pool.getConnection();
+    let grantedBonus = 0;
+    try {
+      await conn.beginTransaction();
+      const [accountResult] = await conn.query(
+        'UPDATE bingo_house SET bonus_balance = bonus_balance - ? WHERE id = 1 AND bonus_balance >= ?',
+        [this.registerBonus, this.registerBonus]
       );
+      grantedBonus = accountResult.affectedRows > 0 ? this.registerBonus : 0;
+
+      await conn.query(
+        'INSERT INTO bingo_users (id, username, username_lower, password_hash, balance, bonus_balance, referral_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, cleanUsername, key, passwordHash, this.initialBalance, grantedBonus, referralCode, now]
+      );
+      if (grantedBonus > 0) {
+        await conn.query(
+          'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [crypto.randomUUID(), 'REGISTER_BONUS', 'COMPLETED', grantedBonus, id, `Registration bonus for ${cleanUsername}`, now]
+        );
+      }
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
     }
+    if (grantedBonus > 0) {
+      this.bonusAccountBalance = Number((this.bonusAccountBalance - grantedBonus).toFixed(2));
+    }
+    const token = await this.issueToken(id);
 
     const user = this.sanitizeUser({
       id,
       username: cleanUsername,
       balance: this.initialBalance,
-      bonus_balance: this.registerBonus,
+      bonus_balance: grantedBonus,
       referral_code: referralCode,
       created_at: now
     });
@@ -463,19 +506,37 @@ class MySQLDB {
       : [[]];
     const referredByUserId = referrers[0]?.id && referrers[0].id !== id ? referrers[0].id : null;
     const newReferralCode = await this.createReferralCode();
-
-    await this.pool.query(
-      'INSERT INTO bingo_users (id, username, username_lower, phone_number, telegram_id, password_hash, balance, bonus_balance, referral_code, referred_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, finalName, finalName.toLowerCase(), phone, tgId, passwordHash, this.initialBalance, this.registerBonus, newReferralCode, referredByUserId, now]
-    );
-    const token = await this.issueToken(id);
-
-    if (this.registerBonus > 0) {
-      await this.pool.query(
-        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [crypto.randomUUID(), 'REGISTER_BONUS', 'COMPLETED', this.registerBonus, id, `Registration bonus for ${finalName}`, now]
+    const conn = await this.pool.getConnection();
+    let grantedBonus = 0;
+    try {
+      await conn.beginTransaction();
+      const [accountResult] = await conn.query(
+        'UPDATE bingo_house SET bonus_balance = bonus_balance - ? WHERE id = 1 AND bonus_balance >= ?',
+        [this.registerBonus, this.registerBonus]
       );
+      grantedBonus = accountResult.affectedRows > 0 ? this.registerBonus : 0;
+
+      await conn.query(
+        'INSERT INTO bingo_users (id, username, username_lower, phone_number, telegram_id, password_hash, balance, bonus_balance, referral_code, referred_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, finalName, finalName.toLowerCase(), phone, tgId, passwordHash, this.initialBalance, grantedBonus, newReferralCode, referredByUserId, now]
+      );
+      if (grantedBonus > 0) {
+        await conn.query(
+          'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [crypto.randomUUID(), 'REGISTER_BONUS', 'COMPLETED', grantedBonus, id, `Registration bonus for ${finalName}`, now]
+        );
+      }
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
     }
+    if (grantedBonus > 0) {
+      this.bonusAccountBalance = Number((this.bonusAccountBalance - grantedBonus).toFixed(2));
+    }
+    const token = await this.issueToken(id);
 
     const user = this.sanitizeUser({
       id,
@@ -483,7 +544,7 @@ class MySQLDB {
       phone_number: phone,
       telegram_id: tgId,
       balance: this.initialBalance,
-      bonus_balance: this.registerBonus,
+      bonus_balance: grantedBonus,
       referral_code: newReferralCode,
       created_at: now
     });
@@ -539,6 +600,7 @@ class MySQLDB {
 
       let referralReward = null;
       let updatedReferrerCache = null;
+      let referralDeducted = false;
       if (userRow.referred_by_user_id && !userRow.referral_rewarded_at) {
         const [referrerRows] = await conn.query(
           'SELECT id, username, telegram_id FROM bingo_users WHERE id = ? FOR UPDATE',
@@ -547,19 +609,26 @@ class MySQLDB {
         if (referrerRows.length && this.referralBonus > 0) {
           const referrer = referrerRows[0];
           const reward = Number(this.referralBonus);
-          await conn.query('UPDATE bingo_users SET bonus_balance = bonus_balance + ? WHERE id = ?', [reward, referrer.id]);
-          await conn.query(
-            'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [crypto.randomUUID(), 'REFERRAL_BONUS', 'COMPLETED', reward, referrer.id, `Referral bonus: ${userRow.username} made their first deposit`, now]
+          const [accountResult] = await conn.query(
+            'UPDATE bingo_house SET referral_balance = referral_balance - ? WHERE id = 1 AND referral_balance >= ?',
+            [reward, reward]
           );
-          const [updatedReferrerRows] = await conn.query(
-            'SELECT id, username, phone_number, telegram_id, suspended, balance, bonus_balance, referral_code, created_at FROM bingo_users WHERE id = ?',
-            [referrer.id]
-          );
-          updatedReferrerCache = this.sanitizeUser(updatedReferrerRows[0]);
-          referralReward = { amount: reward, referrerUserId: referrer.id, referrerTelegramId: referrer.telegram_id };
+          if (accountResult.affectedRows > 0) {
+            referralDeducted = true;
+            await conn.query('UPDATE bingo_users SET bonus_balance = bonus_balance + ? WHERE id = ?', [reward, referrer.id]);
+            await conn.query(
+              'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+              [crypto.randomUUID(), 'REFERRAL_BONUS', 'COMPLETED', reward, referrer.id, `Referral bonus: ${userRow.username} made their first deposit`, now]
+            );
+            const [updatedReferrerRows] = await conn.query(
+              'SELECT id, username, phone_number, telegram_id, suspended, balance, bonus_balance, referral_code, created_at FROM bingo_users WHERE id = ?',
+              [referrer.id]
+            );
+            updatedReferrerCache = this.sanitizeUser(updatedReferrerRows[0]);
+            referralReward = { amount: reward, referrerUserId: referrer.id, referrerTelegramId: referrer.telegram_id };
+            await conn.query('UPDATE bingo_users SET referral_rewarded_at = ? WHERE id = ?', [now, userId]);
+          }
         }
-        await conn.query('UPDATE bingo_users SET referral_rewarded_at = ? WHERE id = ?', [now, userId]);
       }
 
       const [updatedRows] = await conn.query(
@@ -567,6 +636,11 @@ class MySQLDB {
         [userId]
       );
       await conn.commit();
+      if (referralDeducted) {
+        this.referralAccountBalance = Number(
+          (this.referralAccountBalance - this.referralBonus).toFixed(2)
+        );
+      }
       const user = this.sanitizeUser(updatedRows[0]);
       this.userCache.set(userId, user);
       if (updatedReferrerCache) this.userCache.set(updatedReferrerCache.id, updatedReferrerCache);
@@ -869,6 +943,8 @@ class MySQLDB {
       totalWithdrawals: Number(Number(stats.total_withdrawals || 0).toFixed(2)),
       totalPayouts: Number(Number(stats.total_payouts || 0).toFixed(2)),
       houseBalance: Number(this.houseBalance.toFixed(2)),
+      bonusAccountBalance: Number(this.bonusAccountBalance.toFixed(2)),
+      referralAccountBalance: Number(this.referralAccountBalance.toFixed(2)),
       botBalance: Number(this.botBalance.toFixed(2))
     };
   }
@@ -1019,6 +1095,40 @@ class MySQLDB {
       bonusUsed,
       realUsed
     };
+  }
+
+  async chargeBotEntryFee(amount, roundNumber) {
+    const num = Number(amount);
+    if (!Number.isFinite(num) || num <= 0 || this.botBalance < num) {
+      return { ok: false, reason: 'Bot account balance is insufficient.' };
+    }
+
+    this.botBalance = Number((this.botBalance - num).toFixed(2));
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [accountResult] = await conn.query(
+        'UPDATE bingo_house SET bot_balance = bot_balance - ? WHERE id = 1 AND bot_balance >= ?',
+        [num, num]
+      );
+      if (accountResult.affectedRows === 0) {
+        await conn.rollback();
+        this.botBalance = Number((this.botBalance + num).toFixed(2));
+        return { ok: false, reason: 'Bot account balance is insufficient.' };
+      }
+      await conn.query(
+        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), 'BOT_ENTRY_FEE', 'COMPLETED', -num, null, `Round #${roundNumber} bot entry fee`, Date.now()]
+      );
+      await conn.commit();
+      return { ok: true, botBalance: this.botBalance };
+    } catch (error) {
+      await conn.rollback();
+      this.botBalance = Number((this.botBalance + num).toFixed(2));
+      throw error;
+    } finally {
+      conn.release();
+    }
   }
 
   async refundEntryFee(userId, amount, roundNumber, split = null) {

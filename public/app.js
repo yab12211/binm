@@ -57,6 +57,7 @@
     previewCardSubtext: $('previewCardSubtext'),
     previewBingoGrid: $('previewBingoGrid'),
     previewBackBtn: $('previewBackBtn'),
+    previewCancelBtn: $('previewCancelBtn'),
     previewSelectBtn: $('previewSelectBtn'),
 
     headerWinnerPrize: $('headerWinnerPrize'),
@@ -536,6 +537,17 @@
   }
 
   function handleActionResult(msg) {
+    if (msg.action === 'SELECT_CARD' || msg.action === 'RELEASE_CARD') {
+      if (!msg.ok) {
+        playSfx('error');
+        showToast(msg.reason || 'Card action failed.', 'error');
+      }
+      if (previewingCardId !== null) {
+        renderCardPreviewModal();
+      }
+      return;
+    }
+
     if (msg.action === 'CLAIM_BINGO') {
       resetClaimPending();
       if (!msg.ok) {
@@ -741,7 +753,7 @@
     toggleClass(els.selectionView, 'hidden', !showSelection);
     toggleClass(els.playView, 'hidden', !showPlay);
 
-    if (!isSelection) {
+    if (!showSelection) {
       closeCardPreview();
     } else if (previewingCardId !== null) {
       renderCardPreviewModal();
@@ -995,6 +1007,12 @@
               ? `Need ${entryFee} ETB`
               : 'Select This Card';
     }
+
+    toggleClass(
+      els.previewCancelBtn,
+      'hidden',
+      !(isNextRound && isMine)
+    );
 
     els.previewBingoGrid.innerHTML = '';
 
@@ -1589,8 +1607,10 @@
       type: 'SELECT_CARD',
       cardId: previewingCardId
     });
+  });
 
-    closeCardPreview();
+  els.previewCancelBtn?.addEventListener('click', () => {
+    send({ type: 'RELEASE_CARD' });
   });
 
   els.cardPreviewModal?.addEventListener('click', (e) => {

@@ -232,6 +232,30 @@ class GameManager extends EventEmitter {
       this.cardClaims.delete(bot.cardId);
     }
 
+    if (this.db.botBalance < this.entryFee) {
+      bot.cardId = null;
+      this.players.delete(BOT_PLAYER_ID);
+      return;
+    }
+
+    const charge = this.db.chargeBotEntryFee(
+      this.entryFee,
+      this.roundNumber
+    );
+    if (charge && typeof charge.then === 'function') {
+      charge.catch((error) => {
+        const bot = this.players.get(BOT_PLAYER_ID);
+        if (bot?.cardId !== null) {
+          this.cardClaims.delete(bot.cardId);
+          bot.cardId = null;
+        }
+        this.addLog(`Bot entry fee failed: ${error.message}`, 'system');
+      });
+    } else if (!charge?.ok) {
+      bot.cardId = null;
+      return;
+    }
+
     const availableCardIds = Array.from(
       { length: this.cardCount },
       (_, index) => index + 1

@@ -106,6 +106,7 @@ test('InMemoryDB handles registration bonus, login, deposits, and withdrawals', 
   assert.equal(reg.user.balance, 0);
   assert.equal(reg.user.bonusBalance, 100);
   assert.equal(reg.user.totalBalance, 100);
+  assert.equal(db.bonusAccountBalance, 99900);
 
   // Cannot withdraw bonus as cash
   const badWithdraw = db.withdraw(reg.user.id, 10);
@@ -138,6 +139,36 @@ test('InMemoryDB handles registration bonus, login, deposits, and withdrawals', 
   const okWithdraw = db.withdraw(reg.user.id, 20);
   assert.equal(okWithdraw.ok, true);
   assert.equal(okWithdraw.balance, 30);
+});
+
+test('Referral account funds successful referral rewards', () => {
+  const db = new InMemoryDB({
+    initialBalance: 0,
+    registerBonus: 0,
+    referralBonus: 10,
+    referralAccountBalance: 100
+  });
+  const referrer = db.registerFromTelegram({
+    telegramId: 'referrer',
+    phoneNumber: '+251900000001',
+    username: 'Referrer'
+  }).user;
+  const referred = db.registerFromTelegram({
+    telegramId: 'referred',
+    phoneNumber: '+251900000002',
+    username: 'Referred',
+    referralCode: referrer.referralCode
+  }).user;
+
+  const deposit = db.deposit(referred.id, 20);
+  assert.equal(deposit.ok, true);
+  assert.equal(deposit.referralReward.amount, 10);
+  assert.equal(db.referralAccountBalance, 90);
+  assert.equal(db.getUserById(referrer.id).bonusBalance, 10);
+
+  const secondDeposit = db.deposit(referred.id, 20);
+  assert.equal(secondDeposit.referralReward, null);
+  assert.equal(db.referralAccountBalance, 90);
 });
 
 test('GameManager requires min 2 players, charges 10 ETB, takes 10% house fee, and pays winner 90%', async () => {
@@ -1018,7 +1049,7 @@ test('Admin accounts enforce read-only and read-write roles for user management'
     const adminStats = await fetch(`${baseUrl}/api/admin/stats`, {
       headers: viewerHeaders
     }).then((r) => r.json());
-    assert.equal(adminStats.stats.botBalance, 0);
+    assert.equal(adminStats.stats.botBalance, 100000);
 
     const forbiddenSettingsChange = await fetch(`${baseUrl}/api/admin/settings`, {
       method: 'PUT',
@@ -1300,9 +1331,9 @@ test('Bot wins with a configurable 100 percent chance', async () => {
     assert.equal(game.winner.playerId, 'system-bot-player');
     assert.equal(game.winner.prize, 18);
     assert.equal(game.drawnNumbers.length, 5);
-    assert.equal(db.botBalance, 18);
+    assert.equal(db.botBalance, 99998);
     assert.equal(db.houseBalance, 2);
-    assert.equal(db.getAdminStats().botBalance, 18);
+    assert.equal(db.getAdminStats().botBalance, 99998);
   } finally {
     game.destroy();
   }
@@ -1313,6 +1344,24 @@ test('Bot can be completely disabled', () => {
     db: new InMemoryDB(),
     botEnabled: false,
     botWinChancePercent: 100
+  });
+
+  test('Bot does not join when its account cannot afford the entry fee', () => {
+    const db = new InMemoryDB({ botAccountBalance: 5 });
+    const game = new GameManager({
+      db,
+      entryFee: 10,
+      botEnabled: true,
+      botWinChancePercent: 100
+    });
+
+    try {
+      assert.equal(game.players.has('system-bot-player'), false);
+      assert.equal(game.cardClaims.size, 0);
+      assert.equal(db.botBalance, 5);
+    } finally {
+      game.destroy();
+    }
   });
 
   try {

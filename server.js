@@ -853,6 +853,7 @@ function createBingoServer(options = {}) {
     if (typeof db.init === 'function') {
       await db.init();
     }
+    game.ensureBotPlayer();
     if (typeof db.getAppSettings === 'function') {
       const savedSettings = await db.getAppSettings();
       if (savedSettings) {
