@@ -537,6 +537,31 @@ test('deposit validation forwards the API message from an HTTP error response', 
   });
 });
 
+test('deposit validation asks users to retry with a transaction number on a 504 HTML response', async () => {
+  const result = await validateDeposit({
+    screenshot: Buffer.from('receipt image'),
+    env: {
+      DEPOSIT_ACCOUNT_NAME: 'Merchant Account',
+      DEPOSIT_ACCOUNT_NUMBER: '0912345678',
+      DEPOSIT_VALIDATION_USERNAME: 'verify-user',
+      DEPOSIT_VALIDATION_SECRET: 'verify-secret'
+    },
+    ocr: async () => 'Transaction Number: DLC7G9ATKL',
+    fetchImpl: async () => ({
+      ok: false,
+      status: 504,
+      json: async () => {
+        throw new SyntaxError("Unexpected token '<', \"<html>\" is not valid JSON");
+      }
+    })
+  });
+
+  assert.deepEqual(result, {
+    valid: false,
+    reason: 'Deposit validation failed. Please try again and this time provide a transaction number.'
+  });
+});
+
 test('transaction number extraction requires a transaction label', () => {
   assert.equal(
     extractTransactionNumber('Payment complete\nTransaction ID: TXN987654321'),

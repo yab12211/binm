@@ -139,6 +139,12 @@ async function validateDeposit({
       durationMs: Date.now() - requestStartedAt,
       error: error.message
     });
+    if (response.status === 504) {
+      return {
+        valid: false,
+        reason: 'Deposit validation failed. Please try again and this time provide a transaction number.'
+      };
+    }
     return { valid: false, reason: 'Deposit validation service returned an invalid response.' };
   }
 
