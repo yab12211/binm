@@ -571,7 +571,10 @@ test('Telegram deposits pass a typed transaction number to validation without do
   bot.downloadTelegramFile = async () => {
     throw new Error('A typed transaction number must skip OCR.');
   };
-  bot.sendMessage = async () => {};
+  const messages = [];
+  bot.sendMessage = async (_chatId, text, replyMarkup) => {
+    messages.push({ text, replyMarkup });
+  };
   bot.chatStates.set(123, {
     flow: 'DEPOSIT',
     step: 'TX_ID',
@@ -591,6 +594,8 @@ test('Telegram deposits pass a typed transaction number to validation without do
 
   assert.equal(validationCalls[0].transactionNumber, 'TXN123456789');
   assert.equal(validationCalls[0].screenshot, null);
+  assert.match(messages[0].text, /take up to .*3 minutes/i);
+  assert.deepEqual(messages[0].replyMarkup.keyboard, [[{ text: '🏠 Main Menu' }]]);
   assert.deepEqual(depositCalls[0], {
     userId: 'user-id',
     amount: 35,
@@ -829,7 +834,7 @@ test('Telegram deposit skip tells users to wait and validation failures ask them
     text: 'Skip'
   });
 
-  assert.match(messages[0], /wait up to 30 seconds/i);
+  assert.match(messages[0], /take up to .*3 minutes/i);
   assert.match(messages[1], /validation failed/i);
   assert.match(messages[1], /try again/i);
 });

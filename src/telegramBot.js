@@ -293,6 +293,11 @@ class TelegramBingoBot {
       return;
     }
 
+    if (text === '🏠 Main Menu') {
+      await this.showMainMenu(chatId, tgId, 'Choose an option from the main menu below.');
+      return;
+    }
+
     if (text === '/referral' || text === '🤝 Referral') {
       const user = await this.db.getUserByTelegramId(tgId);
       if (!user) {
@@ -577,9 +582,17 @@ if (text === '🎮 Play') {
         const { userId, amount, screenshotRef, screenshotFileId } = state.data;
         this.chatStates.delete(chatId);
 
+        await this.sendMessage(
+          chatId,
+          '⏳ This may take up to <b>3 minutes</b> while we verify your deposit. You can tap <b>🏠 Main Menu</b> to return.',
+          {
+            keyboard: [[{ text: '🏠 Main Menu' }]],
+            resize_keyboard: true
+          }
+        );
+
         let screenshot = null;
         if (!transactionNumber) {
-          await this.sendMessage(chatId, '⏳ Please wait up to 30 seconds while we read your receipt and verify the transaction.');
           try {
             screenshot = await this.downloadTelegramFile(screenshotFileId);
           } catch (error) {
