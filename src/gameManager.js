@@ -11,7 +11,7 @@ const PHASES = {
 };
 
 const BOT_PLAYER_ID = 'system-bot-player';
-const BOT_NAME_PREFIXES = ['Nova', 'Leo', 'Maya', 'Zara', 'Niko', 'Luna', 'Ari', 'Sami'];
+const BOT_NAME_PREFIXES = ['abrsh', 'mekd', 'leul', 'Zara', 'nati', 'jemal', 'bro', 'Sami'];
 
 class GameManager extends EventEmitter {
   constructor(options = {}) {
@@ -226,7 +226,7 @@ class GameManager extends EventEmitter {
     }
 
     const prefix = BOT_NAME_PREFIXES[Math.floor(Math.random() * BOT_NAME_PREFIXES.length)];
-    bot.name = `${prefix}${Math.floor(100 + Math.random() * 900)}`;
+    bot.name = `${prefix}_${Math.random().toString(36).substring(2, 10)}`;
 
     if (bot.cardId !== null) {
       this.cardClaims.delete(bot.cardId);
@@ -320,6 +320,7 @@ class GameManager extends EventEmitter {
       } else {
         this.addLog(`${player.name} left.`, 'leave');
       }
+
       this.players.delete(playerId);
 
       if (this.phase === PHASES.SELECTING && this.cardClaims.size < this.minPlayers) {
@@ -343,6 +344,26 @@ class GameManager extends EventEmitter {
       this.addLog(`${player.name} disconnected (seat preserved for current round).`, 'leave');
     }
 
+    this.emitUpdate('PLAYER_LEFT');
+  }
+
+  deletePlayer(playerId) {
+    const player = this.players.get(playerId);
+    if (!player) return;
+
+    if (player.cardId !== null) {
+      this.cardClaims.delete(player.cardId);
+    }
+    if (player.nextRoundCardId !== null) {
+      this.nextRoundClaims.delete(player.nextRoundCardId);
+    }
+    this.entrySplits.delete(playerId);
+    this.nextRoundEntrySplits.delete(playerId);
+    this.pendingClaims.delete(player.cardId);
+    this.pendingNextRoundClaims.delete(player.nextRoundCardId);
+    this.pendingPlayers.delete(playerId);
+    this.pendingNextRoundPlayers.delete(playerId);
+    this.players.delete(playerId);
     this.emitUpdate('PLAYER_LEFT');
   }
 

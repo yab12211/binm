@@ -210,6 +210,8 @@ body {
 .btn-secondary { background: #222e55; border: 1px solid var(--border); }
 .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
 .btn-ghost:hover:not(:disabled) { color: var(--text); border-color: var(--border-gold); }
+.btn-danger { background: #a52828; color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #c43a3a; }
 
 .btn-bingo {
   width: 100%;
@@ -545,7 +547,7 @@ input:focus {
 /* 100 Cards Compact Index Grid */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -567,20 +569,20 @@ input:focus {
 
 @media (max-width: 420px) {
   .cards-grid {
-    gap: 5px;
+    gap: 4px;
   }
 
   .card-index-btn {
-    border-radius: 8px;
-    padding: 5px 3px;
+    border-radius: 6px;
+    padding: 3px 2px;
   }
 
   .card-index-num {
-    font-size: 0.95rem;
+    font-size: 0.72rem;
   }
 
   .card-index-status {
-    font-size: 0.52rem;
+    font-size: 0.42rem;
   }
 }
 

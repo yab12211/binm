@@ -52,7 +52,7 @@
           <article class="card stat-card"><span>Registered users</span><strong id="statUsers">—</strong></article>
           <article class="card stat-card"><span>Completed rounds</span><strong id="statRounds">—</strong></article>
           <article class="card stat-card"><span>Transactions</span><strong id="statTransactions">—</strong></article>
-          <article class="card stat-card"><span>Winner payouts</span><strong id="statPayouts">—</strong></article>
+          <article class="card stat-card"><span>Human winner payouts</span><strong id="statPayouts">—</strong></article>
           <article class="card stat-card"><span>House balance</span><strong id="statHouse">—</strong></article>
           <article class="card stat-card"><span>Bonus account</span><strong id="statBonusAccount">—</strong></article>
           <article class="card stat-card"><span>Referral account</span><strong id="statReferralAccount">—</strong></article>
@@ -79,7 +79,7 @@
           <div class="stats-grid">
             <article class="card stat-card"><span>Total deposits</span><strong id="analyticsDeposits">—</strong></article>
             <article class="card stat-card"><span>Total withdrawals</span><strong id="analyticsWithdrawals">—</strong></article>
-            <article class="card stat-card"><span>Winner payouts</span><strong id="analyticsWinnerPayouts">—</strong></article>
+            <article class="card stat-card"><span>Human winner payouts</span><strong id="analyticsWinnerPayouts">—</strong></article>
             <article class="card stat-card"><span>House commission</span><strong id="analyticsHouseCommission">—</strong></article>
             <article class="card stat-card"><span>Bonus spent</span><strong id="analyticsBonusSpent">—</strong></article>
             <article class="card stat-card"><span>Referral spent</span><strong id="analyticsReferralSpent">—</strong></article>
@@ -153,7 +153,10 @@
         <article id="userDetail" class="card compact-card hidden">
           <div class="section-heading">
             <div><h2 id="userDetailName">User</h2><p id="userDetailMeta" class="subtitle"></p></div>
-            <button id="suspendUserBtn" class="btn btn-ghost hidden" type="button"></button>
+            <div class="action-buttons">
+              <button id="suspendUserBtn" class="btn btn-ghost hidden" type="button"></button>
+              <button id="deleteUserBtn" class="btn btn-danger hidden" type="button">Delete account</button>
+            </div>
           </div>
           <div id="balanceFormWrap" class="balance-form-wrap">
             <form id="balanceForm" class="balance-form">

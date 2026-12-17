@@ -468,6 +468,23 @@ function createBingoServer(options = {}) {
     return res.json(result);
   });
 
+  app.delete('/api/admin/users/:id', requireAdminWrite, async (req, res) => {
+    const result = await db.deleteUser(req.params.id);
+    if (!result.ok) return res.status(404).json(result);
+    game.deletePlayer(req.params.id);
+    for (const client of wss.clients) {
+      if (client.playerId === req.params.id) {
+        client.playerId = null;
+        sendJson(client, {
+          type: 'AUTH_REQUIRED',
+          message: 'Your account was deleted. Please register again.'
+        });
+      }
+    }
+    broadcastState('BALANCE_UPDATED');
+    return res.json(result);
+  });
+
   app.get('/api/admin/transactions', requireAdmin, async (req, res) => {
     const type = String(req.query.type || 'ALL').toUpperCase();
     const transactions = await db.listAdminTransactions({ type, limit: 200 });

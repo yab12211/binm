@@ -100,7 +100,9 @@
     $('statUsers').textContent = stats.userCount;
     $('statRounds').textContent = stats.roundCount;
     $('statTransactions').textContent = stats.transactionCount;
-    $('statPayouts').textContent = `${stats.winnerCount} · ${money(stats.totalPayouts)}`;
+    const winnerLabel = stats.winnerCount === 1 ? 'win' : 'wins';
+    $('statPayouts').textContent =
+      `${money(stats.totalPayouts)} · ${stats.winnerCount} ${winnerLabel}`;
     $('statHouse').textContent = money(stats.houseBalance);
     $('statBonusAccount').textContent = money(stats.bonusAccountBalance);
     $('statReferralAccount').textContent = money(stats.referralAccountBalance);
@@ -187,6 +189,7 @@
     suspendButton.classList.toggle('hidden', admin.role !== 'read-write');
     suspendButton.textContent = user.suspended ? 'Unsuspend account' : 'Suspend account';
     suspendButton.dataset.suspended = String(user.suspended);
+    $('deleteUserBtn').classList.toggle('hidden', admin.role !== 'read-write');
 
     const tbody = $('userTransactionsBody');
     tbody.replaceChildren();
@@ -480,7 +483,25 @@
         method: 'POST',
         body: { suspended }
       });
+
       await Promise.all([loadUsers($('userSearch').value.trim()), loadUser(selectedUserId)]);
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  $('deleteUserBtn').addEventListener('click', async () => {
+    if (!selectedUserId) return;
+    const username = $('userDetailName').textContent.split(' · ')[0];
+    if (!window.confirm(`Permanently delete ${username}? This cannot be undone.`)) return;
+    try {
+      await api(`/api/admin/users/${encodeURIComponent(selectedUserId)}`, {
+        method: 'DELETE'
+      });
+      selectedUserId = null;
+      $('userDetail').classList.add('hidden');
+      await loadUsers($('userSearch').value.trim());
+      showMessage(dashboardMessage, 'User account deleted.');
     } catch (error) {
       showError(error);
     }

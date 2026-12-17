@@ -1200,6 +1200,18 @@ test('Admin accounts enforce read-only and read-write roles for user management'
       body: JSON.stringify({ suspended: true })
     }).then((r) => r.json());
     assert.equal(suspended.user.suspended, true);
+    const forbiddenDelete = await fetch(`${baseUrl}/api/admin/users/${registration.user.id}`, {
+      method: 'DELETE',
+      headers: viewerHeaders
+    });
+    assert.equal(forbiddenDelete.status, 403);
+    const deleted = await fetch(`${baseUrl}/api/admin/users/${registration.user.id}`, {
+      method: 'DELETE',
+      headers: writerHeaders
+    }).then((r) => r.json());
+    assert.equal(deleted.ok, true);
+    assert.equal(srv.db.getUserById(registration.user.id), null);
+    assert.equal(srv.db.getUserByTelegramId('admin-test-1'), null);
     const me = await fetch(`${baseUrl}/api/me`, {
       headers: { Authorization: `Bearer ${registration.token}` }
     });
@@ -1365,6 +1377,8 @@ test('Bot wins with a configurable 100 percent chance', async () => {
     assert.equal(db.botBalance, 99998);
     assert.equal(db.houseBalance, 2);
     assert.equal(db.getAdminStats().botBalance, 99998);
+    assert.equal(db.getAdminStats().winnerCount, 0);
+    assert.equal(db.getAdminStats().totalPayouts, 0);
   } finally {
     game.destroy();
   }
@@ -1377,27 +1391,43 @@ test('Bot can be completely disabled', () => {
     botWinChancePercent: 100
   });
 
-  test('Bot does not join when its account cannot afford the entry fee', () => {
-    const db = new InMemoryDB({ botAccountBalance: 5 });
-    const game = new GameManager({
-      db,
-      entryFee: 10,
-      botEnabled: true,
-      botWinChancePercent: 100
-    });
+  try {
+    assert.equal(game.players.has('system-bot-player'), false);
+    assert.equal(game.cardClaims.size, 0);
+  } finally {
+    game.destroy();
+  }
+});
 
-    try {
-      assert.equal(game.players.has('system-bot-player'), false);
-      assert.equal(game.cardClaims.size, 0);
-      assert.equal(db.botBalance, 5);
-    } finally {
-      game.destroy();
-    }
+test('Deleting a user removes their runtime game card', async () => {
+  const db = new InMemoryDB({ initialBalance: 100, registerBonus: 0 });
+  const user = db.register('DeleteMe', 'pass1234').user;
+  const game = new GameManager({ db, entryFee: 10 });
+
+  try {
+    const player = game.registerPlayer({ userId: user.id, name: user.username });
+    assert.equal((await game.selectCard(player.id, 5)).ok, true);
+    game.deletePlayer(player.id);
+    assert.equal(game.players.has(player.id), false);
+    assert.equal(game.cardClaims.has(5), false);
+  } finally {
+    game.destroy();
+  }
+});
+
+test('Bot does not join when its account cannot afford the entry fee', () => {
+  const db = new InMemoryDB({ botAccountBalance: 5 });
+  const game = new GameManager({
+    db,
+    entryFee: 10,
+    botEnabled: true,
+    botWinChancePercent: 100
   });
 
   try {
     assert.equal(game.players.has('system-bot-player'), false);
     assert.equal(game.cardClaims.size, 0);
+    assert.equal(db.botBalance, 5);
   } finally {
     game.destroy();
   }

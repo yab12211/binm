@@ -811,6 +811,39 @@ class MySQLDB {
     return { ok: true, user };
   }
 
+  async deleteUser(userId) {
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [rows] = await conn.query(
+        'SELECT id FROM bingo_users WHERE id = ? FOR UPDATE',
+        [userId]
+      );
+      if (!rows.length) {
+        await conn.rollback();
+        return { ok: false, reason: 'User not found.' };
+      }
+
+      await conn.query('DELETE FROM bingo_sessions WHERE user_id = ?', [userId]);
+      await conn.query('DELETE FROM bingo_transactions WHERE user_id = ?', [userId]);
+      await conn.query('DELETE FROM bingo_rounds WHERE winner_user_id = ?', [userId]);
+      await conn.query(
+        'UPDATE bingo_users SET referred_by_user_id = NULL WHERE referred_by_user_id = ?',
+        [userId]
+      );
+      await conn.query('DELETE FROM bingo_users WHERE id = ?', [userId]);
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+
+    this.userCache.delete(userId);
+    return { ok: true, deletedUserId: userId };
+  }
+
   async adjustUserBalances(userId, { cashDelta = 0, bonusDelta = 0, reason = '' } = {}) {
     const cashChange = Number(cashDelta);
     const bonusChange = Number(bonusDelta);

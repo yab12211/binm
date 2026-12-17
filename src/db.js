@@ -420,6 +420,30 @@ class InMemoryDB {
     return { ok: true, user: this.sanitizeUser(user) };
   }
 
+  deleteUser(userId) {
+    const user = this.usersById.get(userId);
+    if (!user) return { ok: false, reason: 'User not found.' };
+
+    this.usersById.delete(userId);
+    this.usersByUsername.delete(user.username.toLowerCase());
+    if (user.telegramId) this.usersByTelegramId.delete(user.telegramId);
+    if (user.phoneNumber) this.usersByPhone.delete(user.phoneNumber);
+    if (user.referralCode) this.usersByReferralCode.delete(user.referralCode);
+
+    for (const [token, sessionUserId] of this.sessions.entries()) {
+      if (sessionUserId === userId) this.sessions.delete(token);
+    }
+    this.transactions = this.transactions.filter((tx) => tx.userId !== userId);
+    this.roundHistory = this.roundHistory.filter((round) => round.winnerId !== userId);
+    for (const candidate of this.usersById.values()) {
+      if (candidate.referredByUserId === userId) {
+        candidate.referredByUserId = null;
+      }
+    }
+
+    return { ok: true, deletedUserId: userId };
+  }
+
   adjustUserBalances(userId, { cashDelta = 0, bonusDelta = 0, reason = '' } = {}) {
     const user = this.usersById.get(userId);
     if (!user) return { ok: false, reason: 'User not found.' };
