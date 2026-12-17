@@ -1134,6 +1134,28 @@ test('A player can hold a next-round card during an active game', async () => {
   }
 });
 
+test('Players in the current round cannot see or hold next-round cards', async () => {
+  const db = new InMemoryDB({ initialBalance: 100, registerBonus: 0 });
+  const user = db.register('ActiveRoundPlayer', 'pass1234').user;
+  const game = new GameManager({ db, entryFee: 10 });
+
+  try {
+    game.phase = PHASES.PLAYING;
+    const player = game.registerPlayer({ userId: user.id, name: user.username });
+    player.cardId = 3;
+
+    const result = await game.selectCard(player.id, 7);
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'You are already in the current round.');
+    assert.equal(player.nextRoundCardId, null);
+
+    const state = game.getPublicStateForPlayer(player.id, { includeCards: true });
+    assert.equal(state.nextRoundCards, undefined);
+  } finally {
+    game.destroy();
+  }
+});
+
 test('Bot wins with a configurable 100 percent chance', async () => {
   const db = new InMemoryDB({ initialBalance: 100, registerBonus: 0 });
   const user = db.register('HumanPlayer', 'pass1234').user;

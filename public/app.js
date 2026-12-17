@@ -713,7 +713,8 @@
       gameState.phase === 'SELECTING';
     const showSelection =
       isSelection ||
-      gameState.phase === 'PLAYING';
+      (gameState.phase === 'PLAYING' && !gameState.me?.cardId) ||
+      gameState.phase === 'FINISHED';
     const showPlay =
       gameState.phase === 'PLAYING' ||
       gameState.phase === 'FINISHED';
@@ -784,7 +785,9 @@
 
   function renderSelectionView() {
     const cfg = gameState.config || {};
-    const isNextRound = gameState.phase === 'PLAYING';
+    const isNextRound =
+      gameState.phase === 'PLAYING' ||
+      gameState.phase === 'FINISHED';
     const myCardId = isNextRound
       ? gameState.me?.nextRoundCardId || null
       : gameState.me?.cardId || null;
@@ -852,7 +855,9 @@
     const searchNum = Number(els.cardSearchInput?.value || 0);
     const availableOnly = Boolean(els.availableOnlyCheckbox?.checked);
     const myId = gameState.me?.id || null;
-    const isNextRound = gameState.phase === 'PLAYING';
+    const isNextRound =
+      gameState.phase === 'PLAYING' ||
+      gameState.phase === 'FINISHED';
     const claims = isNextRound
       ? gameState.nextRoundClaims || {}
       : gameState.claims || {};
@@ -914,7 +919,10 @@
     if (!previewingCardId || !gameState) return;
     if (!els.previewBingoGrid) return;
 
-    const selectionCards = gameState.phase === 'PLAYING'
+    const isNextRound =
+      gameState.phase === 'PLAYING' ||
+      gameState.phase === 'FINISHED';
+    const selectionCards = isNextRound
       ? cachedNextRoundCards
       : cachedCards;
     const card = selectionCards.find(
@@ -924,7 +932,7 @@
     if (!card) return;
 
     const myId = gameState.me?.id || null;
-    const claims = gameState.phase === 'PLAYING'
+    const claims = isNextRound
       ? gameState.nextRoundClaims || {}
       : gameState.claims || {};
     const claim = claims[card.id];
@@ -937,7 +945,7 @@
       ((gameState.me?.balance || 0) +
         (gameState.me?.bonusBalance || 0));
 
-    const heldCardId = gameState.phase === 'PLAYING'
+    const heldCardId = isNextRound
       ? gameState.me?.nextRoundCardId
       : gameState.me?.cardId;
     const hasInsufficientFunds =
@@ -948,7 +956,7 @@
     setText(
       els.previewCardStatus,
       isMine
-        ? gameState.phase === 'PLAYING'
+        ? isNextRound
           ? 'Held for Next Round'
           : 'Your Current Card'
         : isOther

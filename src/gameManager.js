@@ -391,6 +391,9 @@ class GameManager extends EventEmitter {
     if (!player) {
       return { ok: false, reason: 'Player not registered. Please sign in first.' };
     }
+    if (this.phase === PHASES.PLAYING && player.cardId !== null) {
+      return { ok: false, reason: 'You are already in the current round.' };
+    }
 
     const numericId = Number(cardId);
     if (!Number.isInteger(numericId) || numericId < 1 || numericId > this.nextRoundCards.length) {
@@ -820,7 +823,12 @@ class GameManager extends EventEmitter {
 
     if (includeCards) {
       state.cards = this.cards;
-      state.nextRoundCards = this.nextRoundCards;
+      if (
+        this.phase !== PHASES.PLAYING ||
+        player?.cardId === null
+      ) {
+        state.nextRoundCards = this.nextRoundCards;
+      }
     }
 
     return state;
