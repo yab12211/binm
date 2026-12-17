@@ -542,6 +542,9 @@
       if (!msg.ok) {
         playSfx('error');
         showToast(msg.reason || 'Card action failed.', 'error');
+      } else if (msg.action === 'SELECT_CARD') {
+        closeCardPreview();
+        return;
       }
       if (previewingCardId !== null) {
         renderCardPreviewModal();
@@ -902,13 +905,7 @@
       numSpan.className = 'card-index-num';
       numSpan.textContent = String(card.id);
 
-      const statusSpan = document.createElement('span');
-      statusSpan.className = 'card-index-status';
-      statusSpan.textContent =
-        isMine ? 'Yours' : isOther ? claim.playerName : 'Free';
-
       cardEl.appendChild(numSpan);
-      cardEl.appendChild(statusSpan);
 
       cardEl.addEventListener('click', () => {
         openCardPreview(card.id);

@@ -581,9 +581,6 @@ input:focus {
     font-size: 0.72rem;
   }
 
-  .card-index-status {
-    font-size: 0.42rem;
-  }
 }
 
 .card-index-btn:hover:not(.claimed-other) {
@@ -599,32 +596,18 @@ input:focus {
   line-height: 1.1;
 }
 
-.card-index-status {
-  font-size: 0.62rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .card-index-btn.claimed-mine {
   border: 2px solid var(--neon-cyan);
   background: rgba(0, 240, 255, 0.14);
   box-shadow: 0 0 18px rgba(0, 240, 255, 0.25);
 }
 .card-index-btn.claimed-mine .card-index-num { color: #a5f3fc; }
-.card-index-btn.claimed-mine .card-index-status { color: #fcf6ba; }
 
 .card-index-btn.claimed-other {
   opacity: 0.42;
   background: rgba(15, 21, 42, 0.5);
   border-color: rgba(239, 68, 68, 0.25);
 }
-.card-index-btn.claimed-other .card-index-status { color: #fca5a5; }
 
 /* Card Preview Modal */
 .card-preview-modal {
@@ -1516,8 +1499,7 @@ html[data-theme="light"] .selected-summary.empty { background: #f5f7fa; color: v
 html[data-theme="light"] .progress-wrap { background: #e6ebf0; }
 html[data-theme="light"] .progress-bar { background: linear-gradient(90deg, #1686df, #20a464); }
 html[data-theme="light"] .card-index-btn.claimed-mine { border-color: #1686df; background: #eef7ff; box-shadow: 0 0 0 1px #1686df; }
-html[data-theme="light"] .card-index-btn.claimed-mine .card-index-num,
-html[data-theme="light"] .card-index-btn.claimed-mine .card-index-status { color: #0873c9; }
+html[data-theme="light"] .card-index-btn.claimed-mine .card-index-num { color: #0873c9; }
 html[data-theme="light"] .card-index-btn.claimed-other { background: #f2f4f6; border-color: #e2caca; }
 html[data-theme="light"] .mini-card.claimed-mine { border-color: #1686df; background: #f2f9ff; box-shadow: 0 0 0 1px #1686df; }
 html[data-theme="light"] .claim-tag { background: #eef2f6; }
