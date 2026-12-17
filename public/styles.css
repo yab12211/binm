@@ -164,6 +164,10 @@ body {
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   letter-spacing: 0.05em;
 }
 
@@ -171,14 +175,6 @@ body {
 .phase-SELECTING { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
 .phase-PLAYING { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; }
 .phase-FINISHED { background: rgba(251, 191, 36, 0.28); color: #fef08a; }
-
-.conn-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--danger);
-}
-.conn-dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
 
 /* Buttons & Inputs */
 .btn {
@@ -1668,13 +1664,9 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
 .header-round-status {
   grid-area: round;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   align-items: stretch;
-}
-.header-round-status .conn-dot {
-  align-self: center;
-  justify-self: center;
 }
 .header-metric {
   display: grid;
@@ -1763,7 +1755,6 @@ html[data-theme="light"] .wallet-item strong { color: #075f9f; }
   .brand-copy strong { font-size: 0.78rem; }
   .brand-copy span { font-size: 0.55rem; }
   .header-round-status { gap: 4px; }
-  .header-round-status { grid-template-columns: repeat(4, minmax(0, 1fr)) 9px; }
   .header-round-status .header-metric { min-width: 0; padding: 5px 6px; }
   .header-round-status .header-metric .label { font-size: 0.58rem; }
   .header-round-status .header-metric > strong { font-size: 0.72rem; }

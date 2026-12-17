@@ -42,7 +42,6 @@
     themeMoonIcon: $('themeMoonIcon'),
     languageToggleBtn: $('languageToggleBtn'),
     languageToggleLabel: $('languageToggleLabel'),
-    connDot: $('connDot'),
     toastContainer: $('toastContainer'),
     bingoValidationOverlay: $('bingoValidationOverlay'),
     appBrandName: $('appBrandName'),
@@ -415,8 +414,6 @@
     }
 
     ws.addEventListener('open', async () => {
-      toggleClass(els.connDot, 'online', true);
-
       let token = sessionStorage.getItem('bingo_auth_token');
       const initData = window.Telegram?.WebApp?.initData || '';
 
@@ -499,8 +496,6 @@
     });
 
     ws.addEventListener('close', () => {
-      toggleClass(els.connDot, 'online', false);
-
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(connectWebSocket, 1500);
     });
