@@ -167,6 +167,23 @@ class MySQLDB {
     `);
 
     await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS bingo_ads (
+        id VARCHAR(36) PRIMARY KEY,
+        name VARCHAR(80) NOT NULL,
+        placement VARCHAR(16) NOT NULL,
+        title VARCHAR(120) NOT NULL,
+        message VARCHAR(1000) NOT NULL,
+        image_url VARCHAR(1000) NULL,
+        action_url VARCHAR(1000) NULL,
+        starts_at BIGINT NULL,
+        ends_at BIGINT NULL,
+        enabled TINYINT(1) NOT NULL DEFAULT 1,
+        created_at BIGINT NOT NULL,
+        updated_at BIGINT NOT NULL
+      )
+    `).catch(() => {});
+
+    await this.pool.query(`
       CREATE TABLE IF NOT EXISTS bingo_app_settings (
         setting_key VARCHAR(64) PRIMARY KEY,
         setting_value TEXT NOT NULL,
@@ -300,6 +317,7 @@ class MySQLDB {
     await this.pool.query('DELETE FROM bingo_transactions');
     await this.pool.query('DELETE FROM bingo_rounds');
     await this.pool.query('DELETE FROM bingo_managed_bots');
+    await this.pool.query('DELETE FROM bingo_ads');
     await this.pool.query('DELETE FROM bingo_users');
     await this.pool.query('DELETE FROM bingo_app_settings');
     await this.pool.query(
@@ -1611,6 +1629,89 @@ class MySQLDB {
   async deleteManagedBot(botId) {
     const [result] = await this.pool.query('DELETE FROM bingo_managed_bots WHERE id = ?', [botId]);
     if (!result.affectedRows) return { ok: false, reason: 'Bot not found.' };
+    return { ok: true };
+  }
+
+  async listAds() {
+    if (!this.pool) return [];
+    const [rows] = await this.pool.query(
+      'SELECT id, name, placement, title, message, image_url, action_url, starts_at, ends_at, enabled, created_at, updated_at FROM bingo_ads ORDER BY created_at DESC'
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      placement: row.placement,
+      title: row.title,
+      message: row.message,
+      imageUrl: row.image_url || '',
+      actionUrl: row.action_url || '',
+      startsAt: row.starts_at == null ? null : Number(row.starts_at),
+      endsAt: row.ends_at == null ? null : Number(row.ends_at),
+      enabled: Boolean(row.enabled),
+      createdAt: Number(row.created_at),
+      updatedAt: Number(row.updated_at)
+    }));
+  }
+
+  async createAd(ad = {}) {
+    const name = String(ad.name || '').trim().slice(0, 80);
+    const title = String(ad.title || '').trim().slice(0, 120);
+    const message = String(ad.message || '').trim().slice(0, 1000);
+    if (name.length < 2 || title.length < 1 || message.length < 1) {
+      return { ok: false, reason: 'Name, title, and message are required.' };
+    }
+    if (!['banner', 'popup'].includes(ad.placement)) {
+      return { ok: false, reason: 'Invalid ad placement.' };
+    }
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    await this.pool.query(
+      'INSERT INTO bingo_ads (id, name, placement, title, message, image_url, action_url, starts_at, ends_at, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        id,
+        name,
+        ad.placement,
+        title,
+        message,
+        String(ad.imageUrl || '').trim().slice(0, 1000),
+        String(ad.actionUrl || '').trim().slice(0, 1000),
+        ad.startsAt ? Number(ad.startsAt) : null,
+        ad.endsAt ? Number(ad.endsAt) : null,
+        ad.enabled ? 1 : 0,
+        now,
+        now
+      ]
+    );
+    return { ok: true, ad: { id, name, placement: ad.placement, title, message, imageUrl: ad.imageUrl || '', actionUrl: ad.actionUrl || '', startsAt: ad.startsAt || null, endsAt: ad.endsAt || null, enabled: Boolean(ad.enabled), createdAt: now, updatedAt: now } };
+  }
+
+  async updateAd(id, updates = {}) {
+    const [rows] = await this.pool.query('SELECT * FROM bingo_ads WHERE id = ?', [id]);
+    if (!rows.length) return { ok: false, reason: 'Ad not found.' };
+    const current = rows[0];
+    const ad = {
+      name: updates.name !== undefined ? String(updates.name).trim().slice(0, 80) : current.name,
+      placement: updates.placement !== undefined ? updates.placement : current.placement,
+      title: updates.title !== undefined ? String(updates.title).trim().slice(0, 120) : current.title,
+      message: updates.message !== undefined ? String(updates.message).trim().slice(0, 1000) : current.message,
+      imageUrl: updates.imageUrl !== undefined ? String(updates.imageUrl).trim().slice(0, 1000) : (current.image_url || ''),
+      actionUrl: updates.actionUrl !== undefined ? String(updates.actionUrl).trim().slice(0, 1000) : (current.action_url || ''),
+      startsAt: updates.startsAt !== undefined ? (updates.startsAt ? Number(updates.startsAt) : null) : (current.starts_at == null ? null : Number(current.starts_at)),
+      endsAt: updates.endsAt !== undefined ? (updates.endsAt ? Number(updates.endsAt) : null) : (current.ends_at == null ? null : Number(current.ends_at)),
+      enabled: updates.enabled !== undefined ? Boolean(updates.enabled) : Boolean(current.enabled)
+    };
+    if (!['banner', 'popup'].includes(ad.placement)) return { ok: false, reason: 'Invalid ad placement.' };
+    const now = Date.now();
+    await this.pool.query(
+      'UPDATE bingo_ads SET name=?, placement=?, title=?, message=?, image_url=?, action_url=?, starts_at=?, ends_at=?, enabled=?, updated_at=? WHERE id=?',
+      [ad.name, ad.placement, ad.title, ad.message, ad.imageUrl, ad.actionUrl, ad.startsAt, ad.endsAt, ad.enabled ? 1 : 0, now, id]
+    );
+    return { ok: true, ad: { id, ...ad, enabled: ad.enabled, createdAt: Number(current.created_at), updatedAt: now } };
+  }
+
+  async deleteAd(id) {
+    const [result] = await this.pool.query('DELETE FROM bingo_ads WHERE id = ?', [id]);
+    if (!result.affectedRows) return { ok: false, reason: 'Ad not found.' };
     return { ok: true };
   }
 

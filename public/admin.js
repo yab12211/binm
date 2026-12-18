@@ -508,6 +508,52 @@
     } catch (error) { showError(error); }
   }
 
+  async function loadAds() {
+    const data = await api('/api/admin/ads');
+    const tbody = $('adsBody');
+    tbody.replaceChildren();
+    if (!data.ads.length) {
+      emptyRow(tbody, 6, 'No advertisements created.');
+      return;
+    }
+    for (const ad of data.ads) {
+      const row = document.createElement('tr');
+      cell(row, ad.name);
+      cell(row, ad.placement);
+      cell(row, ad.title);
+      const enabled = document.createElement('td');
+      enabled.textContent = ad.enabled ? 'Yes' : 'No';
+      row.append(enabled);
+      cell(row, `${ad.startsAt ? date(ad.startsAt) : 'Now'} – ${ad.endsAt ? date(ad.endsAt) : 'No end'}`);
+      const actions = document.createElement('td');
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'btn btn-ghost btn-xs';
+      toggle.textContent = ad.enabled ? 'Disable' : 'Enable';
+      toggle.disabled = !['read-write', 'super-admin'].includes(admin.role);
+      toggle.addEventListener('click', async () => {
+        await api(`/api/admin/ads/${encodeURIComponent(ad.id)}`, {
+          method: 'PUT',
+          body: { enabled: !ad.enabled }
+        });
+        await loadAds();
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn-ghost btn-xs';
+      remove.textContent = 'Delete';
+      remove.disabled = !['read-write', 'super-admin'].includes(admin.role);
+      remove.addEventListener('click', async () => {
+        if (!window.confirm(`Delete ad "${ad.name}"?`)) return;
+        await api(`/api/admin/ads/${encodeURIComponent(ad.id)}`, { method: 'DELETE', body: {} });
+        await loadAds();
+      });
+      actions.append(toggle, remove);
+      row.append(actions);
+      tbody.append(row);
+    }
+  }
+
   async function editBot(bot) {
     const name = window.prompt('Bot name', bot.name);
     if (name === null) return;
@@ -585,6 +631,7 @@
     if (section === 'game') await loadGame();
     if (section === 'analytics') await loadAnalytics();
     if (section === 'bots') await loadBots();
+    if (section === 'ads') await loadAds();
     if (section === 'admins') await loadAdmins();
     if (section === 'integrations') await loadIntegrations();
     if (section === 'settings') await loadSettings();
@@ -662,6 +709,31 @@
       });
       formElement.reset();
       await loadBots();
+    } catch (error) { showError(error); }
+  });
+
+  $('adCreateForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const toTimestamp = (value) => value ? new Date(value).getTime() : null;
+    try {
+      await api('/api/admin/ads', {
+        method: 'POST',
+        body: {
+          name: form.get('name'),
+          placement: form.get('placement'),
+          title: form.get('title'),
+          message: form.get('message'),
+          imageUrl: form.get('imageUrl'),
+          actionUrl: form.get('actionUrl'),
+          startsAt: toTimestamp(form.get('startsAt')),
+          endsAt: toTimestamp(form.get('endsAt')),
+          enabled: form.get('enabled') === 'on'
+        }
+      });
+      formElement.reset();
+      await loadAds();
     } catch (error) { showError(error); }
   });
 

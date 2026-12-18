@@ -108,6 +108,64 @@ h1, h2, h3,
 
 .hidden { display: none !important; }
 
+.player-banner-ad {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px auto 0;
+  width: min(1180px, calc(100% - 24px));
+  padding: 10px 14px;
+  overflow: hidden;
+  border: 1px solid rgba(212,175,55,0.38);
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(20,24,46,0.96), rgba(58,38,18,0.96));
+  color: var(--text);
+  box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+}
+
+.player-banner-ad img {
+  width: 74px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.player-banner-ad div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.player-banner-ad span {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ad-popup-card {
+  position: relative;
+  max-width: 440px;
+  text-align: center;
+}
+
+.ad-popup-card > #closePlayerPopupAd {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+}
+
+.ad-popup-card img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+
 .confetti-canvas {
   position: fixed;
   inset: 0;

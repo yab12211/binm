@@ -620,6 +620,39 @@ function createBingoServer(options = {}) {
     return res.json({ ok: true, bots });
   });
 
+  app.get('/api/admin/ads', requireAdmin, async (_req, res) => {
+    return res.json({ ok: true, ads: await db.listAds() });
+  });
+
+  app.post('/api/admin/ads', requireAdminWrite, async (req, res) => {
+    const result = await db.createAd(req.body || {});
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
+  app.put('/api/admin/ads/:id', requireAdminWrite, async (req, res) => {
+    const result = await db.updateAd(req.params.id, req.body || {});
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
+  app.delete('/api/admin/ads/:id', requireAdminWrite, async (req, res) => {
+    const result = await db.deleteAd(req.params.id);
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
+  app.get('/api/ads', async (_req, res) => {
+    const ads = await db.listAds();
+    const now = Date.now();
+    const active = ads.filter((ad) =>
+      ad.enabled &&
+      (!ad.startsAt || ad.startsAt <= now) &&
+      (!ad.endsAt || ad.endsAt >= now)
+    );
+    return res.json({ ok: true, ads: active });
+  });
+
   app.post('/api/admin/bots', requireAdminWrite, async (req, res) => {
     const result = await db.createManagedBot({
       name: req.body?.name,

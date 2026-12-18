@@ -27,6 +27,7 @@ class InMemoryDB {
     this.transactions = [];
     this.roundHistory = [];
     this.managedBots = new Map();
+    this.ads = new Map();
     this.adminsById = new Map();
     this.adminsByUsername = new Map();
   }
@@ -49,6 +50,7 @@ class InMemoryDB {
     this.transactions.length = 0;
     this.roundHistory.length = 0;
     this.managedBots.clear();
+    this.ads.clear();
     this.houseBalance = 0;
     this.botBalance = 0;
     this.bonusAccountBalance = 0;
@@ -74,6 +76,64 @@ class InMemoryDB {
 
   async getIntegrationSettings() {
     return { ...(this.integrationSettings || {}) };
+  }
+
+  async listAds() {
+    return Array.from(this.ads.values(), (ad) => ({ ...ad }));
+  }
+
+  async createAd(ad = {}) {
+    const name = String(ad.name || '').trim().slice(0, 80);
+    const title = String(ad.title || '').trim().slice(0, 120);
+    const message = String(ad.message || '').trim().slice(0, 1000);
+    if (name.length < 2 || title.length < 1 || message.length < 1) {
+      return { ok: false, reason: 'Name, title, and message are required.' };
+    }
+    if (!['banner', 'popup'].includes(ad.placement)) {
+      return { ok: false, reason: 'Invalid ad placement.' };
+    }
+    const now = Date.now();
+    const record = {
+      id: crypto.randomUUID(),
+      name,
+      placement: ad.placement,
+      title,
+      message,
+      imageUrl: String(ad.imageUrl || '').trim().slice(0, 1000),
+      actionUrl: String(ad.actionUrl || '').trim().slice(0, 1000),
+      startsAt: ad.startsAt ? Number(ad.startsAt) : null,
+      endsAt: ad.endsAt ? Number(ad.endsAt) : null,
+      enabled: Boolean(ad.enabled),
+      createdAt: now,
+      updatedAt: now
+    };
+    this.ads.set(record.id, record);
+    return { ok: true, ad: { ...record } };
+  }
+
+  async updateAd(id, updates = {}) {
+    const ad = this.ads.get(id);
+    if (!ad) return { ok: false, reason: 'Ad not found.' };
+    if (updates.name !== undefined) ad.name = String(updates.name).trim().slice(0, 80);
+    if (updates.title !== undefined) ad.title = String(updates.title).trim().slice(0, 120);
+    if (updates.message !== undefined) ad.message = String(updates.message).trim().slice(0, 1000);
+    if (updates.imageUrl !== undefined) ad.imageUrl = String(updates.imageUrl).trim().slice(0, 1000);
+    if (updates.actionUrl !== undefined) ad.actionUrl = String(updates.actionUrl).trim().slice(0, 1000);
+    if (updates.placement !== undefined) {
+      if (!['banner', 'popup'].includes(updates.placement)) return { ok: false, reason: 'Invalid ad placement.' };
+      ad.placement = updates.placement;
+    }
+    if (updates.enabled !== undefined) ad.enabled = Boolean(updates.enabled);
+    if (updates.startsAt !== undefined) ad.startsAt = updates.startsAt ? Number(updates.startsAt) : null;
+    if (updates.endsAt !== undefined) ad.endsAt = updates.endsAt ? Number(updates.endsAt) : null;
+    ad.updatedAt = Date.now();
+    return { ok: true, ad: { ...ad } };
+  }
+
+  async deleteAd(id) {
+    if (!this.ads.has(id)) return { ok: false, reason: 'Ad not found.' };
+    this.ads.delete(id);
+    return { ok: true };
   }
 
   async ensureAdminAccounts(admins = []) {

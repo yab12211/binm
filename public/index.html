@@ -89,6 +89,7 @@
       </div>
     </header>
 
+    <section id="playerBannerAd" class="player-banner-ad hidden" aria-live="polite"></section>
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
     <div id="bingoValidationOverlay" class="bingo-validation-overlay hidden" role="status" aria-live="assertive" aria-busy="true">
@@ -106,6 +107,16 @@
         <p id="tgGateMessage">
           Verifying your Telegram session.
         </p>
+      </div>
+    </div>
+
+    <div id="playerPopupAd" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="playerPopupAdTitle">
+      <div class="modal-card ad-popup-card">
+        <button id="closePlayerPopupAd" class="btn btn-ghost" type="button" aria-label="Close advertisement">×</button>
+        <img id="playerPopupAdImage" alt="" />
+        <h2 id="playerPopupAdTitle"></h2>
+        <p id="playerPopupAdMessage"></p>
+        <a id="playerPopupAdAction" class="btn btn-gold hidden" target="_blank" rel="noopener noreferrer">Open</a>
       </div>
     </div>
 

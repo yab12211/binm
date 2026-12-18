@@ -23,6 +23,7 @@
   let dismissedWinnerRound = null;
   let claimPending = false;
   let nextRoundSelectionMode = false;
+  let shownPopupAds = new Set();
   let speechPrimed = false;
   let pendingSpeechQueue = [];
   let cardsGridSignature = '';
@@ -453,6 +454,64 @@
     setText(els.tgGateTitle, title);
     setText(els.tgGateMessage, message);
     toggleClass(els.authModal, 'hidden', false);
+  }
+
+  function escapeHtml(value) {
+    const element = document.createElement('div');
+    element.textContent = String(value);
+    return element.innerHTML;
+  }
+
+  async function loadPlayerAds() {
+    try {
+      const response = await fetch('/api/ads');
+      const data = await response.json();
+      if (!response.ok || !data.ok) return;
+
+      const banner = data.ads.find((ad) => ad.placement === 'banner');
+      const bannerElement = $('playerBannerAd');
+      if (banner && bannerElement) {
+        bannerElement.innerHTML = '';
+        if (banner.imageUrl) {
+          const image = document.createElement('img');
+          image.src = banner.imageUrl;
+          image.alt = '';
+          bannerElement.append(image);
+        }
+        const text = document.createElement('div');
+        text.innerHTML = `<strong>${escapeHtml(banner.title)}</strong><span>${escapeHtml(banner.message)}</span>`;
+        bannerElement.append(text);
+        bannerElement.classList.remove('hidden');
+      } else if (bannerElement) {
+        bannerElement.classList.add('hidden');
+      }
+
+      const popup = data.ads.find((ad) => ad.placement === 'popup');
+      if (popup && !shownPopupAds.has(popup.id)) {
+        shownPopupAds.add(popup.id);
+        $('playerPopupAdTitle').textContent = popup.title;
+        $('playerPopupAdMessage').textContent = popup.message;
+        const image = $('playerPopupAdImage');
+        if (popup.imageUrl) {
+          image.src = popup.imageUrl;
+          image.classList.remove('hidden');
+        } else {
+          image.removeAttribute('src');
+          image.classList.add('hidden');
+        }
+        const action = $('playerPopupAdAction');
+        if (popup.actionUrl) {
+          action.href = popup.actionUrl;
+          action.classList.remove('hidden');
+        } else {
+          action.removeAttribute('href');
+          action.classList.add('hidden');
+        }
+        $('playerPopupAd').classList.remove('hidden');
+      }
+    } catch (error) {
+      console.warn('Could not load advertisements:', error);
+    }
   }
 
   function connectWebSocket() {
@@ -1727,6 +1786,10 @@
     }
   });
 
+  $('closePlayerPopupAd')?.addEventListener('click', () => {
+    $('playerPopupAd').classList.add('hidden');
+  });
+
   els.claimBingoBtn?.addEventListener('click', () => {
     if (claimPending) return;
     claimPending = true;
@@ -1764,6 +1827,8 @@
   requestAnimationFrame(countdownAnimationLoop);
 
   // Start the game connection.
+  loadPlayerAds();
+  setInterval(loadPlayerAds, 60000);
   connectWebSocket();
 
 })();

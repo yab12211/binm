@@ -47,6 +47,7 @@
         <button class="admin-tab" data-section="rounds" type="button">Round history</button>
         <span class="admin-nav-label">Operations</span>
         <button class="admin-tab" data-section="bots" type="button">Bots</button>
+        <button class="admin-tab" data-section="ads" type="button">Ads</button>
         <button class="admin-tab" data-section="settings" type="button">Settings</button>
         <span class="admin-nav-label super-only">System</span>
         <button class="admin-tab super-only" data-section="admins" type="button">Admins</button>
@@ -313,6 +314,40 @@
             <table class="tx-table">
               <thead><tr><th>Name</th><th>Type</th><th>Balance</th><th>Enabled</th><th>Actions</th></tr></thead>
               <tbody id="botsBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section id="section-ads" class="admin-section hidden">
+        <article class="card">
+          <h2>Banner and popup ads</h2>
+          <p class="subtitle">Create promotional banners and popup ads for players.</p>
+          <form id="adCreateForm" class="balance-form">
+            <fieldset id="adCreateFields">
+              <legend>Create advertisement</legend>
+              <label>Name<input name="name" maxlength="80" required /></label>
+              <label>Placement
+                <select name="placement" required>
+                  <option value="banner">Banner ad</option>
+                  <option value="popup">Popup ad</option>
+                </select>
+              </label>
+              <label>Title<input name="title" maxlength="120" required /></label>
+              <label class="settings-wide">Message<textarea name="message" rows="3" maxlength="1000" required></textarea></label>
+              <label>Image URL<input name="imageUrl" type="url" maxlength="1000" /></label>
+              <label>Action URL<input name="actionUrl" type="url" maxlength="1000" /></label>
+              <label>Starts at<input name="startsAt" type="datetime-local" /></label>
+              <label>Ends at<input name="endsAt" type="datetime-local" /></label>
+              <label><input name="enabled" type="checkbox" checked /> Enabled</label>
+            </fieldset>
+            <button id="createAdBtn" class="btn btn-gold" type="submit">Create ad</button>
+          </form>
+          <p id="adsStatus" class="admin-message" role="status"></p>
+          <div class="table-scroll">
+            <table class="tx-table">
+              <thead><tr><th>Name</th><th>Placement</th><th>Title</th><th>Enabled</th><th>Schedule</th><th>Actions</th></tr></thead>
+              <tbody id="adsBody"></tbody>
             </table>
           </div>
         </article>
