@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title description">
+  <title id="title">Bingo round flow</title>
+  <desc id="description">Choose a card, wait for the selection timer, play as balls are drawn, claim bingo for server validation, see the result, and enter the next round.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .box { rx: 18; stroke-width: 2; }
+      .heading { font: 700 20px Arial, sans-serif; fill: #102a43; }
+      .body { font: 15px Arial, sans-serif; fill: #334e68; }
+      .caption { font: 700 26px Arial, sans-serif; fill: #102a43; }
+      .line { stroke: #64748b; stroke-width: 3; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1200" height="360" rx="24" fill="#f3f7fb"/>
+  <text x="600" y="52" text-anchor="middle" class="caption">A round, from card selection to the next game</text>
+  <g>
+    <rect x="28" y="125" width="155" height="112" class="box" fill="#e8f4ff" stroke="#1686df"/>
+    <text x="105" y="166" text-anchor="middle" class="heading">1. Choose</text>
+    <text x="105" y="195" text-anchor="middle" class="body">Select a card</text>
+    <text x="105" y="216" text-anchor="middle" class="body">and pay entry</text>
+    <rect x="228" y="125" width="165" height="112" class="box" fill="#fff5d8" stroke="#d7a928"/>
+    <text x="310" y="166" text-anchor="middle" class="heading">2. Countdown</text>
+    <text x="310" y="195" text-anchor="middle" class="body">Starts after the</text>
+    <text x="310" y="216" text-anchor="middle" class="body">minimum joins</text>
+    <rect x="438" y="125" width="165" height="112" class="box" fill="#e5f5ee" stroke="#20a464"/>
+    <text x="520" y="166" text-anchor="middle" class="heading">3. Play</text>
+    <text x="520" y="195" text-anchor="middle" class="body">Watch balls and</text>
+    <text x="520" y="216" text-anchor="middle" class="body">mark your card</text>
+    <rect x="648" y="125" width="165" height="112" class="box" fill="#f2eaff" stroke="#8657c9"/>
+    <text x="730" y="166" text-anchor="middle" class="heading">4. Claim</text>
+    <text x="730" y="195" text-anchor="middle" class="body">Tap BINGO;</text>
+    <text x="730" y="216" text-anchor="middle" class="body">server verifies</text>
+    <rect x="858" y="125" width="145" height="112" class="box" fill="#fff0eb" stroke="#e77854"/>
+    <text x="930" y="166" text-anchor="middle" class="heading">5. Result</text>
+    <text x="930" y="195" text-anchor="middle" class="body">Winner and</text>
+    <text x="930" y="216" text-anchor="middle" class="body">pattern shown</text>
+    <rect x="1048" y="125" width="124" height="112" class="box" fill="#e8f4ff" stroke="#1686df"/>
+    <text x="1110" y="166" text-anchor="middle" class="heading">6. Next</text>
+    <text x="1110" y="195" text-anchor="middle" class="body">Choose again</text>
+    <text x="1110" y="216" text-anchor="middle" class="body">for next round</text>
+  </g>
+  <line x1="183" y1="181" x2="218" y2="181" class="line"/>
+  <line x1="393" y1="181" x2="428" y2="181" class="line"/>
+  <line x1="603" y1="181" x2="638" y2="181" class="line"/>
+  <line x1="813" y1="181" x2="848" y2="181" class="line"/>
+  <line x1="1003" y1="181" x2="1038" y2="181" class="line"/>
+  <text x="600" y="300" text-anchor="middle" class="body">The operator sets the timers, entry fee, minimum players, and house cut.</text>
+</svg>

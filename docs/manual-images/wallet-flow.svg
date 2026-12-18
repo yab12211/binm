@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="360" viewBox="0 0 1100 360" role="img" aria-labelledby="title description">
+  <title id="title">Wallet payment flow</title>
+  <desc id="description">Deposits are verified by an external provider before credit. Withdrawals are reserved, paid manually by the operator, and then approved or rejected in the dashboard.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .box { rx: 18; stroke-width: 2; }
+      .heading { font: 700 20px Arial, sans-serif; fill: #102a43; }
+      .body { font: 15px Arial, sans-serif; fill: #334e68; }
+      .caption { font: 700 26px Arial, sans-serif; fill: #102a43; }
+      .line { stroke: #64748b; stroke-width: 3; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1100" height="360" rx="24" fill="#f3f7fb"/>
+  <text x="550" y="52" text-anchor="middle" class="caption">How wallet money moves</text>
+  <text x="60" y="115" class="heading">Deposit</text>
+  <rect x="60" y="135" width="215" height="92" class="box" fill="#e8f4ff" stroke="#1686df"/>
+  <text x="167" y="174" text-anchor="middle" class="heading">Player submits</text>
+  <text x="167" y="200" text-anchor="middle" class="body">transaction number/receipt</text>
+  <rect x="440" y="135" width="215" height="92" class="box" fill="#f2eaff" stroke="#8657c9"/>
+  <text x="547" y="174" text-anchor="middle" class="heading">Provider verifies</text>
+  <text x="547" y="200" text-anchor="middle" class="body">amount and transaction</text>
+  <rect x="820" y="135" width="215" height="92" class="box" fill="#e5f5ee" stroke="#20a464"/>
+  <text x="927" y="174" text-anchor="middle" class="heading">Cash is credited</text>
+  <text x="927" y="200" text-anchor="middle" class="body">verified amount only</text>
+  <line x1="275" y1="181" x2="430" y2="181" class="line"/>
+  <line x1="655" y1="181" x2="810" y2="181" class="line"/>
+  <text x="60" y="280" class="heading">Withdrawal</text>
+  <rect x="220" y="258" width="230" height="72" class="box" fill="#fff5d8" stroke="#d7a928"/>
+  <text x="335" y="287" text-anchor="middle" class="heading">Request is pending</text>
+  <text x="335" y="311" text-anchor="middle" class="body">cash temporarily reserved</text>
+  <rect x="550" y="258" width="230" height="72" class="box" fill="#fff0eb" stroke="#e77854"/>
+  <text x="665" y="287" text-anchor="middle" class="heading">Operator sends money</text>
+  <text x="665" y="311" text-anchor="middle" class="body">outside the app</text>
+  <rect x="880" y="258" width="155" height="72" class="box" fill="#e5f5ee" stroke="#20a464"/>
+  <text x="957" y="287" text-anchor="middle" class="heading">Approve</text>
+  <text x="957" y="311" text-anchor="middle" class="body">or reject/refund</text>
+  <line x1="450" y1="294" x2="540" y2="294" class="line"/>
+  <line x1="780" y1="294" x2="870" y2="294" class="line"/>
+</svg>

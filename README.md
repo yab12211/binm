@@ -1,6 +1,11 @@
 "# bingo" 
 "# bingo1" 
+
 "# bingo1" 
+
+See the [PDF user manual](./Bingo-75-User-Manual.pdf) for a visual, plain-
+language deployment and operation guide, and [USER-MANUAL.md](./USER-MANUAL.md)
+for the editable source version.
 
 ## Admin dashboard
 
