@@ -2801,6 +2801,89 @@ html[data-theme="light"] .wallet-form input {
   flex: 0 0 auto;
 }
 
+/* Final mobile and Telegram WebView polish */
+html, body { min-height: 100%; }
+body { overflow-x: hidden; }
+#app { min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+#app .modal-backdrop {
+  position: fixed;
+  inset: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 42%, rgba(33, 27, 16, .42), rgba(3, 4, 7, .84) 72%);
+  backdrop-filter: blur(12px);
+}
+#app #authModal .modal-card {
+  width: min(100%, 420px);
+  padding: clamp(22px, 6vw, 34px);
+  border-radius: 22px;
+  text-align: left;
+}
+#app #authModal .modal-badge { margin-bottom: 14px; }
+#app #authModal h2 { margin: 0 0 10px; line-height: 1.2; }
+#app #authModal p { line-height: 1.7; }
+#app .player-mobile-nav {
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  background: rgba(12, 15, 17, .96);
+  border-top: 1px solid rgba(214,184,90,.34);
+  box-shadow: 0 -12px 34px rgba(0,0,0,.3);
+  backdrop-filter: blur(14px);
+}
+#app .player-mobile-nav button { min-height: 50px; }
+#app :focus-visible { outline-color: #f2d675; outline-offset: 3px; }
+
+@media (max-width: 620px) {
+  #app .header-round-status { overflow-x: auto; scrollbar-width: none; }
+  #app .header-round-status::-webkit-scrollbar { display: none; }
+  #app .layout { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  #app .card-toolbar { gap: 8px; }
+  #app .cards-count { padding: 7px 10px; border: 1px solid rgba(214,184,90,.24); border-radius: 999px; background: rgba(255,255,255,.035); }
+  #app .player-mobile-nav { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+}
+
+html[data-theme="light"] #app .modal-backdrop {
+  background: rgba(31, 29, 23, .42);
+}
+html[data-theme="light"] #app .player-mobile-nav {
+  background: rgba(255, 253, 247, .97);
+  border-top-color: rgba(146,117,45,.28);
+  box-shadow: 0 -10px 28px rgba(55,46,24,.12);
+}
+
+/* Short, top-down feedback for routine player actions */
+#app .toast-container {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  right: auto;
+  width: min(440px, calc(100vw - 24px));
+  max-width: none;
+  transform: translateX(-50%);
+  z-index: 150;
+  pointer-events: none;
+}
+#app .toast {
+  width: 100%;
+  border-radius: 14px;
+  backdrop-filter: blur(14px);
+  animation: toastDropIn .22s cubic-bezier(.2,.8,.25,1) both;
+}
+#app .toast.toast-leaving { animation: toastLiftOut .18s ease-in both; }
+@keyframes toastDropIn {
+  from { opacity: 0; transform: translateY(-22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes toastLiftOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .toast, #app .toast.toast-leaving { animation: none; }
+}
+
 /* Absolute final header/layout cascade */
 #app .topbar {
   position: relative !important;

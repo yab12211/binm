@@ -416,10 +416,16 @@
     toast.id = 'toast';
     toast.className = `toast ${type}`;
     toast.textContent = message;
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
 
     els.toastContainer.appendChild(toast);
 
-    setTimeout(() => toast.remove(), 3000);
+    window.setTimeout(() => {
+      if (!toast.isConnected) return;
+      toast.classList.add('toast-leaving');
+      window.setTimeout(() => toast.remove(), 180);
+    }, 2000);
   }
 
   function showActionResponse(message, type = 'info', title = 'Action response') {
@@ -693,13 +699,13 @@
     if (msg.action === 'SELECT_CARD' || msg.action === 'RELEASE_CARD') {
       if (!msg.ok) {
         playSfx('error');
-        showActionResponse(msg.reason || 'Card action failed.', 'error', 'Card action');
+        showToast(msg.reason || 'Card action failed.', 'error');
       } else if (msg.action === 'SELECT_CARD') {
         closeCardPreview();
-        showActionResponse('Card selected successfully.', 'success', 'Card selected');
+        showToast('Card selected successfully.', 'success');
         return;
       } else {
-        showActionResponse('Card released successfully.', 'success', 'Card released');
+        showToast('Card released successfully.', 'success');
       }
       if (previewingCardId !== null) {
         renderCardPreviewModal();
@@ -1947,10 +1953,13 @@
     try {
       await authorizedFetch('/api/deposit', { method: 'POST', body: formData });
       setText($('walletDepositStatus'), 'Deposit submitted successfully.');
+      showToast('Deposit submitted successfully.', 'success');
       form.reset();
       await loadWalletPage();
     } catch (error) {
-      setText($('walletDepositStatus'), error.message || 'Deposit failed.');
+      const message = error.message || 'Deposit failed.';
+      setText($('walletDepositStatus'), message);
+      showToast(message, 'error');
     }
   });
 
@@ -1970,10 +1979,13 @@
         })
       });
       setText($('walletWithdrawStatus'), 'Withdrawal request submitted.');
+      showToast('Withdrawal request submitted.', 'success');
       form.reset();
       await loadWalletPage();
     } catch (error) {
-      setText($('walletWithdrawStatus'), error.message || 'Withdrawal failed.');
+      const message = error.message || 'Withdrawal failed.';
+      setText($('walletWithdrawStatus'), message);
+      showToast(message, 'error');
     }
   });
 
