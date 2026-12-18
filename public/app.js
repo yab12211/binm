@@ -795,7 +795,7 @@
     setText(els.roundNumber, `#${gameState.roundNumber}`);
     setText(els.phaseBadge, gameState.phase);
     const appName = gameState.config?.appName || 'Bingo 75';
-    setText(els.appBrandName, appName);
+    setText(els.appBrandName, `♛ ${appName}`);
     document.title = `${appName} — Live Multiplayer`;
 
     if (els.phaseBadge) {

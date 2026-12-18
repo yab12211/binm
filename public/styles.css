@@ -31,12 +31,79 @@ body {
   margin: 0;
   font-family: 'Noto Sans Ethiopic', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background:
-    radial-gradient(circle at 18% 0%, rgba(99, 102, 241, 0.16), transparent 45%),
-    radial-gradient(circle at 82% 8%, rgba(212, 175, 55, 0.14), transparent 40%),
-    radial-gradient(circle at 50% 100%, rgba(0, 240, 255, 0.08), transparent 50%),
-    var(--bg);
+    radial-gradient(circle at 50% -20%, rgba(212, 175, 55, 0.22), transparent 38%),
+    radial-gradient(circle at 12% 24%, rgba(99, 102, 241, 0.16), transparent 34%),
+    radial-gradient(circle at 88% 76%, rgba(239, 68, 68, 0.10), transparent 32%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,0.012) 0 1px, transparent 1px 12px),
+    #050711;
   color: var(--text);
   min-height: 100vh;
+}
+
+h1, h2, h3,
+.brand-copy strong,
+.header-metric strong,
+.hero-ball,
+.phase-badge {
+  font-family: 'Bebas Neue', 'Outfit', 'Noto Sans Ethiopic', sans-serif;
+  letter-spacing: 0.045em;
+}
+
+.topbar {
+  background:
+    linear-gradient(90deg, rgba(5,7,17,0.96), rgba(21,18,38,0.96), rgba(5,7,17,0.96));
+  border-bottom: 2px solid transparent;
+  border-image: var(--gold-grad) 1;
+  box-shadow: 0 10px 34px rgba(0,0,0,0.48);
+}
+
+.header-metric,
+.stat-pill,
+.player-pill,
+.wallet-pill {
+  border-color: rgba(212,175,55,0.38);
+  background: linear-gradient(180deg, rgba(31,35,60,0.96), rgba(13,16,32,0.96));
+  box-shadow: inset 0 1px rgba(255,255,255,0.05), 0 8px 18px rgba(0,0,0,0.24);
+}
+
+.header-metric strong,
+.balance-pill strong,
+.pot-item.highlight strong {
+  color: #fff1a8;
+  text-shadow: 0 0 18px rgba(252,246,186,0.28);
+}
+
+.btn-gold,
+.btn-bingo,
+.bingo-cta-wrap .btn {
+  font-family: 'Bebas Neue', 'Outfit', sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 24px rgba(191,149,63,0.34), inset 0 1px rgba(255,255,255,0.38);
+}
+
+.hero-ball,
+.current-ball,
+.mini-ball {
+  box-shadow:
+    inset 0 -5px 10px rgba(0,0,0,0.28),
+    0 0 0 3px rgba(252,246,186,0.10),
+    0 12px 28px rgba(0,0,0,0.42);
+}
+
+.card-index-btn,
+.mini-card,
+.caller-card,
+.my-card-panel,
+.master-board-card {
+  border-radius: 14px;
+  border-color: rgba(212,175,55,0.28);
+}
+
+.card-index-btn:hover:not(.claimed-other) {
+  border-color: #fcf6ba;
+  box-shadow: 0 0 22px rgba(252,246,186,0.18);
+  transform: translateY(-3px) scale(1.025);
 }
 
 .hidden { display: none !important; }
