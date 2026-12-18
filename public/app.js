@@ -76,7 +76,6 @@
     selectionSubtext: $('selectionSubtext'),
     selectionProgressBar: $('selectionProgressBar'),
     randomCardBtn: $('randomCardBtn'),
-    availableOnlyCheckbox: $('availableOnlyCheckbox'),
     cardsClaimedCount: $('cardsClaimedCount'),
     cardsGrid: $('cardsGrid'),
 
@@ -798,7 +797,14 @@
       prevPhase !== gameState.phase &&
       msg.eventType === 'ROUND_STARTED'
     ) {
-      if (
+      if (gameState.phase === 'PLAYING' && gameState.me?.cardId) {
+        playerViewMode = 'game';
+        document.querySelector('.layout')?.classList.remove('hidden');
+        $('walletPage')?.classList.add('hidden');
+        document.querySelectorAll('[data-player-view]').forEach((button) => {
+          button.classList.toggle('active', button.dataset.playerView === 'game');
+        });
+      } else if (
         (prevPhase === 'WAITING' || prevPhase === 'SELECTING') &&
         !gameState.me?.cardId
       ) {
@@ -1047,7 +1053,6 @@
   function renderCardsGrid() {
     if (!els.cardsGrid) return;
 
-    const availableOnly = Boolean(els.availableOnlyCheckbox?.checked);
     const myId = gameState.me?.id || null;
     const isNextRound =
       gameState.phase === 'PLAYING' ||
@@ -1057,7 +1062,7 @@
       : gameState.claims || {};
     const selectionCards = isNextRound ? cachedNextRoundCards : cachedCards;
 
-    const signature = `${isNextRound ? 'next' : 'current'}:${selectionCards.length}:${availableOnly ? 1 : 0}`;
+    const signature = `${isNextRound ? 'next' : 'current'}:${selectionCards.length}`;
     if (signature !== cardsGridSignature) {
       cardsGridSignature = signature;
       const fragment = document.createDocumentFragment();
@@ -1088,7 +1093,7 @@
       const isMine = claim && myId && claim.playerId === myId;
       const isOther = claim && !isMine;
 
-      cardEl.hidden = Boolean(availableOnly && claim);
+      cardEl.hidden = false;
       cardEl.className =
         `card-index-btn${isMine ? ' claimed-mine' : ''}${isOther ? ' claimed-other' : ''}`;
     }
@@ -1187,17 +1192,8 @@
               : 'Select This Card';
     }
 
-    toggleClass(
-      els.previewCancelBtn,
-      'hidden',
-      !isMine
-    );
     if (els.previewCancelBtn) {
-      const cancelLabel = isNextRound ? 'Cancel hold' : 'Cancel card';
-      els.previewCancelBtn.setAttribute('aria-label', cancelLabel);
-      els.previewCancelBtn.title = cancelLabel;
-      els.previewCancelBtn.innerHTML =
-        '<span class="material-symbols-outlined" aria-hidden="true">cancel</span>';
+      els.previewCancelBtn.textContent = 'Cancel';
     }
 
     els.previewBingoGrid.innerHTML = '';
@@ -1804,11 +1800,6 @@
     openCardPreview(card.id);
   });
 
-  els.availableOnlyCheckbox?.addEventListener(
-    'change',
-    renderCardsGrid
-  );
-
   els.autoDaubCheckbox?.addEventListener('change', (e) => {
     autoDaub = e.target.checked;
 
@@ -1832,7 +1823,18 @@
   });
 
   els.previewCancelBtn?.addEventListener('click', () => {
-    send({ type: 'RELEASE_CARD' });
+    if (!previewingCardId || !gameState) {
+      closeCardPreview();
+      return;
+    }
+    const isNextRound = gameState.phase === 'PLAYING' || gameState.phase === 'FINISHED';
+    const claims = isNextRound ? gameState.nextRoundClaims || {} : gameState.claims || {};
+    const claim = claims[previewingCardId];
+    if (claim && claim.playerId === gameState.me?.id) {
+      send({ type: 'RELEASE_CARD' });
+    } else {
+      closeCardPreview();
+    }
   });
 
   els.cardPreviewModal?.addEventListener('click', (e) => {

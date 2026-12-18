@@ -1584,6 +1584,23 @@ input:focus {
   }
 }
 
+#app .preview-modal-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#app .preview-modal-actions .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 5px;
+  white-space: nowrap;
+  font-size: .82rem;
+}
+@media (max-width: 420px) {
+  #app .preview-modal-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #app .preview-modal-actions .btn { font-size: .76rem; }
+}
+
 /* 1xBet inspired light theme */
 html[data-theme="light"] {
   --bg: #f3f5f7;
