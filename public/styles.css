@@ -2086,6 +2086,774 @@ html[data-theme="light"] input, html[data-theme="light"] select, html[data-theme
   .caller-card, .my-card-panel, .master-board-card { padding: 13px; }
 }
 
+/* Complete premium casino player redesign — final player-only visual system */
+#app {
+  --casino-black: #08090d;
+  --casino-charcoal: #11131a;
+  --casino-elevated: #191c26;
+  --casino-gold: #d4af37;
+  --casino-warm-gold: #f2d675;
+  --casino-muted-gold: #92752d;
+  --casino-purple: #32223f;
+  --casino-green: #12382b;
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(212, 175, 55, .18), transparent 38%),
+    radial-gradient(circle at 85% 32%, rgba(85, 58, 120, .16), transparent 28%),
+    radial-gradient(circle at 12% 72%, rgba(18, 56, 43, .22), transparent 34%),
+    #08090d;
+}
+
+#app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.012) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.012) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.7), transparent 78%);
+}
+
+#app .topbar {
+  min-height: 82px;
+  border-bottom: 1px solid rgba(212,175,55,.54);
+  background:
+    linear-gradient(90deg, rgba(8,9,13,.97), rgba(21,24,34,.98) 48%, rgba(8,9,13,.97));
+  box-shadow: 0 16px 44px rgba(0,0,0,.5), inset 0 -1px rgba(242,214,117,.12);
+  backdrop-filter: blur(18px);
+}
+
+#app .brand-copy strong {
+  font-family: 'Outfit', 'Noto Sans Ethiopic', sans-serif;
+  font-size: 1.12rem;
+  font-weight: 900;
+  letter-spacing: .075em;
+  background: linear-gradient(180deg, #fff1ad, #c99a32);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+#app .brand-copy span {
+  color: #bba76f;
+  letter-spacing: .18em;
+}
+
+#app .header-brand .mini-ball {
+  border: 1px solid rgba(255,241,190,.58);
+  box-shadow: inset 0 -5px 9px rgba(0,0,0,.32), 0 7px 16px rgba(0,0,0,.44);
+}
+
+#app .header-metric,
+#app .header-wallet,
+#app .header-icon-btn {
+  border-color: rgba(212,175,55,.30);
+  background:
+    linear-gradient(145deg, rgba(31,34,48,.96), rgba(13,15,23,.98));
+  box-shadow: inset 0 1px rgba(255,255,255,.07), 0 9px 22px rgba(0,0,0,.24);
+}
+
+#app .header-metric strong,
+#app .wallet-item strong {
+  color: #f5df93;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 14px rgba(242,214,117,.16);
+}
+
+#app .layout {
+  width: min(1240px, 100%);
+  padding-top: 22px;
+}
+
+#app .main-panel {
+  min-width: 0;
+}
+
+#app .selection-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 150px;
+  background:
+    linear-gradient(100deg, rgba(212,175,55,.14), transparent 42%),
+    radial-gradient(circle at 82% 20%, rgba(98,67,126,.32), transparent 32%),
+    linear-gradient(145deg, #202332, #12141d);
+  border: 1px solid rgba(212,175,55,.38);
+  border-radius: 20px;
+  box-shadow: 0 22px 52px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.07);
+}
+
+#app .selection-hero::before {
+  content: "VIP";
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(242,214,117,.07);
+  font-family: 'Bebas Neue', 'Outfit', sans-serif;
+  font-size: 118px;
+  letter-spacing: .08em;
+  pointer-events: none;
+}
+
+#app .selection-info h2,
+#app .selection-heading {
+  font-family: 'Outfit', 'Noto Sans Ethiopic', sans-serif;
+  font-weight: 900;
+  letter-spacing: -.035em;
+}
+
+#app .selection-info h2 {
+  font-size: clamp(1.55rem, 4vw, 2.35rem);
+}
+
+#app .progress-wrap {
+  height: 8px;
+  border: 1px solid rgba(212,175,55,.24);
+  background: rgba(0,0,0,.38);
+  border-radius: 999px;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.38);
+}
+
+#app .progress-bar {
+  background: linear-gradient(90deg, #8d7028, #f2d675, #d4af37);
+  box-shadow: 0 0 16px rgba(242,214,117,.38);
+}
+
+#app .card-toolbar {
+  border: 1px solid rgba(212,175,55,.18);
+  border-radius: 16px;
+  background: rgba(17,19,26,.78);
+  padding: 12px;
+  box-shadow: 0 14px 32px rgba(0,0,0,.22);
+  backdrop-filter: blur(12px);
+}
+
+#app .cards-grid {
+  gap: 10px;
+}
+
+#app .card-index-btn {
+  aspect-ratio: 1;
+  border: 1px solid rgba(212,175,55,.48);
+  border-radius: 13px;
+  background:
+    radial-gradient(circle at 50% 28%, rgba(54,87,71,.96), rgba(18,33,29,.98) 72%);
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.13),
+    inset 0 -7px rgba(0,0,0,.18),
+    0 8px 18px rgba(0,0,0,.32);
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+
+#app .card-index-btn::before {
+  inset: 5px;
+  border: 1px solid rgba(242,214,117,.18);
+  border-radius: 9px;
+}
+
+#app .card-index-btn:hover:not(.claimed-other) {
+  transform: translateY(-4px) scale(1.025);
+  border-color: #f2d675;
+  box-shadow: 0 0 22px rgba(212,175,55,.22), 0 14px 24px rgba(0,0,0,.38);
+}
+
+#app .card-index-btn.claimed-mine {
+  background: linear-gradient(145deg, #e1c45f, #8d6822);
+  border-color: #fff0a9;
+  color: #1d1607;
+  box-shadow: 0 0 24px rgba(242,214,117,.34);
+}
+
+#app .play-grid {
+  gap: 18px;
+}
+
+#app .caller-card,
+#app .my-card-panel,
+#app .master-board-card,
+#app .spectator-panel {
+  background:
+    linear-gradient(145deg, rgba(28,31,43,.98), rgba(13,15,23,.99));
+  border: 1px solid rgba(212,175,55,.38);
+  box-shadow: 0 20px 48px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.06);
+}
+
+#app .caller-card {
+  background:
+    radial-gradient(ellipse at 15% 50%, rgba(85,58,120,.26), transparent 48%),
+    linear-gradient(145deg, #1d202d, #0d0f17);
+}
+
+#app .hero-ball {
+  border: 3px solid #f2dfa2;
+  outline: 1px solid rgba(255,255,255,.48);
+  outline-offset: -7px;
+  box-shadow: 0 0 28px rgba(212,175,55,.22), inset 0 -9px 14px rgba(0,0,0,.24);
+}
+
+#app .ring-fg {
+  stroke: #d4af37;
+  filter: drop-shadow(0 0 5px rgba(212,175,55,.42));
+}
+
+#app .amharic-call-text,
+#app #nextBallCountdown {
+  color: #f2d675;
+  text-shadow: 0 0 16px rgba(242,214,117,.22);
+}
+
+#app .bingo-card-large {
+  filter: drop-shadow(0 18px 24px rgba(0,0,0,.28));
+}
+
+#app .large-col-head {
+  background: linear-gradient(180deg, #ecd57f, #a7802b);
+  color: #211707;
+  border: 1px solid rgba(255,241,190,.62);
+  box-shadow: inset 0 1px rgba(255,255,255,.48), 0 5px 10px rgba(0,0,0,.26);
+}
+
+#app .large-cell {
+  background: linear-gradient(145deg, #f6f1de, #cfc7af);
+  color: #173629;
+  border: 1px solid rgba(255,255,255,.62);
+  box-shadow: inset 0 1px rgba(255,255,255,.55), 0 5px 10px rgba(0,0,0,.2);
+}
+
+#app .large-cell.daubed {
+  background: linear-gradient(145deg, #edcc65, #ad7b27);
+  color: #241806;
+  border-color: #fff0a8;
+  box-shadow: 0 0 20px rgba(212,175,55,.38), inset 0 1px rgba(255,255,255,.44);
+}
+
+#app .large-cell.matchable {
+  border: 2px solid #f2d675;
+  box-shadow: 0 0 18px rgba(242,214,117,.32);
+}
+
+#app .btn-gold,
+#app .btn-bingo {
+  background: linear-gradient(135deg, #927126, #f2d675 48%, #ba8929 72%, #80601e);
+  color: #211707;
+  border: 1px solid rgba(255,240,174,.76);
+  font-family: 'Outfit', sans-serif;
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  box-shadow: 0 12px 28px rgba(170,126,38,.34), inset 0 1px rgba(255,255,255,.52);
+}
+
+#app .btn-bingo {
+  min-height: 54px;
+  border-radius: 14px;
+}
+
+#app .modal-card,
+#app .winner-dialog,
+#app .bingo-validation-card,
+#app .ad-popup-card {
+  background: linear-gradient(145deg, rgba(36,38,50,.98), rgba(13,14,21,.99));
+  border: 1px solid rgba(212,175,55,.52);
+  border-radius: 22px;
+  box-shadow: 0 30px 92px rgba(0,0,0,.72), inset 0 1px rgba(255,255,255,.08);
+}
+
+#app .modal-badge,
+#app .winner-tag {
+  background: linear-gradient(135deg, #92752d, #f2d675, #b58a2b);
+  color: #201708;
+  border: 0;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+#app .toast {
+  border: 1px solid rgba(212,175,55,.38);
+  background: rgba(18,20,28,.97);
+  box-shadow: 0 18px 42px rgba(0,0,0,.48);
+}
+
+#app .master-num.drawn {
+  background: rgba(212,175,55,.22);
+  color: #f7dfa0;
+}
+
+#app .master-num.latest {
+  background: #f2d675;
+  color: #201708;
+  box-shadow: 0 0 18px rgba(242,214,117,.56);
+}
+
+#app .player-banner-ad {
+  border: 1px solid rgba(212,175,55,.42);
+  background: linear-gradient(90deg, rgba(17,53,39,.96), rgba(54,37,17,.96));
+  box-shadow: 0 14px 34px rgba(0,0,0,.36);
+}
+
+.player-mobile-nav {
+  display: none;
+}
+
+@media (max-width: 620px) {
+  #app .topbar {
+    min-height: 64px;
+  }
+  #app .layout {
+    padding: 12px 8px calc(82px + env(safe-area-inset-bottom));
+  }
+  #app .selection-hero {
+    min-height: 125px;
+    border-radius: 16px;
+  }
+  #app .selection-hero::before {
+    right: 10px;
+    font-size: 82px;
+  }
+  #app .cards-grid {
+    gap: 7px;
+  }
+  #app .card-toolbar {
+    border-radius: 12px;
+  }
+  #app .caller-card,
+  #app .my-card-panel,
+  #app .master-board-card {
+    border-radius: 16px;
+  }
+  #app .modal-card {
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+
+  .player-mobile-nav {
+    position: fixed;
+    left: 50%;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    z-index: 90;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: min(330px, calc(100% - 24px));
+    transform: translateX(-50%);
+    padding: 6px;
+    border: 1px solid rgba(212,175,55,.42);
+    border-radius: 18px;
+    background: rgba(17,19,26,.94);
+    box-shadow: 0 18px 44px rgba(0,0,0,.58);
+    backdrop-filter: blur(16px);
+  }
+  .player-mobile-nav button {
+    display: grid;
+    place-items: center;
+    gap: 1px;
+    min-height: 52px;
+    color: #aaa79b;
+    background: transparent;
+    border: 0;
+    border-radius: 13px;
+    font: inherit;
+  }
+  .player-mobile-nav button span {
+    color: #d4af37;
+    font-size: 1.05rem;
+  }
+  .player-mobile-nav button small {
+    font-size: .66rem;
+  }
+  .player-mobile-nav button.active {
+    color: #f5f3ed;
+    background: rgba(212,175,55,.14);
+  }
+  #app .app-footer {
+    padding-bottom: 76px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app *, #app *::before, #app *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Complete premium casino system — final player-only override */
+:root {
+  --casino-bg: #08090d;
+  --casino-charcoal: #11131a;
+  --casino-elevated: #191c26;
+  --casino-gold: #d4af37;
+  --casino-gold-hi: #f2d675;
+  --casino-gold-muted: #92752d;
+  --casino-text: #f5f5f5;
+  --casino-muted: #a7a9b4;
+  --casino-success: #39a96b;
+  --casino-danger: #d95c64;
+  --casino-purple: #32223f;
+  --casino-radius: 18px;
+}
+
+body {
+  font-family: 'Inter', 'Noto Sans Ethiopic', system-ui, sans-serif;
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(212,175,55,.16), transparent 42%),
+    radial-gradient(circle at 92% 38%, rgba(50,34,63,.18), transparent 30%),
+    radial-gradient(circle at 8% 76%, rgba(18,56,43,.16), transparent 34%),
+    var(--casino-bg);
+}
+
+#app {
+  background: transparent;
+  min-height: 100dvh;
+}
+
+#app h1, #app h2, #app h3,
+#app .brand-copy strong,
+#app .selection-info h2,
+#app .winner-dialog h2 {
+  font-family: 'Cinzel', 'Noto Sans Ethiopic', serif;
+  letter-spacing: -.018em;
+}
+
+#app .header-metric strong,
+#app .wallet-item strong,
+#app .timer-pill strong,
+#app .card-index-num,
+#app .hero-ball,
+#app .master-num {
+  font-family: 'Roboto Mono', 'Noto Sans Ethiopic', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .topbar {
+  background:
+    linear-gradient(110deg, rgba(8,9,13,.98), rgba(25,28,38,.98) 52%, rgba(8,9,13,.98));
+  border-bottom: 1px solid rgba(212,175,55,.52);
+  box-shadow: 0 14px 42px rgba(0,0,0,.56), inset 0 -1px rgba(242,214,117,.10);
+}
+
+#app .header-metric,
+#app .header-wallet,
+#app .header-icon-btn {
+  background: linear-gradient(145deg, rgba(28,31,43,.96), rgba(15,17,25,.98));
+  border-color: rgba(212,175,55,.30);
+  box-shadow: inset 0 1px rgba(255,255,255,.06), 0 8px 22px rgba(0,0,0,.28);
+}
+
+#app .header-metric strong,
+#app .wallet-item strong,
+#app .brand-copy strong {
+  color: var(--casino-gold-hi);
+}
+
+#app .brand-copy strong {
+  background: linear-gradient(180deg, #fff1af, #c99a32);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+#app .layout {
+  width: min(1240px, 100%);
+  margin: 0 auto;
+  padding-top: 20px;
+}
+
+#app .selection-hero,
+#app .caller-card,
+#app .my-card-panel,
+#app .master-board-card,
+#app .spectator-panel,
+#app .card-toolbar,
+#app .player-banner-ad {
+  background:
+    linear-gradient(145deg, rgba(25,28,38,.97), rgba(17,19,26,.99));
+  border: 1px solid rgba(212,175,55,.34);
+  border-radius: var(--casino-radius);
+  box-shadow: 0 18px 46px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.055);
+}
+
+#app .selection-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 148px;
+  background:
+    radial-gradient(circle at 82% 20%, rgba(50,34,63,.36), transparent 34%),
+    linear-gradient(145deg, rgba(25,28,38,.98), rgba(17,19,26,.99));
+}
+
+#app .selection-hero::after {
+  content: "◆";
+  position: absolute;
+  right: 28px;
+  bottom: -52px;
+  color: rgba(212,175,55,.07);
+  font-family: Georgia, serif;
+  font-size: 180px;
+  pointer-events: none;
+}
+
+#app .selection-info h2 {
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+}
+
+#app .progress-wrap {
+  height: 9px;
+  border: 1px solid rgba(212,175,55,.22);
+  background: rgba(0,0,0,.42);
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.38);
+}
+
+#app .progress-bar {
+  background: linear-gradient(90deg, #92752d, #f2d675);
+  box-shadow: 0 0 16px rgba(242,214,117,.38);
+  transition: none;
+  will-change: width;
+}
+
+#app .cards-grid {
+  gap: 10px;
+}
+
+#app .card-index-btn {
+  position: relative;
+  border: 1px solid rgba(212,175,55,.46);
+  border-radius: 13px;
+  background:
+    radial-gradient(circle at 50% 28%, rgba(43,83,68,.95), rgba(21,39,34,.98) 70%);
+  box-shadow: inset 0 1px rgba(255,255,255,.14), inset 0 -7px rgba(0,0,0,.18), 0 8px 18px rgba(0,0,0,.34);
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+
+#app .card-index-btn::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(242,214,117,.16);
+  border-radius: 9px;
+  pointer-events: none;
+}
+
+#app .card-index-btn:hover:not(.claimed-other) {
+  transform: translateY(-4px);
+  border-color: #f2d675;
+  box-shadow: 0 0 24px rgba(212,175,55,.22), 0 14px 26px rgba(0,0,0,.38);
+}
+
+#app .card-index-btn.claimed-mine {
+  background: linear-gradient(145deg, #dec15e, #92752d);
+  color: #211707;
+  border-color: #fff0a9;
+  box-shadow: 0 0 24px rgba(242,214,117,.34);
+}
+
+#app .caller-card,
+#app .my-card-panel,
+#app .master-board-card {
+  background:
+    radial-gradient(ellipse at 12% 50%, rgba(50,34,63,.20), transparent 42%),
+    linear-gradient(145deg, rgba(25,28,38,.98), rgba(15,17,25,.99));
+  border: 1px solid rgba(212,175,55,.38);
+  box-shadow: 0 20px 50px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.06);
+}
+
+#app .hero-ball {
+  border: 3px solid #f2d675;
+  outline: 1px solid rgba(255,255,255,.48);
+  outline-offset: -7px;
+  box-shadow: 0 0 30px rgba(212,175,55,.24), inset 0 -9px 14px rgba(0,0,0,.24);
+}
+
+#app .ring-fg {
+  stroke: #d4af37;
+  filter: drop-shadow(0 0 5px rgba(212,175,55,.42));
+}
+
+#app .amharic-call-text,
+#app #nextBallCountdown {
+  color: #f2d675;
+  text-shadow: 0 0 16px rgba(242,214,117,.22);
+}
+
+#app .bingo-card-large {
+  filter: drop-shadow(0 18px 24px rgba(0,0,0,.28));
+}
+
+#app .large-col-head {
+  background: linear-gradient(180deg, #ecd67f, #9b782b);
+  color: #211707;
+  border: 1px solid rgba(255,241,190,.62);
+  box-shadow: inset 0 1px rgba(255,255,255,.48), 0 5px 10px rgba(0,0,0,.26);
+}
+
+#app .large-cell {
+  background: linear-gradient(145deg, #f7f3e3, #cfc7af);
+  color: #173629;
+  border: 1px solid rgba(255,255,255,.62);
+  box-shadow: inset 0 1px rgba(255,255,255,.55), 0 5px 10px rgba(0,0,0,.20);
+}
+
+#app .large-cell.daubed {
+  background: linear-gradient(145deg, #edcc65, #ad7b27);
+  color: #241806;
+  border-color: #fff0a8;
+  box-shadow: 0 0 20px rgba(212,175,55,.38), inset 0 1px rgba(255,255,255,.44);
+}
+
+#app .large-cell.matchable {
+  border: 2px solid #f2d675;
+  box-shadow: 0 0 18px rgba(242,214,117,.32);
+  animation: casinoCellPulse 1.15s ease-in-out infinite;
+}
+
+@keyframes casinoCellPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(242,214,117,.22); }
+  50% { box-shadow: 0 0 22px rgba(242,214,117,.58); }
+}
+
+#app .btn-gold,
+#app .btn-bingo {
+  background: linear-gradient(135deg, #927126, #f2d675 48%, #ba8929 72%, #80601e);
+  color: #211707;
+  border: 1px solid rgba(255,240,174,.76);
+  font-family: 'Cinzel', 'Noto Sans Ethiopic', serif;
+  font-weight: 800;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  box-shadow: 0 12px 28px rgba(170,126,38,.34), inset 0 1px rgba(255,255,255,.52);
+}
+
+#app .btn-bingo {
+  min-height: 54px;
+  border-radius: 14px;
+}
+
+#app .modal-card,
+#app .winner-dialog,
+#app .bingo-validation-card,
+#app .ad-popup-card {
+  background: linear-gradient(145deg, rgba(36,38,50,.98), rgba(13,14,21,.99));
+  border: 1px solid rgba(212,175,55,.52);
+  border-radius: 22px;
+  box-shadow: 0 30px 92px rgba(0,0,0,.72), inset 0 1px rgba(255,255,255,.08);
+}
+
+#app .modal-badge,
+#app .winner-tag {
+  background: linear-gradient(135deg, #92752d, #f2d675, #b58a2b);
+  color: #201708;
+  border: 0;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+#app .toast {
+  border: 1px solid rgba(212,175,55,.38);
+  background: rgba(17,19,26,.97);
+  box-shadow: 0 18px 42px rgba(0,0,0,.48);
+}
+
+#app .master-num.drawn {
+  background: rgba(212,175,55,.22);
+  color: #f7dfa0;
+}
+
+#app .master-num.latest {
+  background: #f2d675;
+  color: #201708;
+  box-shadow: 0 0 18px rgba(242,214,117,.56);
+}
+
+#app .player-banner-ad {
+  border: 1px solid rgba(212,175,55,.42);
+  background: linear-gradient(90deg, rgba(17,53,39,.96), rgba(54,37,17,.96));
+  box-shadow: 0 14px 34px rgba(0,0,0,.36);
+}
+
+html[data-theme="light"] body {
+  background:
+    radial-gradient(ellipse at 50% -12%, rgba(212,175,55,.24), transparent 44%),
+    #f2f0e9;
+}
+
+html[data-theme="light"] #app .topbar {
+  background: linear-gradient(110deg, #fffdfa, #f4edda 52%, #fffdfa);
+}
+
+html[data-theme="light"] #app .header-metric,
+html[data-theme="light"] #app .header-wallet,
+html[data-theme="light"] #app .header-icon-btn,
+html[data-theme="light"] #app .selection-hero,
+html[data-theme="light"] #app .caller-card,
+html[data-theme="light"] #app .my-card-panel,
+html[data-theme="light"] #app .master-board-card,
+html[data-theme="light"] #app .spectator-panel,
+html[data-theme="light"] #app .card-toolbar {
+  background: linear-gradient(145deg, #fffefa, #f3eedf);
+  color: #24241f;
+  border-color: rgba(146,117,45,.38);
+  box-shadow: 0 12px 30px rgba(55,46,24,.12);
+}
+
+html[data-theme="light"] #app .header-metric strong,
+html[data-theme="light"] #app .wallet-item strong,
+html[data-theme="light"] #app .amharic-call-text,
+html[data-theme="light"] #app #nextBallCountdown {
+  color: #755514;
+  text-shadow: none;
+}
+
+@media (max-width: 620px) {
+  #app .topbar {
+    min-height: 64px;
+  }
+  #app .layout {
+    padding: 12px 8px calc(82px + env(safe-area-inset-bottom));
+  }
+  #app .selection-hero {
+    min-height: 125px;
+    border-radius: 16px;
+  }
+  #app .selection-hero::after {
+    right: 8px;
+    bottom: -38px;
+    font-size: 118px;
+  }
+  #app .cards-grid {
+    gap: 7px;
+  }
+  #app .card-toolbar {
+    border-radius: 12px;
+  }
+  #app .caller-card,
+  #app .my-card-panel,
+  #app .master-board-card {
+    border-radius: 16px;
+  }
+  #app .modal-card {
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+  #app .app-footer {
+    padding-bottom: 76px;
+  }
+  .player-mobile-nav {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app *, #app *::before, #app *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
 /* Premium casino player redesign. Scoped to the player application. */
 #app {
   --casino-gold: #d6b85a;

@@ -1800,6 +1800,21 @@
     }
   });
 
+  document.querySelectorAll('[data-player-target]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const targetId = button.dataset.playerTarget;
+      const target = targetId === 'topbar'
+        ? document.querySelector('.topbar')
+        : $(targetId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      document.querySelectorAll('[data-player-target]').forEach((item) => {
+        item.classList.toggle('active', item === button);
+      });
+    });
+  });
+
   // Keep countdown and progress updates on the browser's paint cycle for smooth motion.
   let spectatorTextSecond = -1;
   function countdownAnimationLoop() {
