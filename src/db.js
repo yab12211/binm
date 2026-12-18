@@ -33,7 +33,18 @@ class InMemoryDB {
   }
 
   async init() {
+    if (!Number.isFinite(this.roundNumber)) this.roundNumber = 0;
     return this;
+  }
+
+  async getCurrentRoundNumber() {
+    return Math.max(0, Number(this.roundNumber || 0));
+  }
+
+  async setCurrentRoundNumber(roundNumber) {
+    const value = Math.max(0, Number(roundNumber) || 0);
+    this.roundNumber = value;
+    return { ok: true, roundNumber: value };
   }
 
   async close() {
@@ -49,6 +60,7 @@ class InMemoryDB {
     this.sessions.clear();
     this.transactions.length = 0;
     this.roundHistory.length = 0;
+    this.roundNumber = 0;
     this.managedBots.clear();
     this.ads.clear();
     this.houseBalance = 0;
@@ -58,6 +70,7 @@ class InMemoryDB {
     this.systemAccountNumbers = { house: '', bonus: '', referral: '', bot: '' };
     this.appSettings = null;
     this.integrationSettings = {};
+    this.roundNumber = 0;
     return { ok: true };
   }
 
@@ -707,6 +720,7 @@ class InMemoryDB {
     };
     this.roundHistory.unshift(round);
     if (this.roundHistory.length > 500) this.roundHistory.length = 500;
+    this.roundNumber = Math.max(Number(this.roundNumber || 0), Number(roundNumber) || 0);
     return { ok: true, round };
   }
 

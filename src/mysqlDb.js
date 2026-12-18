@@ -311,6 +311,24 @@ class MySQLDB {
     }
   }
 
+  async getCurrentRoundNumber() {
+    if (!this.pool) return 0;
+    const [rows] = await this.pool.query(
+      "SELECT setting_value FROM bingo_app_settings WHERE setting_key = 'current_round_number'"
+    );
+    return rows.length ? Math.max(0, Number(rows[0].setting_value) || 0) : 0;
+  }
+
+  async setCurrentRoundNumber(roundNumber) {
+    if (!this.pool) throw new Error('Database is not initialized.');
+    const value = Math.max(0, Number(roundNumber) || 0);
+    await this.pool.query(
+      'INSERT INTO bingo_app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value), updated_at=VALUES(updated_at)',
+      ['current_round_number', String(value), Date.now()]
+    );
+    return { ok: true, roundNumber: value };
+  }
+
   async resetSystem() {
     if (!this.pool) throw new Error('Database is not initialized.');
     await this.pool.query('DELETE FROM bingo_sessions');
@@ -999,6 +1017,7 @@ class MySQLDB {
 
   async recordRoundResult({ roundNumber, winner = null, pot = null, drawnCount = 0, finishReason = null }) {
     const time = Date.now();
+    await this.setCurrentRoundNumber(roundNumber);
     let winnerId = winner ? String(winner.playerId || '') : '';
     let storedWinnerId = winnerId;
     if (winnerId.startsWith('managed-')) {

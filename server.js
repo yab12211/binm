@@ -1219,6 +1219,9 @@ function createBingoServer(options = {}) {
     if (typeof db.init === 'function') {
       await db.init();
     }
+    if (typeof db.getCurrentRoundNumber === 'function') {
+      game.roundNumber = await db.getCurrentRoundNumber();
+    }
     if (typeof db.getIntegrationSettings === 'function') {
       const integrations = await db.getIntegrationSettings();
       if (Object.hasOwn(integrations, 'telegramBotToken') && integrations.telegramBotToken) {

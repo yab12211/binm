@@ -28,7 +28,7 @@ class GameManager extends EventEmitter {
     this.botEnabled = options.botEnabled ?? false;
     this.botWinChancePercent = options.botWinChancePercent ?? 0;
 
-    this.roundNumber = 0;
+    this.roundNumber = options.initialRoundNumber ?? 0;
     this.phase = PHASES.WAITING;
     this.cards = [];
     this.hiddenCards = [];
@@ -190,6 +190,9 @@ class GameManager extends EventEmitter {
       this.pendingSettings = null;
     }
     this.roundNumber += 1;
+    if (typeof this.db.setCurrentRoundNumber === 'function') {
+      void this.db.setCurrentRoundNumber(this.roundNumber);
+    }
     this.phase = PHASES.WAITING;
     const allRoundCards = generateCards(150);
     this.cards = this.nextRoundCards.length === this.cardCount
