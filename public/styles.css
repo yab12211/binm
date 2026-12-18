@@ -954,6 +954,13 @@ input:focus {
   transform: translateY(-1px);
 }
 
+@media (hover: none), (pointer: coarse) {
+  .large-cell:hover:not(:disabled) {
+    border-color: var(--border);
+    transform: none;
+  }
+}
+
 /* State 2: Called by server, not yet daubed by user */
 .large-cell.matchable {
   border: 2px solid var(--neon-cyan);
@@ -1690,7 +1697,7 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
   grid-area: round;
   display: grid;
   grid-template-columns: repeat(4, max-content);
-  justify-content: space-evenly;
+  justify-content: space-between;
   gap: 8px;
   align-items: stretch;
 }
@@ -1778,7 +1785,7 @@ html[data-theme="light"] .wallet-item strong { color: #075f9f; }
   .brand-copy span { font-size: 0.55rem; }
   .header-round-status {
     grid-template-columns: repeat(4, max-content);
-    justify-content: space-evenly;
+    justify-content: space-between;
     gap: 4px;
   }
   .header-round-status .header-metric { min-width: 0; padding: 5px 6px; }

@@ -100,6 +100,7 @@
     myBingoGrid: $('myBingoGrid'),
     claimBingoBtn: $('claimBingoBtn'),
     spectatorNotice: $('spectatorNotice'),
+    spectatorNoticeText: $('spectatorNoticeText'),
     masterBoard: $('masterBoard'),
 
     activityFeed: $('activityFeed')
@@ -402,6 +403,28 @@
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
+  function estimateCurrentRoundRemainingSeconds() {
+    if (!gameState) return 0;
+    const cfg = gameState.config || {};
+    const drawn = Array.isArray(gameState.drawnNumbers) ? gameState.drawnNumbers.length : 0;
+    const remainingBalls = Math.max(0, 75 - drawn);
+    const drawIntervalMs = Number(cfg.drawIntervalMs || 3000);
+    const resetSeconds = Number(cfg.resetDelayMs || 10000) / 1000;
+    const serverRemaining = gameState.timers?.nextDrawAt
+      ? Math.max(0, gameState.timers.nextDrawAt - (Date.now() + serverTimeOffset))
+      : 0;
+    const estimatedMs = serverRemaining + (remainingBalls * drawIntervalMs) + (resetSeconds * 1000);
+    return Math.max(0, Math.ceil(estimatedMs / 1000));
+  }
+
+  function formatEstimatedWait(totalSeconds) {
+    const seconds = Math.max(0, Math.round(totalSeconds));
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.floor(seconds / 60);
+    const remaining = seconds % 60;
+    return remaining ? `about ${minutes}m ${remaining}s` : `about ${minutes}m`;
+  }
+
   function showTelegramGate(title, message) {
     setText(els.tgGateTitle, title);
     setText(els.tgGateMessage, message);
@@ -559,6 +582,10 @@
       if (!msg.ok) {
         playSfx('error');
         showToast(msg.reason || 'BINGO claim rejected.', 'error');
+        if (Array.isArray(msg.daubed)) {
+          localDaubs = new Set(msg.daubed);
+          renderMyCard();
+        }
       } else {
         playSfx('bingo');
 
@@ -1122,6 +1149,18 @@
     if (!myCardId) {
       toggleClass(els.myCardContainer, 'hidden', true);
       toggleClass(els.spectatorNotice, 'hidden', false);
+      if (gameState.phase === 'PLAYING') {
+        const estimatedSeconds = estimateCurrentRoundRemainingSeconds();
+        setText(
+          els.spectatorNoticeText,
+          `An ongoing round is in progress. Estimated wait until the next card-selection period: ${formatEstimatedWait(estimatedSeconds)}. You can still select a card for the next round below.`
+        );
+      } else {
+        setText(
+          els.spectatorNoticeText,
+          'Only one round runs at a time. Watch the live draw and select a card for the next round while this round is active.'
+        );
+      }
       return;
     }
 
@@ -1645,7 +1684,21 @@
   });
 
   // Keep countdown updates running.
-  setInterval(updateCountdowns, 250);
+  setInterval(() => {
+    updateCountdowns();
+    if (
+      gameState?.phase === 'PLAYING' &&
+      !gameState.me?.cardId &&
+      els.spectatorNotice &&
+      !els.spectatorNotice.classList.contains('hidden')
+    ) {
+      const estimatedSeconds = estimateCurrentRoundRemainingSeconds();
+      setText(
+        els.spectatorNoticeText,
+        `An ongoing round is in progress. Estimated wait until the next card-selection period: ${formatEstimatedWait(estimatedSeconds)}. You can still select a card for the next round below.`
+      );
+    }
+  }, 1000);
 
   // Start the game connection.
   connectWebSocket();

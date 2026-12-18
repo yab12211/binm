@@ -1132,6 +1132,9 @@ function createBingoServer(options = {}) {
             return;
           }
           const result = await game.claimBingo(ws.playerId);
+          if (!result.ok && Array.isArray(result.daubed)) {
+            sendJson(ws, { type: 'DAUB_SYNC', daubed: result.daubed });
+          }
           sendJson(ws, { type: 'ACTION_RESULT', action: 'CLAIM_BINGO', ...result });
           break;
         }

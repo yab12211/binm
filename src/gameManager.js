@@ -848,9 +848,25 @@ class GameManager extends EventEmitter {
         `${player.name} (Card #${card.id}) called BINGO — validation failed! Round continues.`,
         'invalid'
       );
+      const validDaubs = new Set(['2,2']);
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 5; c++) {
+          const value = card.grid[r][c];
+          if (
+            value === 'FREE' ||
+            this.drawnSet.has(value)
+          ) {
+            if (player.daubed.has(`${r},${c}`)) {
+              validDaubs.add(`${r},${c}`);
+            }
+          }
+        }
+      }
+      player.daubed = validDaubs;
       return {
         ok: false,
-        reason: 'Validation failed: your card does not yet have a complete row, column, or diagonal of drawn numbers.'
+        reason: 'Validation failed: your card does not yet have a complete row, column, or diagonal of drawn numbers.',
+        daubed: Array.from(validDaubs)
       };
     }
 
