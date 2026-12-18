@@ -1934,3 +1934,457 @@ html[data-theme="light"] .wallet-item strong { color: #075f9f; }
   .header-brand .mini-ball { width: 18px; height: 18px; }
   .wallet-item .label { font-size: 0.58rem; }
 }
+
+/* Casino floor finish for the player experience */
+:root {
+  --bg: #08090d;
+  --surface: rgba(22, 24, 32, .96);
+  --surface-2: rgba(30, 32, 42, .98);
+  --border: rgba(198, 190, 168, .16);
+  --border-gold: rgba(212, 175, 55, .42);
+  --text: #f5f3ed;
+  --muted: #a7a9b4;
+  --gold-1: #b58a2b;
+  --gold-2: #f2d675;
+  --gold-3: #92752d;
+  --gold-grad: linear-gradient(135deg, #92752d, #f2d675 48%, #b58a2b);
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 50% -15%, rgba(123, 92, 29, .15), transparent 42%),
+    radial-gradient(circle at 50% 38%, rgba(67, 51, 24, .08), transparent 55%),
+    #08090d;
+}
+
+.topbar {
+  background: linear-gradient(100deg, #07110e 0%, #10271d 48%, #07110e 100%);
+  border-bottom: 1px solid rgba(223, 190, 103, 0.72);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.48), inset 0 -1px rgba(255, 235, 174, 0.12);
+}
+
+.header-metric,
+.header-wallet,
+.caller-card,
+.my-card-panel,
+.master-board-card,
+.spectator-panel {
+  background: linear-gradient(145deg, rgba(18, 43, 32, 0.97), rgba(8, 22, 17, 0.98));
+  border-color: rgba(194, 158, 74, 0.44);
+  box-shadow: inset 0 1px rgba(255, 239, 180, 0.08), 0 12px 28px rgba(0, 0, 0, 0.26);
+}
+
+.header-metric { border-radius: 10px; }
+.header-brand .mini-ball { border: 1px solid rgba(255, 238, 177, 0.45); }
+.brand-copy span { color: #c8ad68; letter-spacing: .16em; }
+.header-metric strong, .wallet-item strong { color: #f5d982; }
+
+.card-index-btn {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 28%, #28543d, #102c20 75%);
+  border: 1px solid rgba(203, 171, 94, 0.58);
+  box-shadow: inset 0 1px rgba(255,255,255,.12), inset 0 -5px rgba(0,0,0,.16), 0 5px 12px rgba(0,0,0,.28);
+}
+.card-index-btn::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(243, 216, 140, 0.2);
+  border-radius: 9px;
+  pointer-events: none;
+}
+.card-index-btn:hover:not(.claimed-other) {
+  background: radial-gradient(circle at 50% 28%, #3b704b, #183b29 75%);
+  border-color: #f4d77e;
+  box-shadow: 0 0 18px rgba(233, 195, 99, .24), inset 0 1px rgba(255,255,255,.18);
+}
+
+.caller-card {
+  background: radial-gradient(ellipse at 18% 50%, rgba(51, 116, 70, .26), transparent 52%), linear-gradient(145deg, #173c2b, #0a1e16);
+  border-color: rgba(223, 190, 103, .66);
+}
+.ball-ring-wrap { filter: drop-shadow(0 0 16px rgba(231, 193, 94, .17)); }
+.ring-fg { stroke: #e9c45f; }
+.hero-ball { border: 3px solid #f3dc9a; outline: 1px solid rgba(255,255,255,.52); outline-offset: -7px; }
+.amharic-call-text { color: #f5d982; }
+#nextBallCountdown { color: #a9d6a7; }
+
+.my-card-panel, .master-board-card { border-radius: 18px; }
+.large-col-head {
+  box-shadow: inset 0 1px rgba(255,255,255,.28), 0 3px 8px rgba(0,0,0,.25);
+}
+.large-cell { background: linear-gradient(145deg, #f5f0dd, #d9d1b9); color: #183626; }
+.large-cell.daubed { background: linear-gradient(145deg, #e8c95f, #b8862b); color: #241b08; }
+.btn-gold, .btn-bingo, .bingo-cta-wrap .btn {
+  background: linear-gradient(135deg, #a97820, #f5dc86 45%, #c08d2e 72%, #8a5d18);
+  color: #211807;
+  text-shadow: 0 1px rgba(255,255,255,.35);
+  border: 1px solid rgba(255, 235, 170, .62);
+}
+
+/* Shared player surfaces: dialogs, controls, feedback and game panels */
+input, select, textarea {
+  color: var(--text);
+  background: #11131a;
+  border-color: rgba(212, 175, 55, .28);
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid rgba(242, 214, 117, .72); outline-offset: 2px; }
+.modal-backdrop { background: rgba(3, 4, 7, .82); backdrop-filter: blur(10px); }
+.modal-card, .winner-dialog, .bingo-validation-card {
+  background: linear-gradient(150deg, #22232a, #111218 72%);
+  border: 1px solid rgba(212, 175, 55, .48);
+  border-radius: 20px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.62), inset 0 1px rgba(255,255,255,.07);
+}
+.toast, .toast-item { border: 1px solid rgba(212,175,55,.28); box-shadow: 0 12px 32px rgba(0,0,0,.42); }
+.header-icon-btn, .btn-ghost { border-color: rgba(212,175,55,.25); }
+.header-icon-btn:focus-visible, .btn:focus-visible, .card-index-btn:focus-visible, .large-cell:focus-visible {
+  outline: 2px solid #f2d675;
+  outline-offset: 3px;
+}
+.progress-wrap { background: rgba(255,255,255,.08); }
+.progress-bar { background: linear-gradient(90deg, #a77e28, #f2d675); }
+.master-num.drawn { background: rgba(212,175,55,.22); color: #f2d675; }
+.master-num.latest { background: #f2d675; color: #17130a; box-shadow: 0 0 16px rgba(242,214,117,.5); }
+.recent-chip { border: 1px solid rgba(255,255,255,.35); box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+.winner-banner { backdrop-filter: blur(8px); }
+.winner-dialog { animation: casinoReveal .32s ease-out both; }
+@keyframes casinoReveal { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.card-index-btn, .btn, .header-icon-btn, .large-cell { -webkit-tap-highlight-color: transparent; }
+.large-cell { transition: background-color .12s ease, transform .12s ease, box-shadow .12s ease; }
+.large-cell:active:not(:disabled) { transform: scale(.96); }
+
+html[data-theme="light"] body {
+  background: radial-gradient(ellipse at 50% 0%, #f5edda, transparent 48%), #f2f0e9;
+  color: #24241f;
+}
+html[data-theme="light"] .topbar { background: linear-gradient(100deg, #fffdf7, #f2ead5, #fffdf7); }
+html[data-theme="light"] .header-metric,
+html[data-theme="light"] .header-wallet,
+html[data-theme="light"] .caller-card,
+html[data-theme="light"] .my-card-panel,
+html[data-theme="light"] .master-board-card,
+html[data-theme="light"] .spectator-panel {
+  background: linear-gradient(145deg, #fffefa, #f4f0e5);
+  color: #25251f;
+  border-color: rgba(146,117,45,.38);
+  box-shadow: 0 8px 24px rgba(55,46,24,.1);
+}
+html[data-theme="light"] .header-metric strong, html[data-theme="light"] .wallet-item strong { color: #755514; text-shadow: none; }
+html[data-theme="light"] .card-index-btn { background: linear-gradient(145deg, #fffefa, #eee6d1); color: #2d281a; }
+html[data-theme="light"] .modal-card, html[data-theme="light"] .winner-dialog, html[data-theme="light"] .bingo-validation-card { background: linear-gradient(145deg, #fffefa, #f2eddf); color: #24241f; }
+html[data-theme="light"] input, html[data-theme="light"] select, html[data-theme="light"] textarea { background: #fffefa; color: #24241f; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+@media (max-width: 620px) {
+  .card-index-btn { border-radius: 9px; }
+  .card-index-btn::before { inset: 3px; border-radius: 6px; }
+  .caller-card, .my-card-panel, .master-board-card { padding: 13px; }
+}
+
+/* Premium casino player redesign. Scoped to the player application. */
+#app {
+  --casino-gold: #d6b85a;
+  --casino-gold-soft: #f4dda0;
+  --casino-gold-dark: #806221;
+  --casino-emerald: #12382b;
+  --casino-emerald-bright: #1f7555;
+  --casino-plum: #32223f;
+  isolation: isolate;
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(214,184,90,.18), transparent 36%),
+    radial-gradient(circle at 12% 72%, rgba(67,35,88,.16), transparent 32%),
+    radial-gradient(circle at 88% 58%, rgba(31,117,85,.12), transparent 30%);
+}
+
+#app .topbar {
+  position: sticky;
+  top: 0;
+  min-height: 78px;
+  background:
+    linear-gradient(110deg, rgba(5,18,14,.98), rgba(17,43,32,.98) 48%, rgba(5,18,14,.98));
+  border-bottom: 1px solid rgba(214,184,90,.72);
+  box-shadow: 0 14px 38px rgba(0,0,0,.48), inset 0 -1px rgba(255,241,190,.12);
+}
+
+#app .brand-copy strong {
+  font-family: 'Outfit', 'Noto Sans Ethiopic', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff4bc, #c59a3b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+#app .header-brand .mini-ball {
+  border: 1px solid rgba(255,241,190,.5);
+  box-shadow: inset 0 -4px 8px rgba(0,0,0,.38), 0 5px 14px rgba(0,0,0,.38);
+}
+
+#app .header-metric,
+#app .header-wallet,
+#app .header-icon-btn {
+  background: linear-gradient(145deg, rgba(31,53,45,.94), rgba(9,24,19,.96));
+  border: 1px solid rgba(214,184,90,.34);
+  box-shadow: inset 0 1px rgba(255,255,255,.06), 0 8px 18px rgba(0,0,0,.22);
+}
+
+#app .header-metric strong,
+#app .wallet-item strong {
+  color: var(--casino-gold-soft);
+  font-family: 'Outfit', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .layout {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding-top: 18px;
+}
+
+#app .main-panel {
+  min-width: 0;
+}
+
+#app .selection-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(120deg, rgba(214,184,90,.12), transparent 38%),
+    linear-gradient(145deg, rgba(29,68,51,.96), rgba(12,29,23,.98));
+  border: 1px solid rgba(214,184,90,.44);
+  box-shadow: 0 18px 44px rgba(0,0,0,.34), inset 0 1px rgba(255,255,255,.07);
+}
+
+#app .selection-hero::after {
+  content: '♠';
+  position: absolute;
+  right: 18px;
+  bottom: -28px;
+  color: rgba(244,221,160,.08);
+  font-family: Georgia, serif;
+  font-size: 150px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+#app .selection-heading,
+#app .selection-info h2 {
+  font-family: 'Outfit', 'Noto Sans Ethiopic', sans-serif;
+  letter-spacing: -.025em;
+}
+
+#app .card-toolbar,
+#app .selection-progress-wrap {
+  backdrop-filter: blur(8px);
+}
+
+#app .card-toolbar {
+  border: 1px solid rgba(214,184,90,.22);
+  background: rgba(12,16,22,.78);
+  border-radius: 14px;
+  padding: 10px;
+}
+
+#app .card-index-btn {
+  border: 1px solid rgba(214,184,90,.52);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(70,133,100,.95), rgba(17,55,40,.98) 68%);
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.16),
+    inset 0 -6px rgba(0,0,0,.18),
+    0 7px 16px rgba(0,0,0,.28);
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+#app .card-index-btn:hover:not(.claimed-other) {
+  transform: translateY(-3px);
+  border-color: var(--casino-gold-soft);
+  box-shadow: 0 0 22px rgba(214,184,90,.22), 0 12px 22px rgba(0,0,0,.36);
+}
+
+#app .card-index-btn.claimed-mine {
+  background: linear-gradient(145deg, #d9ba59, #80611e);
+  border-color: #fff0ac;
+  color: #1d1708;
+}
+
+#app .caller-card,
+#app .my-card-panel,
+#app .master-board-card,
+#app .spectator-panel {
+  background:
+    linear-gradient(145deg, rgba(28,69,51,.97), rgba(8,25,19,.98));
+  border: 1px solid rgba(214,184,90,.46);
+  box-shadow: 0 18px 42px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.07);
+}
+
+#app .hero-ball {
+  border: 3px solid #f4dfa0;
+  outline: 1px solid rgba(255,255,255,.48);
+  outline-offset: -7px;
+  box-shadow: 0 0 26px rgba(214,184,90,.25), inset 0 -8px 12px rgba(0,0,0,.22);
+}
+
+#app .amharic-call-text,
+#app #nextBallCountdown {
+  color: var(--casino-gold-soft);
+  text-shadow: 0 0 16px rgba(214,184,90,.22);
+}
+
+#app .bingo-card-large {
+  filter: drop-shadow(0 16px 22px rgba(0,0,0,.25));
+}
+
+#app .large-col-head {
+  background: linear-gradient(180deg, #e8cf78, #9b7829);
+  color: #211608;
+  border: 1px solid rgba(255,244,190,.65);
+  box-shadow: inset 0 1px rgba(255,255,255,.45), 0 5px 10px rgba(0,0,0,.24);
+}
+
+#app .large-cell {
+  background: linear-gradient(145deg, #f8f2df, #cec7af);
+  color: #173629;
+  border: 1px solid rgba(255,255,255,.62);
+  box-shadow: inset 0 1px rgba(255,255,255,.55), 0 5px 9px rgba(0,0,0,.18);
+}
+
+#app .large-cell.daubed {
+  background: linear-gradient(145deg, #f0cf62, #ad7925);
+  color: #241708;
+  border-color: #fff0a7;
+  box-shadow: 0 0 18px rgba(214,184,90,.38), inset 0 1px rgba(255,255,255,.42);
+}
+
+#app .large-cell.matchable {
+  border: 2px solid #f2d675;
+  box-shadow: 0 0 16px rgba(242,214,117,.28);
+}
+
+#app .btn-gold,
+#app .btn-bingo {
+  background: linear-gradient(135deg, #927124, #f1d878 46%, #bb8b2c 72%, #80601d);
+  color: #211808;
+  border: 1px solid rgba(255,240,171,.72);
+  font-family: 'Outfit', sans-serif;
+  font-weight: 900;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 26px rgba(170,126,38,.32), inset 0 1px rgba(255,255,255,.5);
+}
+
+#app .btn-bingo {
+  min-height: 52px;
+  border-radius: 14px;
+}
+
+#app .modal-card,
+#app .winner-dialog,
+#app .bingo-validation-card,
+#app .ad-popup-card {
+  background:
+    linear-gradient(145deg, rgba(37,38,48,.98), rgba(13,14,21,.99));
+  border: 1px solid rgba(214,184,90,.52);
+  box-shadow: 0 28px 90px rgba(0,0,0,.68), inset 0 1px rgba(255,255,255,.08);
+  border-radius: 22px;
+}
+
+#app .modal-badge,
+#app .winner-tag {
+  background: var(--gold-grad);
+  color: #201708;
+  border: 0;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+#app .toast {
+  border: 1px solid rgba(214,184,90,.38);
+  background: rgba(18,20,28,.96);
+  box-shadow: 0 16px 40px rgba(0,0,0,.46);
+}
+
+#app .progress-wrap {
+  height: 9px;
+  border: 1px solid rgba(214,184,90,.22);
+  background: rgba(0,0,0,.3);
+  overflow: hidden;
+}
+
+#app .progress-bar {
+  background: linear-gradient(90deg, #967026, #f2d675);
+  box-shadow: 0 0 14px rgba(242,214,117,.36);
+}
+
+#app .master-num.drawn {
+  background: rgba(214,184,90,.22);
+  color: #f7dfa0;
+}
+
+#app .master-num.latest {
+  background: #f2d675;
+  color: #201708;
+  box-shadow: 0 0 18px rgba(242,214,117,.56);
+}
+
+#app .player-banner-ad {
+  border: 1px solid rgba(214,184,90,.42);
+  background:
+    linear-gradient(90deg, rgba(17,53,39,.96), rgba(54,37,17,.96));
+  box-shadow: 0 12px 32px rgba(0,0,0,.34);
+}
+
+@media (max-width: 1080px) {
+  #app .topbar {
+    min-height: 72px;
+  }
+  #app .layout {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 620px) {
+  #app .topbar {
+    min-height: 64px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.42);
+  }
+  #app .layout {
+    padding: 10px 8px calc(18px + env(safe-area-inset-bottom));
+  }
+  #app .selection-hero {
+    border-radius: 16px;
+  }
+  #app .card-toolbar {
+    border-radius: 12px;
+  }
+  #app .caller-card,
+  #app .my-card-panel,
+  #app .master-board-card {
+    border-radius: 14px;
+  }
+  #app .modal-card {
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+  #app .bingo-cta-wrap {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app *, #app *::before, #app *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
