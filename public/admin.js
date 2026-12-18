@@ -460,6 +460,14 @@
       edit.textContent = 'Edit';
       edit.disabled = !['read-write', 'super-admin'].includes(admin.role);
       edit.addEventListener('click', () => editBot(bot));
+      const account = document.createElement('button');
+      account.type = 'button';
+      account.className = 'btn btn-ghost';
+      account.textContent = bot.type === 'visible' ? 'Manage account' : 'No player account';
+      account.disabled =
+        bot.type !== 'visible' ||
+        !['read-write', 'super-admin'].includes(admin.role);
+      account.addEventListener('click', () => adjustBotAccount(bot));
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'btn btn-ghost';
@@ -472,10 +480,32 @@
           await loadBots();
         } catch (error) { showError(error); }
       });
-      actions.append(edit, remove);
+      actions.append(edit, account, remove);
       row.append(actions);
       tbody.append(row);
     }
+  }
+
+  async function adjustBotAccount(bot) {
+    const amountText = window.prompt(
+      `Add or deduct ETB for ${bot.name}. Use a negative number to deduct:`,
+      '0'
+    );
+    if (amountText === null) return;
+    const amount = Number(amountText);
+    if (!Number.isFinite(amount) || amount === 0) {
+      showError(new Error('Adjustment amount must be non-zero.'));
+      return;
+    }
+    const reason = window.prompt('Adjustment reason:', 'Admin bot account adjustment');
+    if (reason === null) return;
+    try {
+      await api(`/api/admin/bots/${encodeURIComponent(bot.id)}/balance`, {
+        method: 'POST',
+        body: { amount, reason }
+      });
+      await loadBots();
+    } catch (error) { showError(error); }
   }
 
   async function editBot(bot) {

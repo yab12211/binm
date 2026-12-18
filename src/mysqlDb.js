@@ -1565,6 +1565,38 @@ class MySQLDB {
     return { ok: true };
   }
 
+  async adjustManagedBotBalance(botId, amount, reason = '') {
+    const [rows] = await this.pool.query(
+      'SELECT id, name, bot_type, balance, win_chance, enabled, created_at, updated_at FROM bingo_managed_bots WHERE id = ?',
+      [botId]
+    );
+    if (!rows.length) return { ok: false, reason: 'Bot not found.' };
+    if (rows[0].bot_type !== 'visible') return { ok: false, reason: 'Only visible bots have a separate player account.' };
+    const delta = Number(amount);
+    if (!Number.isFinite(delta) || delta === 0) return { ok: false, reason: 'Adjustment amount must be non-zero.' };
+    const nextBalance = Number((Number(rows[0].balance) + delta).toFixed(2));
+    if (nextBalance < 0) return { ok: false, reason: 'Adjustment cannot make bot balance negative.' };
+    const now = Date.now();
+    await this.pool.query('UPDATE bingo_managed_bots SET balance = ?, updated_at = ? WHERE id = ?', [nextBalance, now, botId]);
+    await this.pool.query(
+      'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [crypto.randomUUID(), 'BOT_BALANCE_ADJUSTMENT', 'COMPLETED', delta, null, reason || `Managed bot ${rows[0].name} balance adjustment`, now]
+    );
+    return {
+      ok: true,
+      bot: {
+        id: rows[0].id,
+        name: rows[0].name,
+        type: rows[0].bot_type,
+        balance: nextBalance,
+        winChance: Number(rows[0].win_chance),
+        enabled: Boolean(rows[0].enabled),
+        createdAt: Number(rows[0].created_at),
+        updatedAt: now
+      }
+    };
+  }
+
   async chargeManagedBotEntryFee(botId, amount, roundNumber) {
     const conn = await this.pool.getConnection();
     try {

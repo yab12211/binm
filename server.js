@@ -640,6 +640,24 @@ function createBingoServer(options = {}) {
     return res.json(result);
   });
 
+  app.post('/api/admin/bots/:id/balance', requireAdminWrite, async (req, res) => {
+    if (typeof db.adjustManagedBotBalance !== 'function') {
+      return res.status(503).json({ ok: false, reason: 'Bot account management is unavailable.' });
+    }
+    const amount = Number(req.body?.amount);
+    if (!Number.isFinite(amount) || amount === 0) {
+      return res.status(400).json({ ok: false, reason: 'Adjustment amount must be non-zero.' });
+    }
+    const result = await db.adjustManagedBotBalance(
+      req.params.id,
+      amount,
+      String(req.body?.reason || '').trim()
+    );
+    if (!result.ok) return res.status(400).json(result);
+    await game.syncManagedBots();
+    return res.json(result);
+  });
+
   app.delete('/api/admin/bots/:id', requireAdminWrite, async (req, res) => {
     const result = await db.deleteManagedBot(req.params.id);
     if (!result.ok) return res.status(400).json(result);

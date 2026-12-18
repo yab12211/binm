@@ -1000,6 +1000,20 @@ class InMemoryDB {
     return { ok: true };
   }
 
+  async adjustManagedBotBalance(botId, amount, reason = '') {
+    const bot = this.managedBots.get(botId);
+    if (!bot) return { ok: false, reason: 'Bot not found.' };
+    if (bot.type !== 'visible') return { ok: false, reason: 'Only visible bots have a separate player account.' };
+    const delta = Number(amount);
+    if (!Number.isFinite(delta) || delta === 0) return { ok: false, reason: 'Adjustment amount must be non-zero.' };
+    const nextBalance = Number((bot.balance + delta).toFixed(2));
+    if (nextBalance < 0) return { ok: false, reason: 'Adjustment cannot make bot balance negative.' };
+    bot.balance = nextBalance;
+    bot.updatedAt = Date.now();
+    this.recordTx('BOT_BALANCE_ADJUSTMENT', delta, null, reason || `Managed bot ${bot.name} balance adjustment`);
+    return { ok: true, bot: { ...bot } };
+  }
+
   async chargeManagedBotEntryFee(botId, amount, roundNumber) {
     const bot = this.managedBots.get(botId);
     if (!bot) return { ok: false, reason: 'Bot not found.' };
