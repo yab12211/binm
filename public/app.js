@@ -750,7 +750,7 @@
       resetClaimPending();
       if (!msg.ok) {
         playSfx('error');
-        showActionResponse(msg.reason || 'BINGO claim rejected.', 'error', 'BINGO claim rejected');
+        showToast(msg.reason || 'BINGO claim rejected.', 'error');
         if (Array.isArray(msg.daubed)) {
           localDaubs = new Set(msg.daubed);
           renderMyCard();
