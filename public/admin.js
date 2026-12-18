@@ -432,7 +432,7 @@
     const tbody = $('botsBody');
     tbody.replaceChildren();
     if (!data.bots.length) {
-      emptyRow(tbody, 6, 'No managed bots created.');
+      emptyRow(tbody, 5, 'No managed bots created.');
       return;
     }
     for (const bot of data.bots) {
@@ -440,7 +440,6 @@
       cell(row, bot.name);
       cell(row, bot.type === 'hidden' ? 'Hidden house' : 'Visible');
       cell(row, money(bot.balance));
-      cell(row, `${bot.winChance}%`);
       const enabledCell = document.createElement('td');
       const enabled = document.createElement('input');
       enabled.type = 'checkbox';
@@ -486,12 +485,10 @@
     if (type === null) return;
     const balance = window.prompt('Bot balance (ETB)', bot.balance);
     if (balance === null) return;
-    const winChance = window.prompt('Win chance (%)', bot.winChance);
-    if (winChance === null) return;
     try {
       await api(`/api/admin/bots/${encodeURIComponent(bot.id)}`, {
         method: 'PUT',
-        body: { name, type, balance: Number(balance), winChance: Number(winChance) }
+        body: { name, type, balance: Number(balance) }
       });
       await loadBots();
     } catch (error) { showError(error); }
@@ -632,7 +629,6 @@
           name: form.get('name'),
           type: form.get('type'),
           balance: Number(form.get('balance')),
-          winChance: Number(form.get('winChance')),
           enabled: form.get('enabled') === 'on'
         }
       });
