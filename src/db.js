@@ -39,6 +39,26 @@ class InMemoryDB {
     return;
   }
 
+  async resetSystem() {
+    this.usersById.clear();
+    this.usersByUsername.clear();
+    this.usersByTelegramId.clear();
+    this.usersByPhone.clear();
+    this.usersByReferralCode.clear();
+    this.sessions.clear();
+    this.transactions.length = 0;
+    this.roundHistory.length = 0;
+    this.managedBots.clear();
+    this.houseBalance = 0;
+    this.botBalance = 0;
+    this.bonusAccountBalance = 0;
+    this.referralAccountBalance = 0;
+    this.systemAccountNumbers = { house: '', bonus: '', referral: '', bot: '' };
+    this.appSettings = null;
+    this.integrationSettings = {};
+    return { ok: true };
+  }
+
   async getAppSettings() {
     return this.appSettings ? { ...this.appSettings } : null;
   }

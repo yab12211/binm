@@ -492,6 +492,41 @@ function createBingoServer(options = {}) {
     });
   });
 
+  app.post('/api/admin/system/reset', requireSuperAdmin, async (req, res) => {
+    if (String(req.body?.confirmation || '') !== 'RESET SYSTEM') {
+      return res.status(400).json({ ok: false, reason: 'Type RESET SYSTEM to confirm.' });
+    }
+    if (typeof db.resetSystem !== 'function') {
+      return res.status(503).json({ ok: false, reason: 'System reset is unavailable.' });
+    }
+    try {
+      await db.resetSystem();
+      telegramBot.stop();
+      botToken = '';
+      telegramBot.token = '';
+      depositAccountName = '';
+      depositAccountNumber = '';
+      depositValidationUsername = '';
+      depositValidationSecret = '';
+      delete process.env.TELEGRAM_BOT_TOKEN;
+      delete process.env.DEPOSIT_ACCOUNT_NAME;
+      delete process.env.DEPOSIT_ACCOUNT_NUMBER;
+      delete process.env.DEPOSIT_VALIDATION_USERNAME;
+      delete process.env.DEPOSIT_VALIDATION_SECRET;
+
+      const freshSettings = normalizeRuntimeSettings(
+        getEnvironmentSettings(options),
+        getEnvironmentSettings(options)
+      );
+      runtimeSettings = freshSettings;
+      applyRuntimeSettings(freshSettings, { startup: true });
+      game.resetSystem();
+      return res.json({ ok: true, message: 'System reset completed. Admin accounts were preserved.' });
+    } catch (error) {
+      return res.status(500).json({ ok: false, reason: error.message });
+    }
+  });
+
   app.get('/api/admin/settings', requireAdmin, (_req, res) => {
     return res.json({
       ok: true,

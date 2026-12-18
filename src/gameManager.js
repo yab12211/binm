@@ -93,6 +93,37 @@ class GameManager extends EventEmitter {
     this.clearTimers();
   }
 
+  resetSystem() {
+    this.clearTimers();
+    this.roundNumber = 0;
+    this.phase = PHASES.WAITING;
+    this.cards = [];
+    this.hiddenCards = [];
+    this.nextRoundCards = [];
+    this.nextRoundHiddenCards = [];
+    this.cardClaims.clear();
+    this.nextRoundClaims.clear();
+    this.pendingClaims.clear();
+    this.pendingNextRoundClaims.clear();
+    this.pendingPlayers.clear();
+    this.pendingNextRoundPlayers.clear();
+    this.entrySplits.clear();
+    this.nextRoundEntrySplits.clear();
+    this.players.clear();
+    this.ballDeck = [];
+    this.drawnNumbers = [];
+    this.drawnSet.clear();
+    this.roundPot = null;
+    this.selectionEndsAt = null;
+    this.nextDrawAt = null;
+    this.resetAt = null;
+    this.winner = null;
+    this.finishReason = null;
+    this.activityLog = [];
+    this.pendingSettings = null;
+    this.startNewRound();
+  }
+
   addLog(message, kind = 'info') {
     const entry = {
       id: crypto.randomUUID(),

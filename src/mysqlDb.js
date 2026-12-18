@@ -291,6 +291,26 @@ class MySQLDB {
     }
   }
 
+  async resetSystem() {
+    if (!this.pool) throw new Error('Database is not initialized.');
+    await this.pool.query('DELETE FROM bingo_sessions');
+    await this.pool.query('DELETE FROM bingo_transactions');
+    await this.pool.query('DELETE FROM bingo_rounds');
+    await this.pool.query('DELETE FROM bingo_managed_bots');
+    await this.pool.query('DELETE FROM bingo_users');
+    await this.pool.query('DELETE FROM bingo_app_settings');
+    await this.pool.query(
+      'UPDATE bingo_house SET balance = 0, bonus_balance = 0, referral_balance = 0, bot_balance = 0, house_account_number = NULL, bonus_account_number = NULL, referral_account_number = NULL, bot_account_number = NULL WHERE id = 1'
+    );
+    this.houseBalance = 0;
+    this.bonusAccountBalance = 0;
+    this.referralAccountBalance = 0;
+    this.botBalance = 0;
+    this.systemAccountNumbers = { house: '', bonus: '', referral: '', bot: '' };
+    this.userCache.clear();
+    return { ok: true };
+  }
+
   async getAppSettings() {
     const [rows] = await this.pool.query(
       "SELECT setting_value FROM bingo_app_settings WHERE setting_key = 'runtime'"

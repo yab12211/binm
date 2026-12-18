@@ -676,6 +676,25 @@
     } catch (error) { showError(error); }
   });
 
+  $('resetSystemBtn').addEventListener('click', async () => {
+    const confirmation = window.prompt(
+      'This will permanently reset system data and integrations. Type RESET SYSTEM to continue:',
+      ''
+    );
+    if (confirmation !== 'RESET SYSTEM') return;
+    if (!window.confirm('Confirm whole-system reset? This cannot be undone.')) return;
+    try {
+      const data = await api('/api/admin/system/reset', {
+        method: 'POST',
+        body: { confirmation }
+      });
+      showMessage($('resetSystemStatus'), data.message || 'System reset completed.');
+      await Promise.all([loadOverview(), loadIntegrations()]);
+    } catch (error) {
+      showMessage($('resetSystemStatus'), error.message || 'System reset failed.');
+    }
+  });
+
   $('balanceForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!selectedUserId) return;
