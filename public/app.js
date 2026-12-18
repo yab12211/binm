@@ -23,7 +23,7 @@
   let dismissedWinnerRound = null;
   let claimPending = false;
   let nextRoundSelectionMode = false;
-  let playerViewMode = 'game';
+  let playerViewMode = 'cards';
   let shownPopupAds = new Set();
   let dismissedBannerAdId = null;
   let speechPrimed = false;
@@ -702,6 +702,9 @@
         return;
       } else {
         showToast('Card released successfully.', 'success');
+        closeCardPreview();
+        showPlayerView('cards');
+        return;
       }
       if (previewingCardId !== null) {
         renderCardPreviewModal();
@@ -1929,6 +1932,9 @@
   function showPlayerView(view) {
     const layout = document.querySelector('.layout');
     const walletPage = $('walletPage');
+    document.querySelectorAll('[data-player-view]').forEach((button) => {
+      button.classList.toggle('active', button.dataset.playerView === view);
+    });
     if (view === 'wallet') {
       layout.classList.add('hidden');
       walletPage.classList.remove('hidden');
@@ -1946,9 +1952,6 @@
   document.querySelectorAll('[data-player-view]').forEach((button) => {
     button.addEventListener('click', () => {
       showPlayerView(button.dataset.playerView);
-      document.querySelectorAll('[data-player-view]').forEach((item) => {
-        item.classList.toggle('active', item === button);
-      });
     });
   });
 
@@ -1999,7 +2002,7 @@
   });
 
   if (!document.querySelector('[data-player-view].active')) {
-    document.querySelector('[data-player-view="game"]')?.classList.add('active');
+    document.querySelector('[data-player-view="cards"]')?.classList.add('active');
   }
 
   // Keep countdown and progress updates on the browser's paint cycle for smooth motion.
