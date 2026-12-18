@@ -1039,6 +1039,17 @@ function createBingoServer(options = {}) {
     res.json(game.getPublicStateForPlayer(null, { includeCards: true }));
   });
 
+  app.get('/api/public-config', (_req, res) => {
+    res.json({
+      ok: true,
+      config: {
+        minDeposit: runtimeSettings.minDeposit,
+        minWithdraw: runtimeSettings.minWithdraw,
+        depositInstructions: runtimeSettings.depositInstructions
+      }
+    });
+  });
+
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
 

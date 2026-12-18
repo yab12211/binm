@@ -30,7 +30,6 @@
   let pendingSpeechQueue = [];
   let cardsGridSignature = '';
   let cardGridElements = new Map();
-  let cardSearchTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -76,7 +75,7 @@
     selectionHeading: $('selectionHeading'),
     selectionSubtext: $('selectionSubtext'),
     selectionProgressBar: $('selectionProgressBar'),
-    cardSearchInput: $('cardSearchInput'),
+    randomCardBtn: $('randomCardBtn'),
     availableOnlyCheckbox: $('availableOnlyCheckbox'),
     cardsClaimedCount: $('cardsClaimedCount'),
     cardsGrid: $('cardsGrid'),
@@ -1003,10 +1002,6 @@
       gameState.phase === 'WAITING'
     );
 
-    if (els.cardSearchInput) {
-      els.cardSearchInput.max = String(cardCount);
-      els.cardSearchInput.placeholder = `Jump to Card # (1-${cardCount})`;
-    }
     setText(
       els.cardsClaimedCount,
       `${claimedCount} / ${selectionCards.length} claimed`
@@ -1052,7 +1047,6 @@
   function renderCardsGrid() {
     if (!els.cardsGrid) return;
 
-    const searchNum = Number(els.cardSearchInput?.value || 0);
     const availableOnly = Boolean(els.availableOnlyCheckbox?.checked);
     const myId = gameState.me?.id || null;
     const isNextRound =
@@ -1063,7 +1057,7 @@
       : gameState.claims || {};
     const selectionCards = isNextRound ? cachedNextRoundCards : cachedCards;
 
-    const signature = `${isNextRound ? 'next' : 'current'}:${selectionCards.length}:${searchNum}:${availableOnly ? 1 : 0}`;
+    const signature = `${isNextRound ? 'next' : 'current'}:${selectionCards.length}:${availableOnly ? 1 : 0}`;
     if (signature !== cardsGridSignature) {
       cardsGridSignature = signature;
       const fragment = document.createDocumentFragment();
@@ -1094,9 +1088,7 @@
       const isMine = claim && myId && claim.playerId === myId;
       const isOther = claim && !isMine;
 
-      cardEl.hidden =
-        Boolean(searchNum && card.id !== searchNum) ||
-        Boolean(availableOnly && claim);
+      cardEl.hidden = Boolean(availableOnly && claim);
       cardEl.className =
         `card-index-btn${isMine ? ' claimed-mine' : ''}${isOther ? ' claimed-other' : ''}`;
     }
@@ -1798,9 +1790,18 @@
     if (gameState) renderAll();
   });
 
-  els.cardSearchInput?.addEventListener('input', () => {
-    clearTimeout(cardSearchTimer);
-    cardSearchTimer = setTimeout(renderCardsGrid, 100);
+  els.randomCardBtn?.addEventListener('click', () => {
+    if (!gameState) return;
+    const isNextRound = gameState.phase === 'PLAYING' || gameState.phase === 'FINISHED';
+    const selectionCards = isNextRound ? cachedNextRoundCards : cachedCards;
+    const claims = isNextRound ? gameState.nextRoundClaims || {} : gameState.claims || {};
+    const availableCards = selectionCards.filter((card) => !claims[card.id]);
+    if (!availableCards.length) {
+      showToast('No available cards right now.', 'info');
+      return;
+    }
+    const card = availableCards[Math.floor(Math.random() * availableCards.length)];
+    openCardPreview(card.id);
   });
 
   els.availableOnlyCheckbox?.addEventListener(
@@ -1881,14 +1882,34 @@
 
   async function loadWalletPage() {
     try {
-      const [meData, transactionData] = await Promise.all([
+      const [meData, transactionData, publicConfigData] = await Promise.all([
         authorizedFetch('/api/me'),
-        authorizedFetch('/api/transactions')
+        authorizedFetch('/api/transactions'),
+        fetch('/api/public-config').then(async (response) => {
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || data.ok === false) throw new Error(data.reason || 'Could not load wallet requirements.');
+          return data;
+        })
       ]);
       const user = meData.user;
+      const publicConfig = publicConfigData.config || {};
+      const minDeposit = Number(publicConfig.minDeposit ?? 1);
+      const minWithdraw = Number(publicConfig.minWithdraw ?? 1);
       setText($('walletCashBalance'), `${Number(user.balance || 0).toFixed(2)} ETB`);
       setText($('walletBonusBalance'), `${Number(user.bonusBalance || 0).toFixed(2)} ETB`);
       setText($('walletTotalBalance'), `${Number(user.totalBalance || 0).toFixed(2)} ETB`);
+
+      const depositAmount = $('walletDepositForm')?.elements.namedItem('amount');
+      const withdrawAmount = $('walletWithdrawForm')?.elements.namedItem('amount');
+      if (depositAmount) depositAmount.min = String(minDeposit);
+      if (withdrawAmount) withdrawAmount.min = String(minWithdraw);
+      setText(
+        $('walletDepositInstructions'),
+        String(publicConfig.depositInstructions || '').trim() || 'Deposit instructions are not available yet. Please contact support before sending a payment.'
+      );
+      setText($('walletWithdrawMinimum'), `Minimum withdrawal: ${minWithdraw.toFixed(2)} ETB`);
+      const depositMinNote = $('walletDepositMinimum');
+      if (depositMinNote) setText(depositMinNote, `Minimum deposit: ${minDeposit.toFixed(2)} ETB`);
 
       const tbody = $('walletTransactionsBody');
       tbody.replaceChildren();
@@ -1942,7 +1963,6 @@
     });
   });
 
-  $('walletBackBtn')?.addEventListener('click', () => showPlayerView('game'));
   $('walletRefreshBtn')?.addEventListener('click', loadWalletPage);
 
   $('walletDepositForm')?.addEventListener('submit', async (event) => {

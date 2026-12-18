@@ -174,13 +174,10 @@
 
           <div class="card-toolbar">
             <div class="filter-group">
-              <input
-                id="cardSearchInput"
-                type="number"
-                min="1"
-                max="100"
-                placeholder="Jump to Card # (1-100)"
-              />
+              <button id="randomCardBtn" class="btn btn-dice" type="button" aria-label="Choose a random available card" title="Choose a random available card">
+                <span class="dice-icon" aria-hidden="true">🎲</span>
+                <span>Lucky Card</span>
+              </button>
 
               <label class="checkbox-label">
                 <input id="availableOnlyCheckbox" type="checkbox" />
@@ -304,7 +301,6 @@
             <span class="player-page-kicker">PLAYER ACCOUNT</span>
             <h1 id="walletPageTitle">Wallet</h1>
           </div>
-          <button id="walletBackBtn" class="btn btn-icon" type="button" aria-label="Back to game" title="Back to game"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
         </section>
 
         <div class="wallet-summary-grid">
@@ -326,6 +322,8 @@
           <section class="wallet-action-card">
             <h2>Deposit</h2>
             <p>Submit a verified transaction number or receipt screenshot.</p>
+            <div id="walletDepositInstructions" class="wallet-guidance" role="note"></div>
+            <div id="walletDepositMinimum" class="wallet-guidance wallet-limit" role="note"></div>
             <form id="walletDepositForm" class="wallet-form">
               <label>Amount (ETB)<input name="amount" type="number" min="1" step="0.01" required /></label>
               <label>Transaction number (optional)<input name="transactionNumber" maxlength="128" /></label>
@@ -338,6 +336,7 @@
           <section class="wallet-action-card">
             <h2>Withdraw</h2>
             <p>Request a payout to a player account.</p>
+            <div id="walletWithdrawMinimum" class="wallet-guidance" role="note"></div>
             <form id="walletWithdrawForm" class="wallet-form">
               <label>Amount (ETB)<input name="amount" type="number" min="1" step="0.01" required /></label>
               <label>Account number<input name="accountNumber" minlength="3" maxlength="128" required /></label>

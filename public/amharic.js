@@ -159,7 +159,7 @@
     [/^Choose Your Lucky Card\s*$/i, 'የዕድል ካርድዎን ይምረጡ'],
     [/^Pick any card for (.+)\. The 1-minute countdown starts once at least 2 players claim cards\.$/i, 'ማንኛውንም ካርድ በ$1 ይምረጡ። ቢያንስ 2 ተጫዋቾች ካርድ ሲይዙ የ1 ደቂቃ ቆጠራ ይጀምራል።'],
     [/^No card selected$/i, 'ካርድ አልተመረጠም'],
-    [/^🎲 Quick Pick$/i, '🎲 በፍጥነት ምረጥ'], [/^Cancel$/i, 'ሰርዝ'],
+    [/^🎲 Quick Pick$/i, '🎲 በፍጥነት ምረጥ'], [/^Quick Pick$/i, 'በፍጥነት ምረጥ'], [/^Cancel$/i, 'ሰርዝ'],
     [/^Jump to Card # \(1-100\)$/i, 'ወደ ካርድ # ይሂዱ (1-100)'],
     [/^Available only$/i, 'የሚገኙትን ብቻ'], [/^(\d+) \/ (\d+) claimed$/i, '$1 / $2 ተይዘዋል'],
     [/^VALIDATED WINNER$/i, 'የተረጋገጠ አሸናፊ'], [/^Player Wins!$/i, 'ተጫዋቹ አሸነፈ!'],
