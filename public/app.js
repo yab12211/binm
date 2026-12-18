@@ -689,13 +689,22 @@
 
     const drawnCount = (gameState.drawnNumbers || []).length;
 
-    if (msg.eventType === 'BALL_DRAWN' && drawnCount > lastBallCount) {
+    if (
+      msg.eventType === 'BALL_DRAWN' &&
+      drawnCount > lastBallCount &&
+      !(gameState.phase === 'PLAYING' && !gameState.me?.cardId)
+    ) {
       lastBallCount = drawnCount;
       playSfx('ball');
 
       if (gameState.latestBall) {
         speakAmharicBall(gameState.latestBall.number);
       }
+    } else if (
+      msg.eventType === 'BALL_DRAWN' &&
+      drawnCount > lastBallCount
+    ) {
+      lastBallCount = drawnCount;
     }
 
     if (
@@ -775,14 +784,17 @@
     const isSelection =
       gameState.phase === 'WAITING' ||
       gameState.phase === 'SELECTING';
+    const isSpectatingActiveRound =
+      gameState.phase === 'PLAYING' && !gameState.me?.cardId;
     const showSelection =
       isSelection ||
-      (gameState.phase === 'PLAYING' && !gameState.me?.cardId) ||
+      isSpectatingActiveRound ||
       gameState.phase === 'FINISHED';
     const showPlay =
       !nextRoundSelectionMode &&
       (gameState.phase === 'PLAYING' ||
-        gameState.phase === 'FINISHED');
+        gameState.phase === 'FINISHED') &&
+      !isSpectatingActiveRound;
     toggleClass(els.selectionView, 'hidden', !showSelection);
     toggleClass(els.playView, 'hidden', !showPlay);
 
@@ -858,7 +870,13 @@
       (cfg.selectionDurationMs ?? 60000) / 1000
     );
 
-    toggleClass(els.selectionHero, 'hidden', gameState.phase === 'WAITING');
+    const isSpectatingActiveRound =
+      gameState.phase === 'PLAYING' && !gameState.me?.cardId;
+    toggleClass(
+      els.selectionHero,
+      'hidden',
+      gameState.phase === 'WAITING'
+    );
 
     if (els.cardSearchInput) {
       els.cardSearchInput.max = String(cardCount);
@@ -869,7 +887,13 @@
       `${claimedCount} / ${selectionCards.length} claimed`
     );
 
-    if (isNextRound) {
+    if (isSpectatingActiveRound) {
+      setText(els.selectionHeading, 'Next Round — Card Selection');
+      setText(
+        els.selectionSubtext,
+        `An ongoing round is in progress. Select a card for the next round now (${entryFee} ETB). You can also choose a card while waiting; no live draw information is shown in this spectator view.`
+      );
+    } else if (isNextRound) {
       setText(els.selectionHeading, 'Hold a Card for the Next Round');
       setText(
         els.selectionSubtext,
@@ -1080,6 +1104,7 @@
   }
 
   function renderPlayView() {
+    if (gameState.phase === 'PLAYING' && !gameState.me?.cardId) return;
     renderCaller();
     renderMyCard();
     renderMasterBoard();
