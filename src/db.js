@@ -27,6 +27,8 @@ class InMemoryDB {
     this.transactions = [];
     this.roundHistory = [];
     this.managedBots = new Map();
+    this.adminsById = new Map();
+    this.adminsByUsername = new Map();
   }
 
   async init() {
@@ -43,6 +45,111 @@ class InMemoryDB {
 
   async saveAppSettings(settings) {
     this.appSettings = { ...settings };
+  }
+
+  async saveIntegrationSettings(settings = {}) {
+    this.integrationSettings = { ...(this.integrationSettings || {}), ...settings };
+    return { ok: true };
+  }
+
+  async getIntegrationSettings() {
+    return { ...(this.integrationSettings || {}) };
+  }
+
+  async ensureAdminAccounts(admins = []) {
+    for (const admin of admins) {
+      if (!admin || !String(admin.username || '').trim() || !String(admin.password || '') ||
+          !['read-only', 'read-write', 'super-admin'].includes(admin.role)) continue;
+      const username = String(admin.username).trim();
+      const key = username.toLowerCase();
+      if (this.adminsByUsername.has(key)) continue;
+      const id = crypto.randomUUID();
+      const record = {
+        id,
+        username,
+        passwordHash: this.hashPassword(String(admin.password)),
+        role: admin.role,
+        enabled: true,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      this.adminsById.set(id, record);
+      this.adminsByUsername.set(key, record);
+    }
+    return { ok: true };
+  }
+
+  async verifyAdmin(username, password) {
+    const admin = this.adminsByUsername.get(String(username || '').trim().toLowerCase());
+    if (!admin || !admin.enabled) return null;
+    return this.verifyPassword(String(password || ''), admin.passwordHash)
+      ? { id: admin.id, username: admin.username, role: admin.role }
+      : null;
+  }
+
+  async listAdmins() {
+    return Array.from(this.adminsById.values()).map(({ id, username, role, enabled, createdAt, updatedAt }) =>
+      ({ id, username, role, enabled, createdAt, updatedAt }));
+  }
+
+  async createAdmin({ username, password, role = 'read-only', enabled = true }) {
+    const clean = String(username || '').trim();
+    if (clean.length < 2 || clean.length > 64) return { ok: false, reason: 'Username must be between 2 and 64 characters.' };
+    if (!String(password || '').length) return { ok: false, reason: 'Password is required.' };
+    if (!['read-only', 'read-write', 'super-admin'].includes(role)) return { ok: false, reason: 'Invalid admin role.' };
+    if (this.adminsByUsername.has(clean.toLowerCase())) return { ok: false, reason: 'Admin username already exists.' };
+    const id = crypto.randomUUID();
+    const record = { id, username: clean, passwordHash: this.hashPassword(String(password)), role, enabled: Boolean(enabled), createdAt: Date.now(), updatedAt: Date.now() };
+    this.adminsById.set(id, record);
+    this.adminsByUsername.set(clean.toLowerCase(), record);
+    return { ok: true, admin: { id, username: clean, role, enabled: record.enabled, createdAt: record.createdAt, updatedAt: record.updatedAt } };
+  }
+
+  async updateAdmin(id, updates = {}) {
+    const admin = this.adminsById.get(id);
+    if (!admin) return { ok: false, reason: 'Admin not found.' };
+    if (updates.username !== undefined) {
+      const clean = String(updates.username).trim();
+      const key = clean.toLowerCase();
+      if (clean.length < 2 || clean.length > 64) return { ok: false, reason: 'Username must be between 2 and 64 characters.' };
+      if (this.adminsByUsername.has(key) && this.adminsByUsername.get(key) !== admin) return { ok: false, reason: 'Admin username already exists.' };
+      this.adminsByUsername.delete(admin.username.toLowerCase());
+      admin.username = clean;
+      this.adminsByUsername.set(key, admin);
+    }
+    if (updates.password) admin.passwordHash = this.hashPassword(String(updates.password));
+    if (updates.role !== undefined) {
+      if (!['read-only', 'read-write', 'super-admin'].includes(updates.role)) return { ok: false, reason: 'Invalid admin role.' };
+      admin.role = updates.role;
+    }
+    if (updates.enabled !== undefined) admin.enabled = Boolean(updates.enabled);
+    admin.updatedAt = Date.now();
+    return { ok: true, admin: { id: admin.id, username: admin.username, role: admin.role, enabled: admin.enabled, createdAt: admin.createdAt, updatedAt: admin.updatedAt } };
+  }
+
+  async deleteAdmin(id) {
+    const admin = this.adminsById.get(id);
+    if (!admin) return { ok: false, reason: 'Admin not found.' };
+    if (admin.role === 'super-admin') {
+      const superCount = Array.from(this.adminsById.values()).filter((item) => item.role === 'super-admin').length;
+      if (superCount <= 1) return { ok: false, reason: 'Cannot delete the last super admin.' };
+    }
+    this.adminsById.delete(id);
+    this.adminsByUsername.delete(admin.username.toLowerCase());
+    return { ok: true };
+  }
+
+  async updateTransaction(transactionId, updates = {}) {
+    const transaction = this.transactions.find((item) => item.id === transactionId);
+    if (!transaction) return { ok: false, reason: 'Transaction not found.' };
+    if (updates.amount !== undefined) {
+      const amount = Number(updates.amount);
+      if (!Number.isFinite(amount)) return { ok: false, reason: 'Invalid amount.' };
+      transaction.amount = Number(amount.toFixed(2));
+    }
+    if (updates.status !== undefined) transaction.status = String(updates.status).slice(0, 24);
+    if (updates.note !== undefined) transaction.note = String(updates.note).slice(0, 255);
+    return { ok: true, transaction: { ...transaction } };
   }
 
   hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {

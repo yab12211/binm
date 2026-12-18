@@ -175,6 +175,19 @@ class MySQLDB {
     `);
 
     await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS bingo_admins (
+        id VARCHAR(36) PRIMARY KEY,
+        username VARCHAR(64) NOT NULL,
+        username_lower VARCHAR(64) NOT NULL UNIQUE,
+        password_hash VARCHAR(255) NOT NULL,
+        role VARCHAR(16) NOT NULL,
+        enabled TINYINT(1) NOT NULL DEFAULT 1,
+        created_at BIGINT NOT NULL,
+        updated_at BIGINT NOT NULL
+      )
+    `).catch(() => {});
+
+    await this.pool.query(`
       CREATE TABLE IF NOT EXISTS bingo_transactions (
         id VARCHAR(36) PRIMARY KEY,
         type VARCHAR(32) NOT NULL,
@@ -1604,6 +1617,135 @@ class MySQLDB {
     } finally {
       conn.release();
     }
+  }
+
+  async ensureAdminAccounts(admins = []) {
+    for (const admin of admins) {
+      if (!admin || !String(admin.username || '').trim() || !String(admin.password || '') ||
+          !['read-only', 'read-write', 'super-admin'].includes(admin.role)) continue;
+      const username = String(admin.username).trim();
+      await this.pool.query(
+        'INSERT IGNORE INTO bingo_admins (id, username, username_lower, password_hash, role, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)',
+        [crypto.randomUUID(), username, username.toLowerCase(), this.hashPassword(String(admin.password)), admin.role, Date.now(), Date.now()]
+      );
+    }
+  }
+
+  async saveIntegrationSettings(settings = {}) {
+    for (const [key, value] of Object.entries(settings)) {
+      await this.pool.query(
+        'INSERT INTO bingo_app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value), updated_at=VALUES(updated_at)',
+        [`integration_${key}`, String(value ?? ''), Date.now()]
+      );
+    }
+    return { ok: true };
+  }
+
+  async getIntegrationSettings() {
+    const [rows] = await this.pool.query("SELECT setting_key, setting_value FROM bingo_app_settings WHERE setting_key LIKE 'integration_%'");
+    return Object.fromEntries(rows.map((row) => [row.setting_key.replace(/^integration_/, ''), row.setting_value]));
+  }
+
+  async verifyAdmin(username, password) {
+    const [rows] = await this.pool.query(
+      'SELECT id, username, password_hash, role, enabled FROM bingo_admins WHERE username_lower = ?',
+      [String(username || '').trim().toLowerCase()]
+    );
+    if (!rows.length || !Number(rows[0].enabled)) return null;
+    return this.verifyPassword(String(password || ''), rows[0].password_hash)
+      ? { id: rows[0].id, username: rows[0].username, role: rows[0].role }
+      : null;
+  }
+
+  async listAdmins() {
+    const [rows] = await this.pool.query(
+      'SELECT id, username, role, enabled, created_at, updated_at FROM bingo_admins ORDER BY created_at'
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      username: row.username,
+      role: row.role,
+      enabled: Boolean(row.enabled),
+      createdAt: Number(row.created_at),
+      updatedAt: Number(row.updated_at)
+    }));
+  }
+
+  async createAdmin({ username, password, role = 'read-only', enabled = true }) {
+    const clean = String(username || '').trim();
+    if (clean.length < 2 || clean.length > 64) return { ok: false, reason: 'Username must be between 2 and 64 characters.' };
+    if (!String(password || '').length) return { ok: false, reason: 'Password is required.' };
+    if (!['read-only', 'read-write', 'super-admin'].includes(role)) return { ok: false, reason: 'Invalid admin role.' };
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    try {
+      await this.pool.query(
+        'INSERT INTO bingo_admins (id, username, username_lower, password_hash, role, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, clean, clean.toLowerCase(), this.hashPassword(String(password)), role, enabled ? 1 : 0, now, now]
+      );
+    } catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') return { ok: false, reason: 'Admin username already exists.' };
+      throw error;
+    }
+    return { ok: true, admin: { id, username: clean, role, enabled: Boolean(enabled), createdAt: now, updatedAt: now } };
+  }
+
+  async updateAdmin(id, updates = {}) {
+    const [rows] = await this.pool.query('SELECT id, username, role, enabled, created_at FROM bingo_admins WHERE id = ?', [id]);
+    if (!rows.length) return { ok: false, reason: 'Admin not found.' };
+    const current = rows[0];
+    const username = updates.username !== undefined ? String(updates.username).trim() : current.username;
+    if (username.length < 2 || username.length > 64) return { ok: false, reason: 'Username must be between 2 and 64 characters.' };
+    const role = updates.role !== undefined ? updates.role : current.role;
+    if (!['read-only', 'read-write', 'super-admin'].includes(role)) return { ok: false, reason: 'Invalid admin role.' };
+    const enabled = updates.enabled !== undefined ? Boolean(updates.enabled) : Boolean(current.enabled);
+    const now = Date.now();
+    const passwordHash = updates.password ? this.hashPassword(String(updates.password)) : null;
+    try {
+      if (passwordHash) {
+        await this.pool.query(
+          'UPDATE bingo_admins SET username=?, username_lower=?, password_hash=?, role=?, enabled=?, updated_at=? WHERE id=?',
+          [username, username.toLowerCase(), passwordHash, role, enabled ? 1 : 0, now, id]
+        );
+      } else {
+        await this.pool.query(
+          'UPDATE bingo_admins SET username=?, username_lower=?, role=?, enabled=?, updated_at=? WHERE id=?',
+          [username, username.toLowerCase(), role, enabled ? 1 : 0, now, id]
+        );
+      }
+    } catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') return { ok: false, reason: 'Admin username already exists.' };
+      throw error;
+    }
+    return { ok: true, admin: { id, username, role, enabled, createdAt: Number(current.created_at), updatedAt: now } };
+  }
+
+  async deleteAdmin(id) {
+    const [rows] = await this.pool.query('SELECT role FROM bingo_admins WHERE id = ?', [id]);
+    if (!rows.length) return { ok: false, reason: 'Admin not found.' };
+    if (rows[0].role === 'super-admin') {
+      const [countRows] = await this.pool.query("SELECT COUNT(*) AS count FROM bingo_admins WHERE role = 'super-admin'");
+      if (Number(countRows[0].count) <= 1) return { ok: false, reason: 'Cannot delete the last super admin.' };
+    }
+    await this.pool.query('DELETE FROM bingo_admins WHERE id = ?', [id]);
+    return { ok: true };
+  }
+
+  async updateTransaction(transactionId, updates = {}) {
+    const [rows] = await this.pool.query(
+      'SELECT id, type, status, amount, user_id, note FROM bingo_transactions WHERE id = ?',
+      [transactionId]
+    );
+    if (!rows.length) return { ok: false, reason: 'Transaction not found.' };
+    const amount = updates.amount !== undefined ? Number(updates.amount) : Number(rows[0].amount);
+    if (!Number.isFinite(amount)) return { ok: false, reason: 'Invalid amount.' };
+    const status = updates.status !== undefined ? String(updates.status).slice(0, 24) : rows[0].status;
+    const note = updates.note !== undefined ? String(updates.note).slice(0, 255) : rows[0].note;
+    await this.pool.query(
+      'UPDATE bingo_transactions SET amount=?, status=?, note=? WHERE id=?',
+      [amount, status, note, transactionId]
+    );
+    return { ok: true, transaction: { id: transactionId, type: rows[0].type, status, amount: Number(amount), userId: rows[0].user_id, note } };
   }
 }
 

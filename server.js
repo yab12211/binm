@@ -212,12 +212,20 @@ function createBingoServer(options = {}) {
   if (!Array.isArray(adminUsers)) {
     throw new Error('ADMIN_USERS_JSON must be a JSON array.');
   }
+  for (const admin of adminUsers) {
+    if (admin.role === 'super') admin.role = 'super-admin';
+  }
+  const superUsername = options.superAdminUsername ?? process.env.SUPER_ADMIN_USERNAME;
+  const superPassword = options.superAdminPassword ?? process.env.SUPER_ADMIN_PASSWORD;
+  if (superUsername && superPassword) {
+    adminUsers.push({ username: superUsername, password: superPassword, role: 'super-admin' });
+  }
   const adminUsernames = new Set();
   for (const admin of adminUsers) {
     if (!admin || typeof admin.username !== 'string' || !admin.username.trim() ||
         typeof admin.password !== 'string' || !admin.password ||
-        !['read-only', 'read-write'].includes(admin.role)) {
-      throw new Error('Each admin must have a username, password, and read-only or read-write role.');
+        !['read-only', 'read-write', 'super-admin'].includes(admin.role)) {
+      throw new Error('Each admin must have a username, password, and read-only, read-write, or super-admin role.');
     }
     admin.username = admin.username.trim();
     const usernameKey = admin.username.toLowerCase();
@@ -228,13 +236,17 @@ function createBingoServer(options = {}) {
   }
   const adminSessions = new Map();
   const adminSessionDurationMs = 12 * 60 * 60 * 1000;
-  const botToken = options.telegramBotToken ?? (process.env.TELEGRAM_BOT_TOKEN || '');
+  let botToken = options.telegramBotToken ?? (process.env.TELEGRAM_BOT_TOKEN || '');
   const botApiSecret = options.botApiSecret ?? (process.env.BOT_API_SECRET || '');
+  let depositAccountName = process.env.DEPOSIT_ACCOUNT_NAME || '';
+  let depositAccountNumber = process.env.DEPOSIT_ACCOUNT_NUMBER || '';
   const depositValidator = options.depositValidator ?? ((deposit) => validateDeposit({
     ...deposit,
     env: {
       ...process.env,
-      DEPOSIT_VALIDATION_API_URL: runtimeSettings.depositValidationApiUrl
+      DEPOSIT_VALIDATION_API_URL: runtimeSettings.depositValidationApiUrl,
+      DEPOSIT_ACCOUNT_NAME: depositAccountName,
+      DEPOSIT_ACCOUNT_NUMBER: depositAccountNumber
     }
   }));
 
@@ -307,10 +319,19 @@ function createBingoServer(options = {}) {
 
   function requireAdminWrite(req, res, next) {
     return requireAdmin(req, res, () => {
-      if (req.admin.role !== 'read-write') {
+      if (!['read-write', 'super-admin'].includes(req.admin.role)) {
         return res.status(403).json({ ok: false, reason: 'Read-write admin access is required.' });
       }
 
+      return next();
+    });
+  }
+
+  function requireSuperAdmin(req, res, next) {
+    return requireAdmin(req, res, () => {
+      if (req.admin.role !== 'super-admin') {
+        return res.status(403).json({ ok: false, reason: 'Super admin access is required.' });
+      }
       return next();
     });
   }
@@ -343,16 +364,10 @@ function createBingoServer(options = {}) {
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
-  app.post('/api/admin/login', (req, res) => {
-    if (adminUsers.length === 0) {
-      return res.status(503).json({ ok: false, reason: 'Admin accounts are not configured.' });
-    }
+  app.post('/api/admin/login', async (req, res) => {
     const username = String(req.body?.username || '').trim();
     const password = String(req.body?.password || '');
-    const admin = adminUsers.find((candidate) =>
-      safeStringEqual(candidate.username.toLowerCase(), username.toLowerCase()) &&
-      safeStringEqual(candidate.password, password)
-    );
+    const admin = await db.verifyAdmin(username, password);
     if (!admin) {
       return res.status(401).json({ ok: false, reason: 'Invalid username or password.' });
     }
@@ -374,6 +389,77 @@ function createBingoServer(options = {}) {
 
   app.get('/api/admin/me', requireAdmin, (req, res) => {
     return res.json({ ok: true, admin: req.admin });
+  });
+
+  app.get('/api/admin/admins', requireSuperAdmin, async (_req, res) => {
+    return res.json({ ok: true, admins: await db.listAdmins() });
+  });
+
+  app.post('/api/admin/admins', requireSuperAdmin, async (req, res) => {
+    const result = await db.createAdmin(req.body || {});
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
+  app.put('/api/admin/admins/:id', requireSuperAdmin, async (req, res) => {
+    const result = await db.updateAdmin(req.params.id, req.body || {});
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
+  app.delete('/api/admin/admins/:id', requireSuperAdmin, async (req, res) => {
+    const result = await db.deleteAdmin(req.params.id);
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
+  app.put('/api/admin/transactions/:id', requireSuperAdmin, async (req, res) => {
+    const result = await db.updateTransaction(req.params.id, req.body || {});
+    if (!result.ok) return res.status(400).json(result);
+    return res.json(result);
+  });
+
+  app.get('/api/admin/integrations', requireSuperAdmin, (_req, res) => {
+    return res.json({
+      ok: true,
+      integrations: {
+        telegramBotTokenConfigured: Boolean(botToken),
+        depositAccountName,
+        depositAccountNumber
+      }
+    });
+  });
+
+  app.put('/api/admin/integrations', requireSuperAdmin, async (req, res) => {
+    if (Object.hasOwn(req.body || {}, 'telegramBotToken')) {
+      botToken = String(req.body.telegramBotToken || '').trim();
+      telegramBot.token = botToken;
+      process.env.TELEGRAM_BOT_TOKEN = botToken;
+      if (botToken && !telegramBot.running && options.startTelegramBot !== false) telegramBot.start();
+    }
+    if (Object.hasOwn(req.body || {}, 'depositAccountName')) {
+      depositAccountName = String(req.body.depositAccountName || '').trim();
+      process.env.DEPOSIT_ACCOUNT_NAME = depositAccountName;
+    }
+    if (Object.hasOwn(req.body || {}, 'depositAccountNumber')) {
+      depositAccountNumber = String(req.body.depositAccountNumber || '').trim();
+      process.env.DEPOSIT_ACCOUNT_NUMBER = depositAccountNumber;
+    }
+    if (typeof db.saveIntegrationSettings === 'function') {
+      await db.saveIntegrationSettings({
+        telegramBotToken: botToken,
+        depositAccountName,
+        depositAccountNumber
+      });
+    }
+    return res.json({
+      ok: true,
+      integrations: {
+        telegramBotTokenConfigured: Boolean(botToken),
+        depositAccountName,
+        depositAccountNumber
+      }
+    });
   });
 
   app.get('/api/admin/settings', requireAdmin, (_req, res) => {
@@ -969,6 +1055,18 @@ function createBingoServer(options = {}) {
   async function start() {
     if (typeof db.init === 'function') {
       await db.init();
+    }
+    if (typeof db.getIntegrationSettings === 'function') {
+      const integrations = await db.getIntegrationSettings();
+      if (Object.hasOwn(integrations, 'telegramBotToken') && integrations.telegramBotToken) {
+        botToken = integrations.telegramBotToken;
+        telegramBot.token = botToken;
+      }
+      if (Object.hasOwn(integrations, 'depositAccountName')) depositAccountName = integrations.depositAccountName;
+      if (Object.hasOwn(integrations, 'depositAccountNumber')) depositAccountNumber = integrations.depositAccountNumber;
+    }
+    if (typeof db.ensureAdminAccounts === 'function') {
+      await db.ensureAdminAccounts(adminUsers);
     }
     game.ensureBotPlayer();
     await game.syncManagedBots();

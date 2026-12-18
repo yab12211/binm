@@ -71,7 +71,10 @@
     loginView.classList.add('hidden');
     dashboardView.classList.remove('hidden');
     $('adminIdentity').textContent = `${admin.username} · ${admin.role}`;
-    const writable = admin.role === 'read-write';
+    const writable = ['read-write', 'super-admin'].includes(admin.role);
+    document.querySelectorAll('.super-only').forEach((element) => {
+      element.classList.toggle('hidden', admin.role !== 'super-admin');
+    });
     $('balanceFormWrap').classList.toggle('hidden', !writable);
     $('settingsFields').disabled = !writable;
     $('saveSettingsBtn').classList.toggle('hidden', !writable);
@@ -191,10 +194,10 @@
     $('userDetailName').textContent = `${user.username} · ${money(user.balance)} cash · ${money(user.bonusBalance)} bonus`;
     $('userDetailMeta').textContent = `ID ${user.id} · ${user.phoneNumber || 'No phone'} · Telegram ${user.telegramId || '—'} · Joined ${date(user.createdAt)}`;
     const suspendButton = $('suspendUserBtn');
-    suspendButton.classList.toggle('hidden', admin.role !== 'read-write');
+    suspendButton.classList.toggle('hidden', !['read-write', 'super-admin'].includes(admin.role));
     suspendButton.textContent = user.suspended ? 'Unsuspend account' : 'Suspend account';
     suspendButton.dataset.suspended = String(user.suspended);
-    $('deleteUserBtn').classList.toggle('hidden', admin.role !== 'read-write');
+    $('deleteUserBtn').classList.toggle('hidden', !['read-write', 'super-admin'].includes(admin.role));
 
     const tbody = $('userTransactionsBody');
     tbody.replaceChildren();
@@ -220,7 +223,7 @@
     const tbody = $('transactionsBody');
     tbody.replaceChildren();
     if (!data.transactions.length) {
-      emptyRow(tbody, 6, 'No transactions found.');
+    emptyRow(tbody, 7, 'No transactions found.');
       return;
     }
     for (const tx of data.transactions) {
@@ -231,6 +234,30 @@
       cell(row, tx.status);
       cell(row, money(tx.amount));
       cell(row, [tx.transactionId, tx.note].filter(Boolean).join(' · '));
+      const actions = document.createElement('td');
+      if (admin.role === 'super-admin') {
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'btn btn-ghost btn-xs';
+        edit.textContent = 'Edit';
+        edit.addEventListener('click', async () => {
+          const amount = window.prompt('Transaction amount', tx.amount);
+          if (amount === null) return;
+          const status = window.prompt('Transaction status', tx.status);
+          if (status === null) return;
+          const note = window.prompt('Transaction note', tx.note || '');
+          if (note === null) return;
+          try {
+            await api(`/api/admin/transactions/${encodeURIComponent(tx.id)}`, {
+              method: 'PUT',
+              body: { amount: Number(amount), status, note }
+            });
+            await loadTransactions();
+          } catch (error) { showError(error); }
+        });
+        actions.append(edit);
+      } else actions.textContent = '—';
+      row.append(actions);
       tbody.appendChild(row);
     }
   }
@@ -253,7 +280,7 @@
       cell(row, tx.status);
       const actions = document.createElement('td');
       actions.className = 'row-actions';
-      if (tx.status === 'PENDING' && admin.role === 'read-write') {
+      if (tx.status === 'PENDING' && ['read-write', 'super-admin'].includes(admin.role)) {
         const approve = document.createElement('button');
         approve.className = 'btn btn-gold btn-xs';
         approve.type = 'button';
@@ -412,7 +439,7 @@
       const enabled = document.createElement('input');
       enabled.type = 'checkbox';
       enabled.checked = bot.enabled;
-      enabled.disabled = admin.role !== 'read-write';
+      enabled.disabled = !['read-write', 'super-admin'].includes(admin.role);
       enabled.addEventListener('change', async () => {
         try {
           await api(`/api/admin/bots/${encodeURIComponent(bot.id)}`, { method: 'PUT', body: { enabled: enabled.checked } });
@@ -426,13 +453,13 @@
       edit.type = 'button';
       edit.className = 'btn btn-ghost';
       edit.textContent = 'Edit';
-      edit.disabled = admin.role !== 'read-write';
+      edit.disabled = !['read-write', 'super-admin'].includes(admin.role);
       edit.addEventListener('click', () => editBot(bot));
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'btn btn-ghost';
       remove.textContent = 'Delete';
-      remove.disabled = admin.role !== 'read-write';
+      remove.disabled = !['read-write', 'super-admin'].includes(admin.role);
       remove.addEventListener('click', async () => {
         if (!window.confirm(`Delete bot "${bot.name}"?`)) return;
         try {
@@ -464,6 +491,58 @@
     } catch (error) { showError(error); }
   }
 
+  async function loadAdmins() {
+    const data = await api('/api/admin/admins');
+    const tbody = $('adminsBody');
+    tbody.replaceChildren();
+    for (const item of data.admins) {
+      const row = document.createElement('tr');
+      cell(row, item.username);
+      cell(row, item.role);
+      cell(row, item.enabled ? 'Yes' : 'No');
+      const actions = document.createElement('td');
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn btn-ghost btn-xs';
+      edit.textContent = 'Edit';
+      edit.addEventListener('click', async () => {
+        const username = window.prompt('Username', item.username);
+        if (username === null) return;
+        const role = window.prompt('Role (read-only, read-write, super-admin)', item.role);
+        if (role === null) return;
+        const password = window.prompt('New password (leave blank to keep current)', '');
+        if (password === null) return;
+        const updates = { username, role };
+        if (password) updates.password = password;
+        try {
+          await api(`/api/admin/admins/${encodeURIComponent(item.id)}`, { method: 'PUT', body: updates });
+          await loadAdmins();
+        } catch (error) { showError(error); }
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn-ghost btn-xs';
+      remove.textContent = 'Delete';
+      remove.addEventListener('click', async () => {
+        if (!window.confirm(`Delete admin "${item.username}"?`)) return;
+        try {
+          await api(`/api/admin/admins/${encodeURIComponent(item.id)}`, { method: 'DELETE', body: {} });
+          await loadAdmins();
+        } catch (error) { showError(error); }
+      });
+      actions.append(edit, remove);
+      row.append(actions);
+      tbody.append(row);
+    }
+  }
+
+  async function loadIntegrations() {
+    const data = await api('/api/admin/integrations');
+    const form = $('integrationsForm');
+    form.elements.depositAccountName.value = data.integrations.depositAccountName || '';
+    form.elements.depositAccountNumber.value = data.integrations.depositAccountNumber || '';
+  }
+
   async function loadSection(section) {
     showMessage(dashboardMessage);
     if (section === 'overview') await loadOverview();
@@ -474,6 +553,8 @@
     if (section === 'game') await loadGame();
     if (section === 'analytics') await loadAnalytics();
     if (section === 'bots') await loadBots();
+    if (section === 'admins') await loadAdmins();
+    if (section === 'integrations') await loadIntegrations();
     if (section === 'settings') await loadSettings();
   }
 
@@ -549,6 +630,39 @@
       });
       event.currentTarget.reset();
       await loadBots();
+    } catch (error) { showError(error); }
+  });
+
+  $('adminCreateForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      await api('/api/admin/admins', {
+        method: 'POST',
+        body: {
+          username: form.get('username'),
+          password: form.get('password'),
+          role: form.get('role'),
+          enabled: form.get('enabled') === 'on'
+        }
+      });
+      event.currentTarget.reset();
+      await loadAdmins();
+    } catch (error) { showError(error); }
+  });
+
+  $('integrationsForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const body = {
+      depositAccountName: form.get('depositAccountName'),
+      depositAccountNumber: form.get('depositAccountNumber')
+    };
+    if (form.get('telegramBotToken')) body.telegramBotToken = form.get('telegramBotToken');
+    try {
+      await api('/api/admin/integrations', { method: 'PUT', body });
+      showMessage($('integrationsStatus'), 'System integration settings saved.');
+      await loadIntegrations();
     } catch (error) { showError(error); }
   });
 

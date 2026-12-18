@@ -35,15 +35,22 @@
       </header>
 
       <nav class="admin-nav" aria-label="Admin sections">
+        <span class="admin-nav-label">Workspace</span>
         <button class="admin-tab active" data-section="overview" type="button">Overview</button>
+        <button class="admin-tab" data-section="game" type="button">Live game</button>
+        <span class="admin-nav-label">People & money</span>
         <button class="admin-tab" data-section="users" type="button">Users</button>
         <button class="admin-tab" data-section="transactions" type="button">Transactions</button>
+        <button class="admin-tab" data-section="analytics" type="button">Analytics</button>
+        <span class="admin-nav-label">History</span>
         <button class="admin-tab" data-section="winners" type="button">Winners</button>
         <button class="admin-tab" data-section="rounds" type="button">Round history</button>
-        <button class="admin-tab" data-section="game" type="button">Live game</button>
-        <button class="admin-tab" data-section="analytics" type="button">Analytics</button>
+        <span class="admin-nav-label">Operations</span>
         <button class="admin-tab" data-section="bots" type="button">Bots</button>
         <button class="admin-tab" data-section="settings" type="button">Settings</button>
+        <span class="admin-nav-label super-only">System</span>
+        <button class="admin-tab super-only" data-section="admins" type="button">Admins</button>
+        <button class="admin-tab super-only" data-section="integrations" type="button">System controls</button>
       </nav>
 
       <p id="dashboardMessage" class="admin-message" role="status"></p>
@@ -212,7 +219,7 @@
             </select>
           </div>
           <div class="table-scroll"><table class="tx-table">
-            <thead><tr><th>Date</th><th>User</th><th>Type</th><th>Status</th><th>Amount</th><th>Reference / note</th></tr></thead>
+            <thead><tr><th>Date</th><th>User</th><th>Type</th><th>Status</th><th>Amount</th><th>Reference / note</th><th>Actions</th></tr></thead>
             <tbody id="transactionsBody"></tbody>
           </table></div>
         </article>
@@ -309,6 +316,45 @@
               <tbody id="botsBody"></tbody>
             </table>
           </div>
+        </article>
+      </section>
+
+      <section id="section-admins" class="admin-section hidden">
+        <article class="card">
+          <h2>Admin accounts</h2>
+          <form id="adminCreateForm" class="balance-form">
+            <label>Username<input name="username" maxlength="64" required /></label>
+            <label>Password<input name="password" type="password" required /></label>
+            <label>Role
+              <select name="role" required>
+                <option value="read-only">Read-only admin</option>
+                <option value="read-write">Read/write admin</option>
+                <option value="super-admin">Super admin</option>
+              </select>
+            </label>
+            <label><input name="enabled" type="checkbox" checked /> Enabled</label>
+            <button class="btn btn-gold" type="submit">Create admin</button>
+          </form>
+          <p id="adminsStatus" class="admin-message"></p>
+          <div class="table-scroll">
+            <table class="tx-table">
+              <thead><tr><th>Username</th><th>Role</th><th>Enabled</th><th>Actions</th></tr></thead>
+              <tbody id="adminsBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section id="section-integrations" class="admin-section hidden">
+        <article class="card">
+          <h2>Telegram and Telebirr controls</h2>
+          <form id="integrationsForm" class="balance-form">
+            <label>Telegram bot token<input name="telegramBotToken" type="password" autocomplete="off" placeholder="Leave blank to keep configured token" /></label>
+            <label>Telebirr account name<input name="depositAccountName" maxlength="128" /></label>
+            <label>Telebirr account number<input name="depositAccountNumber" maxlength="128" /></label>
+            <button class="btn btn-gold" type="submit">Save system controls</button>
+          </form>
+          <p id="integrationsStatus" class="admin-message"></p>
         </article>
       </section>
 
