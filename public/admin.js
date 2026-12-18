@@ -78,6 +78,8 @@
     $('accountNumbersFields').disabled = !writable;
     $('accountDepositFields').disabled = !writable;
     $('accountTransferFields').disabled = !writable;
+    $('botCreateFields').disabled = !writable;
+    $('createBotBtn').classList.toggle('hidden', !writable);
     $('saveAccountNumbersBtn').classList.toggle('hidden', !writable);
     $('depositAccountBtn').classList.toggle('hidden', !writable);
     $('transferAccountBtn').classList.toggle('hidden', !writable);
@@ -392,6 +394,76 @@
     showMessage(dashboardMessage, error.message || 'Request failed.');
   }
 
+  async function loadBots() {
+    const data = await api('/api/admin/bots');
+    const tbody = $('botsBody');
+    tbody.replaceChildren();
+    if (!data.bots.length) {
+      emptyRow(tbody, 6, 'No managed bots created.');
+      return;
+    }
+    for (const bot of data.bots) {
+      const row = document.createElement('tr');
+      cell(row, bot.name);
+      cell(row, bot.type === 'hidden' ? 'Hidden house' : 'Visible');
+      cell(row, money(bot.balance));
+      cell(row, `${bot.winChance}%`);
+      const enabledCell = document.createElement('td');
+      const enabled = document.createElement('input');
+      enabled.type = 'checkbox';
+      enabled.checked = bot.enabled;
+      enabled.disabled = admin.role !== 'read-write';
+      enabled.addEventListener('change', async () => {
+        try {
+          await api(`/api/admin/bots/${encodeURIComponent(bot.id)}`, { method: 'PUT', body: { enabled: enabled.checked } });
+          await loadBots();
+        } catch (error) { showError(error); }
+      });
+      enabledCell.append(enabled);
+      row.append(enabledCell);
+      const actions = document.createElement('td');
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn btn-ghost';
+      edit.textContent = 'Edit';
+      edit.disabled = admin.role !== 'read-write';
+      edit.addEventListener('click', () => editBot(bot));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn-ghost';
+      remove.textContent = 'Delete';
+      remove.disabled = admin.role !== 'read-write';
+      remove.addEventListener('click', async () => {
+        if (!window.confirm(`Delete bot "${bot.name}"?`)) return;
+        try {
+          await api(`/api/admin/bots/${encodeURIComponent(bot.id)}`, { method: 'DELETE', body: {} });
+          await loadBots();
+        } catch (error) { showError(error); }
+      });
+      actions.append(edit, remove);
+      row.append(actions);
+      tbody.append(row);
+    }
+  }
+
+  async function editBot(bot) {
+    const name = window.prompt('Bot name', bot.name);
+    if (name === null) return;
+    const type = window.prompt('Bot type (visible or hidden)', bot.type);
+    if (type === null) return;
+    const balance = window.prompt('Bot balance (ETB)', bot.balance);
+    if (balance === null) return;
+    const winChance = window.prompt('Win chance (%)', bot.winChance);
+    if (winChance === null) return;
+    try {
+      await api(`/api/admin/bots/${encodeURIComponent(bot.id)}`, {
+        method: 'PUT',
+        body: { name, type, balance: Number(balance), winChance: Number(winChance) }
+      });
+      await loadBots();
+    } catch (error) { showError(error); }
+  }
+
   async function loadSection(section) {
     showMessage(dashboardMessage);
     if (section === 'overview') await loadOverview();
@@ -401,6 +473,7 @@
     if (section === 'rounds') await loadRounds();
     if (section === 'game') await loadGame();
     if (section === 'analytics') await loadAnalytics();
+    if (section === 'bots') await loadBots();
     if (section === 'settings') await loadSettings();
   }
 
@@ -458,6 +531,25 @@
   $('userSearch').addEventListener('input', () => {
     clearTimeout(userSearchTimer);
     userSearchTimer = setTimeout(() => loadUsers($('userSearch').value.trim()).catch(showError), 250);
+  });
+
+  $('botCreateForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      await api('/api/admin/bots', {
+        method: 'POST',
+        body: {
+          name: form.get('name'),
+          type: form.get('type'),
+          balance: Number(form.get('balance')),
+          winChance: Number(form.get('winChance')),
+          enabled: form.get('enabled') === 'on'
+        }
+      });
+      event.currentTarget.reset();
+      await loadBots();
+    } catch (error) { showError(error); }
   });
 
   $('balanceForm').addEventListener('submit', async (event) => {

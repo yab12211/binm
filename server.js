@@ -464,6 +464,38 @@ function createBingoServer(options = {}) {
     return res.json({ ok: true, state: game.getPublicStateForPlayer(null, { includeCards: false }) });
   });
 
+  app.get('/api/admin/bots', requireAdmin, async (_req, res) => {
+    const bots = await db.listManagedBots();
+    return res.json({ ok: true, bots });
+  });
+
+  app.post('/api/admin/bots', requireAdminWrite, async (req, res) => {
+    const result = await db.createManagedBot({
+      name: req.body?.name,
+      type: req.body?.type,
+      balance: req.body?.balance,
+      winChance: req.body?.winChance,
+      enabled: req.body?.enabled
+    });
+    if (!result.ok) return res.status(400).json(result);
+    await game.syncManagedBots();
+    return res.json(result);
+  });
+
+  app.put('/api/admin/bots/:id', requireAdminWrite, async (req, res) => {
+    const result = await db.updateManagedBot(req.params.id, req.body || {});
+    if (!result.ok) return res.status(400).json(result);
+    await game.syncManagedBots();
+    return res.json(result);
+  });
+
+  app.delete('/api/admin/bots/:id', requireAdminWrite, async (req, res) => {
+    const result = await db.deleteManagedBot(req.params.id);
+    if (!result.ok) return res.status(400).json(result);
+    await game.syncManagedBots();
+    return res.json(result);
+  });
+
   app.get('/api/admin/users', requireAdmin, async (req, res) => {
     const search = String(req.query.search || '').slice(0, 100);
     const users = await db.listAdminUsers(search, 100);
@@ -939,6 +971,7 @@ function createBingoServer(options = {}) {
       await db.init();
     }
     game.ensureBotPlayer();
+    await game.syncManagedBots();
     if (typeof db.getAppSettings === 'function') {
       const savedSettings = await db.getAppSettings();
       if (savedSettings) {

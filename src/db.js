@@ -26,6 +26,7 @@ class InMemoryDB {
     };
     this.transactions = [];
     this.roundHistory = [];
+    this.managedBots = new Map();
   }
 
   async init() {
@@ -819,6 +820,92 @@ class InMemoryDB {
     this.recordTx('BOT_WIN_PAYOUT', winVal, null, `Round #${roundNumber} bot prize`);
     this.recordTx('HOUSE_FEE', houseVal, null, `Round #${roundNumber} bot house fee`);
     return { ok: true, botBalance: this.botBalance, houseBalance: this.houseBalance };
+  }
+
+  async listManagedBots() {
+    return Array.from(this.managedBots.values(), (bot) => ({ ...bot }));
+  }
+
+  async createManagedBot({ name, type = 'visible', balance = 0, winChance = 100, enabled = true }) {
+    const cleanName = String(name || '').trim().slice(0, 24);
+    if (cleanName.length < 2) return { ok: false, reason: 'Bot name must be at least 2 characters.' };
+    if (!['visible', 'hidden'].includes(type)) return { ok: false, reason: 'Invalid bot type.' };
+    const bot = {
+      id: `managed-${crypto.randomUUID()}`,
+      name: cleanName,
+      type,
+      balance: Math.max(0, Number(balance) || 0),
+      winChance: Math.max(0, Math.min(100, Number(winChance) || 0)),
+      enabled: Boolean(enabled),
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    this.managedBots.set(bot.id, bot);
+    return { ok: true, bot: { ...bot } };
+  }
+
+  async updateManagedBot(botId, updates = {}) {
+    const bot = this.managedBots.get(botId);
+    if (!bot) return { ok: false, reason: 'Bot not found.' };
+    if (updates.name !== undefined) {
+      const name = String(updates.name).trim().slice(0, 24);
+      if (name.length < 2) return { ok: false, reason: 'Bot name must be at least 2 characters.' };
+      bot.name = name;
+    }
+    if (updates.type !== undefined) {
+      if (!['visible', 'hidden'].includes(updates.type)) return { ok: false, reason: 'Invalid bot type.' };
+      bot.type = updates.type;
+    }
+    if (updates.balance !== undefined) {
+      bot.balance = Math.max(0, Number(updates.balance) || 0);
+    }
+    if (updates.winChance !== undefined) {
+      bot.winChance = Math.max(0, Math.min(100, Number(updates.winChance) || 0));
+    }
+    if (updates.enabled !== undefined) bot.enabled = Boolean(updates.enabled);
+    bot.updatedAt = Date.now();
+    return { ok: true, bot: { ...bot } };
+  }
+
+  async deleteManagedBot(botId) {
+    if (!this.managedBots.has(botId)) return { ok: false, reason: 'Bot not found.' };
+    this.managedBots.delete(botId);
+    return { ok: true };
+  }
+
+  async chargeManagedBotEntryFee(botId, amount, roundNumber) {
+    const bot = this.managedBots.get(botId);
+    if (!bot) return { ok: false, reason: 'Bot not found.' };
+    if (bot.type !== 'visible') return { ok: true, skipped: true };
+    const fee = Number(amount);
+    if (bot.balance < fee) return { ok: false, reason: 'Bot balance is insufficient.' };
+    bot.balance = Number((bot.balance - fee).toFixed(2));
+    this.recordTx('BOT_ENTRY_FEE', -fee, null, `Round #${roundNumber} ${bot.name} entry fee`);
+    return { ok: true, balance: bot.balance };
+  }
+
+  async refundManagedBotEntryFee(botId, amount, roundNumber) {
+    const bot = this.managedBots.get(botId);
+    if (!bot || bot.type !== 'visible') return { ok: true };
+    bot.balance = Number((bot.balance + Number(amount)).toFixed(2));
+    this.recordTx('REFUND', Number(amount), null, `Round #${roundNumber} ${bot.name} entry fee refunded`);
+    return { ok: true, balance: bot.balance };
+  }
+
+  async payoutManagedBot(botId, winnerAmount, houseCut, roundNumber) {
+    const bot = this.managedBots.get(botId);
+    if (!bot) return { ok: false, reason: 'Bot not found.' };
+    const prize = Number(winnerAmount);
+    if (bot.type === 'visible') {
+      bot.balance = Number((bot.balance + prize).toFixed(2));
+      this.recordTx('BOT_WIN_PAYOUT', prize, null, `Round #${roundNumber} ${bot.name} prize`);
+    } else {
+      this.botBalance = Number((this.botBalance + prize).toFixed(2));
+      this.recordTx('BOT_WIN_PAYOUT', prize, null, `Round #${roundNumber} hidden house bot ${bot.name} prize`);
+    }
+    this.houseBalance = Number((this.houseBalance + Number(houseCut)).toFixed(2));
+    this.recordTx('HOUSE_FEE', Number(houseCut), null, `Round #${roundNumber} house fee`);
+    return { ok: true };
   }
 }
 

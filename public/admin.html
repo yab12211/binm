@@ -42,6 +42,7 @@
         <button class="admin-tab" data-section="rounds" type="button">Round history</button>
         <button class="admin-tab" data-section="game" type="button">Live game</button>
         <button class="admin-tab" data-section="analytics" type="button">Analytics</button>
+        <button class="admin-tab" data-section="bots" type="button">Bots</button>
         <button class="admin-tab" data-section="settings" type="button">Settings</button>
       </nav>
 
@@ -274,6 +275,40 @@
           </table></div>
           <h3>Recent activity</h3>
           <ol id="gameActivity" class="activity-list"></ol>
+        </article>
+      </section>
+
+      <section id="section-bots" class="admin-section hidden">
+        <article class="card">
+          <div class="section-heading">
+            <div>
+              <h2>Managed bots</h2>
+              <p class="subtitle">Visible bots use cards 1–100 and pay entry fees. Hidden house bots use cards 101–150 and do not contribute to the prize pot.</p>
+            </div>
+          </div>
+          <form id="botCreateForm" class="balance-form">
+            <fieldset id="botCreateFields">
+              <legend>Create bot</legend>
+              <label>Name<input name="name" maxlength="24" required /></label>
+              <label>Type
+                <select name="type" required>
+                  <option value="visible">Visible — pays entry fee</option>
+                  <option value="hidden">Hidden house player — no pot contribution</option>
+                </select>
+              </label>
+              <label>Balance (ETB)<input name="balance" type="number" min="0" max="100000" step="0.01" value="100" required /></label>
+              <label>Win chance (%)<input name="winChance" type="number" min="0" max="100" step="1" value="100" required /></label>
+              <label><input name="enabled" type="checkbox" checked /> Enabled</label>
+            </fieldset>
+            <button id="createBotBtn" class="btn btn-gold" type="submit">Create bot</button>
+          </form>
+          <p id="botsStatus" class="admin-message" role="status"></p>
+          <div class="table-scroll">
+            <table class="tx-table">
+              <thead><tr><th>Name</th><th>Type</th><th>Balance</th><th>Win chance</th><th>Enabled</th><th>Actions</th></tr></thead>
+              <tbody id="botsBody"></tbody>
+            </table>
+          </div>
         </article>
       </section>
 

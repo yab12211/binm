@@ -154,6 +154,19 @@ class MySQLDB {
     `);
 
     await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS bingo_managed_bots (
+        id VARCHAR(64) PRIMARY KEY,
+        name VARCHAR(24) NOT NULL,
+        bot_type VARCHAR(16) NOT NULL,
+        balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        win_chance DECIMAL(5, 2) NOT NULL DEFAULT 100.00,
+        enabled TINYINT(1) NOT NULL DEFAULT 1,
+        created_at BIGINT NOT NULL,
+        updated_at BIGINT NOT NULL
+      )
+    `);
+
+    await this.pool.query(`
       CREATE TABLE IF NOT EXISTS bingo_app_settings (
         setting_key VARCHAR(64) PRIMARY KEY,
         setting_value TEXT NOT NULL,
@@ -1449,6 +1462,148 @@ class MySQLDB {
     this.houseBalance = Number(hRows[0]?.balance || 0);
     this.botBalance = Number(hRows[0]?.bot_balance || 0);
     return { ok: true, botBalance: this.botBalance, houseBalance: this.houseBalance };
+  }
+
+  async listManagedBots() {
+    const [rows] = await this.pool.query(
+      'SELECT id, name, bot_type, balance, win_chance, enabled, created_at, updated_at FROM bingo_managed_bots ORDER BY created_at'
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      type: row.bot_type,
+      balance: Number(row.balance),
+      winChance: Number(row.win_chance),
+      enabled: Boolean(row.enabled),
+      createdAt: Number(row.created_at),
+      updatedAt: Number(row.updated_at)
+    }));
+  }
+
+  async createManagedBot({ name, type = 'visible', balance = 0, winChance = 100, enabled = true }) {
+    const cleanName = String(name || '').trim().slice(0, 24);
+    if (cleanName.length < 2) return { ok: false, reason: 'Bot name must be at least 2 characters.' };
+    if (!['visible', 'hidden'].includes(type)) return { ok: false, reason: 'Invalid bot type.' };
+    const now = Date.now();
+    const bot = {
+      id: `managed-${crypto.randomUUID()}`,
+      name: cleanName,
+      type,
+      balance: Math.max(0, Number(balance) || 0),
+      winChance: Math.max(0, Math.min(100, Number(winChance) || 0)),
+      enabled: Boolean(enabled),
+      createdAt: now,
+      updatedAt: now
+    };
+    await this.pool.query(
+      'INSERT INTO bingo_managed_bots (id, name, bot_type, balance, win_chance, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [bot.id, bot.name, bot.type, bot.balance, bot.winChance, bot.enabled ? 1 : 0, now, now]
+    );
+    return { ok: true, bot };
+  }
+
+  async updateManagedBot(botId, updates = {}) {
+    const [rows] = await this.pool.query('SELECT * FROM bingo_managed_bots WHERE id = ?', [botId]);
+    if (!rows.length) return { ok: false, reason: 'Bot not found.' };
+    const current = rows[0];
+    const bot = {
+      id: current.id,
+      name: updates.name !== undefined ? String(updates.name).trim().slice(0, 24) : current.name,
+      type: updates.type !== undefined ? updates.type : current.bot_type,
+      balance: updates.balance !== undefined ? Math.max(0, Number(updates.balance) || 0) : Number(current.balance),
+      winChance: updates.winChance !== undefined ? Math.max(0, Math.min(100, Number(updates.winChance) || 0)) : Number(current.win_chance),
+      enabled: updates.enabled !== undefined ? Boolean(updates.enabled) : Boolean(current.enabled),
+      createdAt: Number(current.created_at),
+      updatedAt: Date.now()
+    };
+    if (bot.name.length < 2) return { ok: false, reason: 'Bot name must be at least 2 characters.' };
+    if (!['visible', 'hidden'].includes(bot.type)) return { ok: false, reason: 'Invalid bot type.' };
+    await this.pool.query(
+      'UPDATE bingo_managed_bots SET name = ?, bot_type = ?, balance = ?, win_chance = ?, enabled = ?, updated_at = ? WHERE id = ?',
+      [bot.name, bot.type, bot.balance, bot.winChance, bot.enabled ? 1 : 0, bot.updatedAt, bot.id]
+    );
+    return { ok: true, bot };
+  }
+
+  async deleteManagedBot(botId) {
+    const [result] = await this.pool.query('DELETE FROM bingo_managed_bots WHERE id = ?', [botId]);
+    if (!result.affectedRows) return { ok: false, reason: 'Bot not found.' };
+    return { ok: true };
+  }
+
+  async chargeManagedBotEntryFee(botId, amount, roundNumber) {
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [rows] = await conn.query('SELECT bot_type, balance FROM bingo_managed_bots WHERE id = ? FOR UPDATE', [botId]);
+      if (!rows.length) throw new Error('Bot not found.');
+      if (rows[0].bot_type !== 'visible') {
+        await conn.commit();
+        return { ok: true, skipped: true };
+      }
+      const balance = Number(rows[0].balance);
+      const fee = Number(amount);
+      if (balance < fee) throw new Error('Bot balance is insufficient.');
+      await conn.query('UPDATE bingo_managed_bots SET balance = balance - ? WHERE id = ?', [fee, botId]);
+      await conn.query(
+        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), 'BOT_ENTRY_FEE', 'COMPLETED', -fee, null, `Round #${roundNumber} managed bot ${botId} entry fee`, Date.now()]
+      );
+      await conn.commit();
+      return { ok: true, balance: Number((balance - fee).toFixed(2)) };
+    } catch (error) {
+      await conn.rollback();
+      return { ok: false, reason: error.message };
+    } finally {
+      conn.release();
+    }
+  }
+
+  async refundManagedBotEntryFee(botId, amount, roundNumber) {
+    const [rows] = await this.pool.query('SELECT bot_type FROM bingo_managed_bots WHERE id = ?', [botId]);
+    if (!rows.length || rows[0].bot_type !== 'visible') return { ok: true };
+    await this.pool.query('UPDATE bingo_managed_bots SET balance = balance + ? WHERE id = ?', [Number(amount), botId]);
+    await this.pool.query(
+      'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [crypto.randomUUID(), 'REFUND', 'COMPLETED', Number(amount), null, `Round #${roundNumber} managed bot ${botId} entry fee refunded`, Date.now()]
+    );
+    return { ok: true };
+  }
+
+  async payoutManagedBot(botId, winnerAmount, houseCut, roundNumber) {
+    const [rows] = await this.pool.query('SELECT bot_type FROM bingo_managed_bots WHERE id = ?', [botId]);
+    if (!rows.length) return { ok: false, reason: 'Bot not found.' };
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const prize = Number(winnerAmount);
+      const cut = Number(houseCut);
+      if (rows[0].bot_type === 'visible') {
+        await conn.query('UPDATE bingo_managed_bots SET balance = balance + ? WHERE id = ?', [prize, botId]);
+      } else {
+        await conn.query('UPDATE bingo_house SET bot_balance = bot_balance + ? WHERE id = 1', [prize]);
+        const [h] = await conn.query('SELECT bot_balance FROM bingo_house WHERE id = 1');
+        this.botBalance = Number(h[0]?.bot_balance || 0);
+      }
+      await conn.query('UPDATE bingo_house SET balance = balance + ? WHERE id = 1', [cut]);
+      await conn.query(
+        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), 'BOT_WIN_PAYOUT', 'COMPLETED', prize, null, `Round #${roundNumber} managed bot ${botId} prize`, Date.now()]
+      );
+      await conn.query(
+        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), 'HOUSE_FEE', 'COMPLETED', cut, null, `Round #${roundNumber} house fee`, Date.now()]
+      );
+      await conn.commit();
+      const [houseRows] = await this.pool.query('SELECT balance FROM bingo_house WHERE id = 1');
+      this.houseBalance = Number(houseRows[0]?.balance || 0);
+      return { ok: true };
+    } catch (error) {
+      await conn.rollback();
+      return { ok: false, reason: error.message };
+    } finally {
+      conn.release();
+    }
   }
 }
 

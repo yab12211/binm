@@ -31,7 +31,9 @@ class GameManager extends EventEmitter {
     this.roundNumber = 0;
     this.phase = PHASES.WAITING;
     this.cards = [];
+    this.hiddenCards = [];
     this.nextRoundCards = [];
+    this.nextRoundHiddenCards = [];
     this.cardClaims = new Map(); // cardId -> playerId
     this.pendingClaims = new Set(); // cardId currently awaiting DB charge
     this.pendingPlayers = new Set(); // playerId currently awaiting select/release
@@ -58,6 +60,7 @@ class GameManager extends EventEmitter {
     this.drawInterval = null;
     this.resetTimeout = null;
     this.pendingSettings = null;
+    this.managedBots = [];
 
     this.startNewRound();
   }
@@ -123,7 +126,7 @@ class GameManager extends EventEmitter {
       ) {
         this.ensureBotPlayer();
       }
-      if (canApplyNow && this.cards.length !== this.cardCount) {
+      if (canApplyNow && (this.cards.length !== this.cardCount)) {
         this.cards = generateCards(this.cardCount);
       }
       this.addLog('Game settings updated.', 'system');
@@ -151,7 +154,11 @@ class GameManager extends EventEmitter {
     this.cards = this.nextRoundCards.length === this.cardCount
       ? this.nextRoundCards
       : generateCards(this.cardCount);
+    this.hiddenCards = this.nextRoundHiddenCards.length === 50
+      ? this.nextRoundHiddenCards
+      : generateCards(150).slice(100);
     this.nextRoundCards = generateCards(this.cardCount);
+    this.nextRoundHiddenCards = generateCards(150).slice(100);
     this.cardClaims.clear();
     for (const [cardId, playerId] of this.nextRoundClaims.entries()) {
       this.cardClaims.set(cardId, playerId);
@@ -187,6 +194,7 @@ class GameManager extends EventEmitter {
     }
 
     this.ensureBotPlayer();
+    void this.ensureManagedBots();
 
     if (this.cardClaims.size >= this.minPlayers) {
       this.beginSelectionPeriod();
@@ -269,6 +277,69 @@ class GameManager extends EventEmitter {
       this.cardClaims.set(availableCardId, BOT_PLAYER_ID);
     } else {
       bot.cardId = null;
+    }
+  }
+
+  async syncManagedBots() {
+    if (typeof this.db.listManagedBots !== 'function') return;
+    this.managedBots = await this.db.listManagedBots();
+    await this.ensureManagedBots();
+  }
+
+  async ensureManagedBots() {
+    if (typeof this.db.listManagedBots !== 'function') return;
+    this.managedBots = await this.db.listManagedBots();
+    const enabledBotIds = new Set(this.managedBots.filter((bot) => bot.enabled).map((bot) => bot.id));
+
+    for (const [playerId, player] of Array.from(this.players.entries())) {
+      if (player.isManagedBot) {
+        if (player.cardId !== null) this.cardClaims.delete(player.cardId);
+        this.players.delete(playerId);
+        if (!enabledBotIds.has(playerId)) this.entrySplits.delete(playerId);
+      }
+    }
+
+    for (const bot of this.managedBots) {
+      if (!bot.enabled) continue;
+      const playerId = bot.id;
+      const player = {
+        id: playerId,
+        name: bot.name,
+        cardId: null,
+        nextRoundCardId: null,
+        connected: true,
+        daubed: new Set(['2,2']),
+        isManagedBot: true,
+        managedBotType: bot.type,
+        managedBotWinChance: bot.winChance
+      };
+
+      if (bot.type === 'visible') {
+        const existingSplit = this.entrySplits.get(playerId);
+        if (!existingSplit || existingSplit.type !== 'visible') {
+          const charge = await this.db.chargeManagedBotEntryFee(playerId, this.entryFee, this.roundNumber);
+          if (!charge.ok) {
+            this.addLog(`Managed bot ${bot.name} could not pay entry fee: ${charge.reason}`, 'system');
+            continue;
+          }
+        }
+      }
+
+      const available = bot.type === 'hidden'
+        ? Array.from({ length: 50 }, (_, index) => 101 + index).filter((id) => !this.cardClaims.has(id))
+        : Array.from({ length: this.cardCount }, (_, index) => index + 1).filter((id) => !this.cardClaims.has(id));
+      const cardId = available[Math.floor(Math.random() * available.length)];
+      if (!cardId) continue;
+      player.cardId = cardId;
+      this.players.set(playerId, player);
+      this.cardClaims.set(cardId, playerId);
+      this.entrySplits.set(playerId, { managedBot: true, type: bot.type });
+    }
+
+    if (this.phase === PHASES.WAITING && this.cardClaims.size >= this.minPlayers) {
+      this.beginSelectionPeriod();
+    } else {
+      this.emitUpdate('MANAGED_BOTS_UPDATED');
     }
   }
 
@@ -596,13 +667,36 @@ class GameManager extends EventEmitter {
     this.clearTimers();
     this.phase = PHASES.PLAYING;
     this.selectionEndsAt = null;
-    this.roundPot = this.computePot(this.cardClaims.size);
+    const potPlayerCount = Array.from(this.cardClaims.values()).filter((ownerId) => {
+      const player = this.players.get(ownerId);
+      return player?.managedBotType !== 'hidden';
+    }).length;
+    this.roundPot = this.computePot(potPlayerCount);
 
     const allNumbers = Array.from({ length: 75 }, (_, i) => i + 1);
     this.ballDeck = shuffle(allNumbers);
     this.drawnNumbers = [];
     this.drawnSet.clear();
     this.nextDrawAt = Date.now() + this.drawIntervalMs;
+
+    const managedBots = Array.from(this.players.values()).filter((player) =>
+      player.isManagedBot &&
+      player.cardId !== null &&
+      Math.random() * 100 < (player.managedBotWinChance ?? 0)
+    );
+    if (managedBots.length > 0) {
+      const bot = managedBots[Math.floor(Math.random() * managedBots.length)];
+      const botCard = bot.cardId <= this.cardCount
+        ? this.cards[bot.cardId - 1]
+        : this.hiddenCards.find((card) => card.id === bot.cardId);
+      const winningNumbers = botCard.grid.flat().filter((value) => value !== 'FREE').slice(0, 5);
+      this.drawnNumbers = [...winningNumbers];
+      this.drawnSet = new Set(winningNumbers);
+      this.ballDeck = this.ballDeck.filter((number) => !this.drawnSet.has(number));
+      this.nextDrawAt = null;
+      void this.claimBingo(bot.id);
+      return;
+    }
 
     const bot = this.players.get(BOT_PLAYER_ID);
     if (
@@ -702,7 +796,9 @@ class GameManager extends EventEmitter {
       return { ok: false, reason: 'Spectators cannot claim Bingo without a card.' };
     }
 
-    const card = this.cards[player.cardId - 1];
+    const card = player.cardId <= this.cardCount
+      ? this.cards[player.cardId - 1]
+      : this.hiddenCards.find((hiddenCard) => hiddenCard.id === player.cardId);
     const validation = validateBingo(card, this.drawnSet);
 
     if (!validation.valid) {
@@ -737,7 +833,9 @@ class GameManager extends EventEmitter {
       prize: pot.winnerPrize
     };
 
-    if (player.isBot) {
+    if (player.isManagedBot) {
+      await this.db.payoutManagedBot(playerId, pot.winnerPrize, pot.houseCut, this.roundNumber);
+    } else if (player.isBot) {
       await this.db.recordBotWinner(pot.winnerPrize, pot.houseCut, this.roundNumber);
     } else {
       await this.db.payoutWinner(player.id, pot.winnerPrize, pot.houseCut, this.roundNumber);
@@ -775,6 +873,13 @@ class GameManager extends EventEmitter {
     this.finishReason = reason;
 
     for (const ownerId of this.cardClaims.values()) {
+      const player = this.players.get(ownerId);
+      if (player?.isManagedBot) {
+        if (player.managedBotType === 'visible') {
+          await this.db.refundManagedBotEntryFee(ownerId, this.entryFee, this.roundNumber);
+        }
+        continue;
+      }
       const split = this.entrySplits.get(ownerId) || null;
       this.entrySplits.delete(ownerId);
       await this.db.refundEntryFee(ownerId, this.entryFee, this.roundNumber, split);
@@ -806,6 +911,7 @@ class GameManager extends EventEmitter {
     const claims = {};
     for (const [cardId, ownerId] of this.cardClaims.entries()) {
       const owner = this.players.get(ownerId);
+      if (owner?.managedBotType === 'hidden') continue;
       claims[cardId] = {
         playerId: ownerId,
         playerName: owner ? owner.name : 'Unknown'
@@ -821,7 +927,7 @@ class GameManager extends EventEmitter {
       };
     }
 
-    const playersList = Array.from(this.players.values()).map((p) => ({
+    const playersList = Array.from(this.players.values()).filter((p) => p.managedBotType !== 'hidden').map((p) => ({
       id: p.id,
       name: p.name,
       cardId: p.cardId,
@@ -883,12 +989,12 @@ class GameManager extends EventEmitter {
     };
 
     if (includeCards) {
-      state.cards = this.cards;
+      state.cards = this.cards.filter((card) => card.id <= this.cardCount);
       if (
         this.phase !== PHASES.PLAYING ||
         player?.cardId === null
       ) {
-        state.nextRoundCards = this.nextRoundCards;
+        state.nextRoundCards = this.nextRoundCards.filter((card) => card.id <= this.cardCount);
       }
     }
 
