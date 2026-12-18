@@ -1578,7 +1578,8 @@ test('A player can hold a next-round card during an active game', async () => {
     db,
     entryFee: 10,
     botEnabled: true,
-    botWinChancePercent: 100
+    botWinChancePercent: 100,
+    drawIntervalMs: 10000
   });
 
   try {
@@ -1737,18 +1738,52 @@ test('Bot wins with a configurable 100 percent chance', async () => {
 
     game.phase = PHASES.SELECTING;
     game.startRoundPlay();
+    assert.equal(game.phase, PHASES.PLAYING);
+    assert.equal(game.drawnNumbers.length, 0);
+    for (let draw = 0; draw < 8; draw += 1) {
+      game.drawNextBall();
+      assert.equal(game.phase, PHASES.PLAYING);
+    }
+    game.drawNextBall();
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     assert.equal(game.phase, PHASES.FINISHED);
     assert.equal(game.winner.playerId, 'system-bot-player');
     assert.equal(game.winner.prize, 18);
-    assert.equal(game.drawnNumbers.length, 5);
+    assert.equal(game.drawnNumbers.length, 9);
     assert.equal(db.botBalance, 99998);
     assert.equal(db.houseBalance, 2);
     assert.equal(db.getAdminStats().botBalance, 99998);
     assert.equal(db.getAdminStats().winnerCount, 0);
     assert.equal(db.getAdminStats().totalPayouts, 0);
   } finally {
+    game.destroy();
+  }
+});
+
+test('System bot can fail to win when its configured chance is below 100 percent', () => {
+  const game = new GameManager({
+    db: new InMemoryDB(),
+    botEnabled: true,
+    botWinChancePercent: 50,
+    minPlayers: 1,
+    drawIntervalMs: 10000
+  });
+  const originalRandom = Math.random;
+
+  try {
+    Math.random = () => 0.99;
+    game.phase = PHASES.SELECTING;
+    game.startRoundPlay();
+    for (let draw = 0; draw < 9; draw += 1) {
+      game.drawNextBall();
+    }
+
+    assert.equal(game.phase, PHASES.PLAYING);
+    assert.equal(game.winner, null);
+    assert.equal(game.systemBotWinPending, false);
+  } finally {
+    Math.random = originalRandom;
     game.destroy();
   }
 });

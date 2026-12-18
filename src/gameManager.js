@@ -27,6 +27,7 @@ class GameManager extends EventEmitter {
     this.resetDelayMs = options.resetDelayMs ?? 10_000; // 10 seconds post-winner
     this.botEnabled = options.botEnabled ?? false;
     this.botWinChancePercent = options.botWinChancePercent ?? 0;
+    this.systemBotWinPending = false;
 
     this.roundNumber = options.initialRoundNumber ?? 0;
     this.phase = PHASES.WAITING;
@@ -55,6 +56,7 @@ class GameManager extends EventEmitter {
     this.resetAt = null;
     this.winner = null;
     this.finishReason = null;
+    this.systemBotWinPending = false;
     this.activityLog = [];
 
     this.selectionTimeout = null;
@@ -122,6 +124,7 @@ class GameManager extends EventEmitter {
     this.resetAt = null;
     this.winner = null;
     this.finishReason = null;
+    this.systemBotWinPending = false;
     this.activityLog = [];
     this.pendingSettings = null;
     this.startNewRound();
@@ -233,6 +236,7 @@ class GameManager extends EventEmitter {
     this.resetAt = null;
     this.winner = null;
     this.finishReason = null;
+    this.systemBotWinPending = false;
 
     for (const [playerId, player] of this.players.entries()) {
       if (!player.connected) {
@@ -795,19 +799,27 @@ class GameManager extends EventEmitter {
     this.drawnSet.clear();
     this.nextDrawAt = Date.now() + this.drawIntervalMs;
 
+    this.systemBotWinPending = false;
     const bot = this.players.get(BOT_PLAYER_ID);
     if (
       bot?.cardId &&
       Math.random() * 100 < this.botWinChancePercent
     ) {
       const botCard = this.cards[bot.cardId - 1];
-      const winningNumbers = botCard.grid[0].filter((value) => value !== 'FREE');
-      this.drawnNumbers = [...winningNumbers];
-      this.drawnSet = new Set(winningNumbers);
-      this.ballDeck = this.ballDeck.filter((number) => !this.drawnSet.has(number));
-      this.nextDrawAt = null;
-      void this.claimBingo(BOT_PLAYER_ID);
-      return;
+      const cardNumbers = new Set(
+        botCard.grid.flat().filter((value) => Number.isInteger(value))
+      );
+      const initialBalls = this.ballDeck
+        .filter((number) => !cardNumbers.has(number))
+        .slice(0, 4);
+      const winningNumbers = botCard.grid[0].filter((value) => Number.isInteger(value));
+      const winningSequence = [...initialBalls, ...winningNumbers];
+      const winningSequenceSet = new Set(winningSequence);
+      this.ballDeck = [
+        ...winningSequence,
+        ...this.ballDeck.filter((number) => !winningSequenceSet.has(number))
+      ];
+      this.systemBotWinPending = true;
     }
 
     const roundSnapshot = this.roundNumber;
@@ -843,6 +855,14 @@ class GameManager extends EventEmitter {
     const label = formatBall(number);
     this.addLog(`Ball #${this.drawnNumbers.length} drawn: ${label}`, 'ball');
     this.emitUpdate('BALL_DRAWN', { number, label });
+    const systemBot = this.players.get(BOT_PLAYER_ID);
+    if (this.systemBotWinPending && this.drawnNumbers.length >= 9 && systemBot?.cardId) {
+      const botCard = this.cards[systemBot.cardId - 1];
+      if (validateBingo(botCard, this.drawnSet).valid) {
+        this.systemBotWinPending = false;
+        void this.claimBingo(BOT_PLAYER_ID);
+      }
+    }
     void this.processManagedBotClaims();
 
     if (this.ballDeck.length === 0) {
