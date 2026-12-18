@@ -89,7 +89,11 @@
       </div>
     </header>
 
-    <section id="playerBannerAd" class="player-banner-ad hidden" aria-live="polite"></section>
+    <section id="playerBannerAd" class="player-banner-ad hidden" aria-live="polite">
+      <button id="closePlayerBannerAd" class="player-banner-close" type="button" aria-label="Close banner advertisement">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </section>
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
     <div id="bingoValidationOverlay" class="bingo-validation-overlay hidden" role="status" aria-live="assertive" aria-busy="true">
@@ -338,7 +342,7 @@
         <section class="wallet-history-card">
           <div class="wallet-history-head">
             <h2>Recent transactions</h2>
-            <button id="walletRefreshBtn" class="btn btn-ghost" type="button"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Refresh</button>
+            <button id="walletRefreshBtn" class="btn btn-icon" type="button" aria-label="Refresh transactions" title="Refresh transactions"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
           </div>
           <div class="table-scroll">
             <table class="wallet-transactions">

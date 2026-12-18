@@ -24,6 +24,7 @@
   let claimPending = false;
   let nextRoundSelectionMode = false;
   let shownPopupAds = new Set();
+  let dismissedBannerAdId = null;
   let speechPrimed = false;
   let pendingSpeechQueue = [];
   let cardsGridSignature = '';
@@ -470,12 +471,17 @@
 
       const banner = data.ads.find((ad) => ad.placement === 'banner');
       const bannerElement = $('playerBannerAd');
-      if (banner && bannerElement) {
-        bannerElement.innerHTML = '';
+      if (banner && bannerElement && dismissedBannerAdId !== banner.id) {
+        bannerElement.dataset.adId = banner.id;
+        bannerElement.querySelectorAll(':scope > :not(#closePlayerBannerAd)').forEach((node) => node.remove());
         if (banner.imageUrl) {
           const image = document.createElement('img');
-          image.src = banner.imageUrl;
+          image.src = normalizeAdImageUrl(banner.imageUrl);
           image.alt = '';
+          image.referrerPolicy = 'no-referrer';
+          image.loading = 'eager';
+          image.decoding = 'async';
+          image.addEventListener('error', () => image.classList.add('hidden'), { once: true });
           bannerElement.append(image);
         }
         const text = document.createElement('div');
@@ -493,8 +499,11 @@
         $('playerPopupAdMessage').textContent = popup.message;
         const image = $('playerPopupAdImage');
         if (popup.imageUrl) {
-          image.src = popup.imageUrl;
+          image.src = normalizeAdImageUrl(popup.imageUrl);
+          image.referrerPolicy = 'no-referrer';
+          image.loading = 'eager';
           image.classList.remove('hidden');
+          image.addEventListener('error', () => image.classList.add('hidden'), { once: true });
         } else {
           image.removeAttribute('src');
           image.classList.add('hidden');
@@ -512,6 +521,21 @@
     } catch (error) {
       console.warn('Could not load advertisements:', error);
     }
+  }
+
+  function normalizeAdImageUrl(rawUrl) {
+    const value = String(rawUrl || '').trim();
+    if (!value) return '';
+    if (/^(?:data|blob):/i.test(value)) return value;
+    if (value.startsWith('//')) return `${location.protocol}${value}`;
+    if (/^https?:\/\//i.test(value)) {
+      if (location.protocol === 'https:' && /^http:\/\//i.test(value)) {
+        return value.replace(/^http:/i, 'https:');
+      }
+      return value;
+    }
+    if (value.startsWith('/')) return new URL(value, location.origin).href;
+    return new URL(value, `${location.origin}/`).href;
   }
 
   function connectWebSocket() {
@@ -876,8 +900,7 @@
     const showPlay =
       !nextRoundSelectionMode &&
       (gameState.phase === 'PLAYING' ||
-        gameState.phase === 'FINISHED') &&
-      !isSpectatingActiveRound;
+        gameState.phase === 'FINISHED');
     toggleClass(els.selectionView, 'hidden', !showSelection);
     toggleClass(els.playView, 'hidden', !showPlay);
 
@@ -1187,7 +1210,16 @@
   }
 
   function renderPlayView() {
-    if (gameState.phase === 'PLAYING' && !gameState.me?.cardId) return;
+    if (gameState.phase === 'PLAYING' && !gameState.me?.cardId) {
+      document.querySelector('.caller-card')?.classList.add('hidden');
+      els.myCardContainer?.classList.add('hidden');
+      els.spectatorNotice?.classList.remove('hidden');
+      renderMasterBoard();
+      return;
+    }
+    document.querySelector('.caller-card')?.classList.remove('hidden');
+    els.myCardContainer?.classList.remove('hidden');
+    els.spectatorNotice?.classList.add('hidden');
     renderCaller();
     renderMyCard();
     renderMasterBoard();
@@ -1789,6 +1821,11 @@
   $('closePlayerPopupAd')?.addEventListener('click', () => {
     $('playerPopupAd').classList.add('hidden');
   });
+  $('closePlayerBannerAd')?.addEventListener('click', () => {
+    const banner = document.querySelector('#playerBannerAd[data-ad-id]');
+    dismissedBannerAdId = banner?.dataset.adId || dismissedBannerAdId;
+    $('playerBannerAd').classList.add('hidden');
+  });
 
   els.claimBingoBtn?.addEventListener('click', () => {
     if (claimPending) return;
@@ -1856,14 +1893,14 @@
       layout.classList.add('hidden');
       walletPage.classList.remove('hidden');
       loadWalletPage();
-      walletPage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     } else {
       walletPage.classList.add('hidden');
       layout.classList.remove('hidden');
       if (view === 'cards') {
-        $('selectionView')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
       } else {
-        $('playView')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
       }
     }
   }
