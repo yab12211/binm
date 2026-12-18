@@ -513,12 +513,10 @@
     if (name === null) return;
     const type = window.prompt('Bot type (visible or hidden)', bot.type);
     if (type === null) return;
-    const balance = window.prompt('Bot balance (ETB)', bot.balance);
-    if (balance === null) return;
     try {
       await api(`/api/admin/bots/${encodeURIComponent(bot.id)}`, {
         method: 'PUT',
-        body: { name, type, balance: Number(balance) }
+        body: { name, type }
       });
       await loadBots();
     } catch (error) { showError(error); }

@@ -1519,11 +1519,34 @@ class MySQLDB {
     if (cleanName.length < 2) return { ok: false, reason: 'Bot name must be at least 2 characters.' };
     if (!['visible', 'hidden'].includes(type)) return { ok: false, reason: 'Invalid bot type.' };
     const now = Date.now();
+    const initialBalance = Math.max(0, Number(balance) || 0);
+    if (type === 'visible' && initialBalance > 0) {
+      const conn = await this.pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const [houseRows] = await conn.query('SELECT balance FROM bingo_house WHERE id = 1 FOR UPDATE');
+        if (Number(houseRows[0]?.balance || 0) < initialBalance) {
+          await conn.rollback();
+          return { ok: false, reason: `Insufficient house balance. Available ${Number(houseRows[0]?.balance || 0).toFixed(2)} ETB.` };
+        }
+        await conn.query('UPDATE bingo_house SET balance = balance - ? WHERE id = 1', [initialBalance]);
+        await conn.query(
+          'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [crypto.randomUUID(), 'BOT_ACCOUNT_FUNDING', 'COMPLETED', -initialBalance, null, `${cleanName} initial bot account funding`, now]
+        );
+        await conn.commit();
+      } catch (error) {
+        await conn.rollback();
+        throw error;
+      } finally {
+        conn.release();
+      }
+    }
     const bot = {
       id: `managed-${crypto.randomUUID()}`,
       name: cleanName,
       type,
-      balance: Math.max(0, Number(balance) || 0),
+      balance: initialBalance,
       winChance: Math.max(0, Math.min(100, Number(winChance) || 0)),
       enabled: Boolean(enabled),
       createdAt: now,
@@ -1533,6 +1556,10 @@ class MySQLDB {
       'INSERT INTO bingo_managed_bots (id, name, bot_type, balance, win_chance, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [bot.id, bot.name, bot.type, bot.balance, bot.winChance, bot.enabled ? 1 : 0, now, now]
     );
+    if (type === 'visible') {
+      const [houseRows] = await this.pool.query('SELECT balance FROM bingo_house WHERE id = 1');
+      this.houseBalance = Number(houseRows[0]?.balance || 0);
+    }
     return { ok: true, bot };
   }
 
@@ -1544,7 +1571,7 @@ class MySQLDB {
       id: current.id,
       name: updates.name !== undefined ? String(updates.name).trim().slice(0, 24) : current.name,
       type: updates.type !== undefined ? updates.type : current.bot_type,
-      balance: updates.balance !== undefined ? Math.max(0, Number(updates.balance) || 0) : Number(current.balance),
+      balance: Number(current.balance),
       winChance: updates.winChance !== undefined ? Math.max(0, Math.min(100, Number(updates.winChance) || 0)) : Number(current.win_chance),
       enabled: updates.enabled !== undefined ? Boolean(updates.enabled) : Boolean(current.enabled),
       createdAt: Number(current.created_at),
@@ -1553,8 +1580,8 @@ class MySQLDB {
     if (bot.name.length < 2) return { ok: false, reason: 'Bot name must be at least 2 characters.' };
     if (!['visible', 'hidden'].includes(bot.type)) return { ok: false, reason: 'Invalid bot type.' };
     await this.pool.query(
-      'UPDATE bingo_managed_bots SET name = ?, bot_type = ?, balance = ?, win_chance = ?, enabled = ?, updated_at = ? WHERE id = ?',
-      [bot.name, bot.type, bot.balance, bot.winChance, bot.enabled ? 1 : 0, bot.updatedAt, bot.id]
+      'UPDATE bingo_managed_bots SET name = ?, bot_type = ?, win_chance = ?, enabled = ?, updated_at = ? WHERE id = ?',
+      [bot.name, bot.type, bot.winChance, bot.enabled ? 1 : 0, bot.updatedAt, bot.id]
     );
     return { ok: true, bot };
   }
@@ -1577,11 +1604,33 @@ class MySQLDB {
     const nextBalance = Number((Number(rows[0].balance) + delta).toFixed(2));
     if (nextBalance < 0) return { ok: false, reason: 'Adjustment cannot make bot balance negative.' };
     const now = Date.now();
-    await this.pool.query('UPDATE bingo_managed_bots SET balance = ?, updated_at = ? WHERE id = ?', [nextBalance, now, botId]);
-    await this.pool.query(
-      'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), 'BOT_BALANCE_ADJUSTMENT', 'COMPLETED', delta, null, reason || `Managed bot ${rows[0].name} balance adjustment`, now]
-    );
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      if (delta > 0) {
+        const [houseRows] = await conn.query('SELECT balance FROM bingo_house WHERE id = 1 FOR UPDATE');
+        if (Number(houseRows[0]?.balance || 0) < delta) {
+          await conn.rollback();
+          return { ok: false, reason: `Insufficient house balance. Available ${Number(houseRows[0]?.balance || 0).toFixed(2)} ETB.` };
+        }
+        await conn.query('UPDATE bingo_house SET balance = balance - ? WHERE id = 1', [delta]);
+      } else {
+        await conn.query('UPDATE bingo_house SET balance = balance + ? WHERE id = 1', [-delta]);
+      }
+      await conn.query('UPDATE bingo_managed_bots SET balance = ?, updated_at = ? WHERE id = ?', [nextBalance, now, botId]);
+      await conn.query(
+        'INSERT INTO bingo_transactions (id, type, status, amount, user_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), 'BOT_ACCOUNT_TRANSFER', 'COMPLETED', delta > 0 ? -delta : delta, null, reason || `Managed bot ${rows[0].name} balance adjustment`, now]
+      );
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+    const [houseRows] = await this.pool.query('SELECT balance FROM bingo_house WHERE id = 1');
+    this.houseBalance = Number(houseRows[0]?.balance || 0);
     return {
       ok: true,
       bot: {

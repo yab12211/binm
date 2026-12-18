@@ -957,11 +957,19 @@ class InMemoryDB {
     const cleanName = String(name || '').trim().slice(0, 24);
     if (cleanName.length < 2) return { ok: false, reason: 'Bot name must be at least 2 characters.' };
     if (!['visible', 'hidden'].includes(type)) return { ok: false, reason: 'Invalid bot type.' };
+    const initialBalance = Math.max(0, Number(balance) || 0);
+    if (type === 'visible' && initialBalance > this.houseBalance) {
+      return { ok: false, reason: `Insufficient house balance. Available ${this.houseBalance.toFixed(2)} ETB.` };
+    }
+    if (type === 'visible' && initialBalance > 0) {
+      this.houseBalance = Number((this.houseBalance - initialBalance).toFixed(2));
+      this.recordTx('BOT_ACCOUNT_FUNDING', -initialBalance, null, `${cleanName} initial bot account funding`);
+    }
     const bot = {
       id: `managed-${crypto.randomUUID()}`,
       name: cleanName,
       type,
-      balance: Math.max(0, Number(balance) || 0),
+      balance: initialBalance,
       winChance: Math.max(0, Math.min(100, Number(winChance) || 0)),
       enabled: Boolean(enabled),
       createdAt: Date.now(),
@@ -983,9 +991,6 @@ class InMemoryDB {
       if (!['visible', 'hidden'].includes(updates.type)) return { ok: false, reason: 'Invalid bot type.' };
       bot.type = updates.type;
     }
-    if (updates.balance !== undefined) {
-      bot.balance = Math.max(0, Number(updates.balance) || 0);
-    }
     if (updates.winChance !== undefined) {
       bot.winChance = Math.max(0, Math.min(100, Number(updates.winChance) || 0));
     }
@@ -1006,11 +1011,21 @@ class InMemoryDB {
     if (bot.type !== 'visible') return { ok: false, reason: 'Only visible bots have a separate player account.' };
     const delta = Number(amount);
     if (!Number.isFinite(delta) || delta === 0) return { ok: false, reason: 'Adjustment amount must be non-zero.' };
+    if (delta > 0) {
+      if (delta > this.houseBalance) return { ok: false, reason: `Insufficient house balance. Available ${this.houseBalance.toFixed(2)} ETB.` };
+      this.houseBalance = Number((this.houseBalance - delta).toFixed(2));
+    }
     const nextBalance = Number((bot.balance + delta).toFixed(2));
-    if (nextBalance < 0) return { ok: false, reason: 'Adjustment cannot make bot balance negative.' };
+    if (nextBalance < 0) {
+      if (delta > 0) this.houseBalance = Number((this.houseBalance + delta).toFixed(2));
+      return { ok: false, reason: 'Adjustment cannot make bot balance negative.' };
+    }
+    if (delta < 0) {
+      this.houseBalance = Number((this.houseBalance - delta).toFixed(2));
+    }
     bot.balance = nextBalance;
     bot.updatedAt = Date.now();
-    this.recordTx('BOT_BALANCE_ADJUSTMENT', delta, null, reason || `Managed bot ${bot.name} balance adjustment`);
+    this.recordTx('BOT_ACCOUNT_TRANSFER', delta > 0 ? -delta : delta, null, reason || `Managed bot ${bot.name} balance adjustment`);
     return { ok: true, bot: { ...bot } };
   }
 
