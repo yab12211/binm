@@ -41,6 +41,7 @@ class GameManager extends EventEmitter {
     this.nextRoundClaims = new Map();
     this.pendingNextRoundClaims = new Set();
     this.pendingNextRoundPlayers = new Set();
+    this.managedBotClaimReservations = new Map();
     this.nextRoundEntrySplits = new Map();
     this.players = new Map(); // playerId -> { id, name, cardId, connected, daubed: Set<string> }
 
@@ -61,6 +62,7 @@ class GameManager extends EventEmitter {
     this.resetTimeout = null;
     this.pendingSettings = null;
     this.managedBots = [];
+    this.managedBotSyncGeneration = 0;
 
     this.startNewRound({ persistRoundNumber: false });
   }
@@ -90,6 +92,7 @@ class GameManager extends EventEmitter {
   }
 
   destroy() {
+    this.managedBotSyncGeneration += 1;
     this.clearTimers();
   }
 
@@ -212,6 +215,7 @@ class GameManager extends EventEmitter {
     }
     this.nextRoundClaims.clear();
     this.pendingClaims.clear();
+    this.managedBotClaimReservations.clear();
     this.pendingPlayers.clear();
     this.pendingNextRoundClaims.clear();
     this.pendingNextRoundPlayers.clear();
@@ -241,7 +245,7 @@ class GameManager extends EventEmitter {
     }
 
     this.ensureBotPlayer();
-    void this.ensureManagedBots();
+    void this.ensureManagedBots({ staggerSelection: true });
 
     if (this.countParticipatingPlayers() >= this.minPlayers) {
       this.beginSelectionPeriod();
@@ -329,14 +333,21 @@ class GameManager extends EventEmitter {
 
   async syncManagedBots() {
     if (typeof this.db.listManagedBots !== 'function') return;
+    this.managedBotSyncGeneration += 1;
     this.managedBots = await this.db.listManagedBots();
     await this.ensureManagedBots();
   }
 
-  async ensureManagedBots() {
+  async ensureManagedBots({ staggerSelection = false } = {}) {
     if (typeof this.db.listManagedBots !== 'function') return;
     if (this.db.pool === null) return;
+    const syncGeneration = ++this.managedBotSyncGeneration;
+    const roundSnapshot = this.roundNumber;
     this.managedBots = await this.db.listManagedBots();
+    if (
+      syncGeneration !== this.managedBotSyncGeneration ||
+      roundSnapshot !== this.roundNumber
+    ) return;
     const enabledBotIds = new Set(this.managedBots.filter((bot) => bot.enabled).map((bot) => bot.id));
 
     for (const [playerId, player] of Array.from(this.players.entries())) {
@@ -347,8 +358,24 @@ class GameManager extends EventEmitter {
       }
     }
 
-    for (const bot of this.managedBots) {
-      if (!bot.enabled) continue;
+    const enabledBots = this.managedBots.filter((bot) => bot.enabled);
+    const maxSelectionDelayMs = staggerSelection
+      ? Math.floor(this.selectionDurationMs / 2.75)
+      : 0;
+    const isCurrentSelection = () =>
+      syncGeneration === this.managedBotSyncGeneration &&
+      roundSnapshot === this.roundNumber &&
+      (!staggerSelection ||
+        this.phase === PHASES.WAITING ||
+        this.phase === PHASES.SELECTING);
+
+    const assignBotCard = async (bot) => {
+      if (maxSelectionDelayMs > 0) {
+        const delayMs = Math.floor(Math.random() * (maxSelectionDelayMs + 1));
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+      if (!isCurrentSelection()) return;
+
       const playerId = bot.id;
       const player = {
         id: playerId,
@@ -362,27 +389,68 @@ class GameManager extends EventEmitter {
         managedBotWinChance: bot.winChance
       };
 
-      if (bot.type === 'visible') {
-        const existingSplit = this.entrySplits.get(playerId);
-        if (!existingSplit || existingSplit.type !== 'visible') {
-          const charge = await this.db.chargeManagedBotEntryFee(playerId, this.entryFee, this.roundNumber);
-          if (!charge.ok) {
-            this.addLog(`Managed bot ${bot.name} could not pay entry fee: ${charge.reason}`, 'system');
-            continue;
+      const available = bot.type === 'hidden'
+        ? Array.from({ length: 50 }, (_, index) => 101 + index)
+        : Array.from({ length: this.cardCount }, (_, index) => index + 1);
+      const availableCardIds = available.filter(
+        (id) => !this.cardClaims.has(id) && !this.pendingClaims.has(id)
+      );
+      const cardId = availableCardIds[
+        Math.floor(Math.random() * availableCardIds.length)
+      ];
+      if (!cardId) return;
+
+      const reservation = {};
+      this.managedBotClaimReservations.set(cardId, reservation);
+      this.pendingClaims.add(cardId);
+      let chargedThisAttempt = false;
+      try {
+        if (bot.type === 'visible') {
+          const existingSplit = this.entrySplits.get(playerId);
+          if (!existingSplit || existingSplit.type !== 'visible') {
+            const charge = await this.db.chargeManagedBotEntryFee(playerId, this.entryFee, roundSnapshot);
+            if (!charge.ok) {
+              this.addLog(`Managed bot ${bot.name} could not pay entry fee: ${charge.reason}`, 'system');
+              return;
+            }
+            chargedThisAttempt = true;
           }
         }
-      }
 
-      const available = bot.type === 'hidden'
-        ? Array.from({ length: 50 }, (_, index) => 101 + index).filter((id) => !this.cardClaims.has(id))
-        : Array.from({ length: this.cardCount }, (_, index) => index + 1).filter((id) => !this.cardClaims.has(id));
-      const cardId = available[Math.floor(Math.random() * available.length)];
-      if (!cardId) continue;
-      player.cardId = cardId;
-      this.players.set(playerId, player);
-      this.cardClaims.set(cardId, playerId);
-      this.entrySplits.set(playerId, { managedBot: true, type: bot.type });
+        if (!isCurrentSelection() || this.cardClaims.has(cardId)) {
+          if (chargedThisAttempt) {
+            await this.db.refundManagedBotEntryFee(playerId, this.entryFee, roundSnapshot);
+          }
+          return;
+        }
+
+        player.cardId = cardId;
+        this.players.set(playerId, player);
+        this.cardClaims.set(cardId, playerId);
+        this.entrySplits.set(playerId, { managedBot: true, type: bot.type });
+        if (staggerSelection && bot.type === 'visible') {
+          this.emitUpdate('MANAGED_BOT_SELECTED_CARD');
+        }
+      } finally {
+        if (this.managedBotClaimReservations.get(cardId) === reservation) {
+          this.managedBotClaimReservations.delete(cardId);
+          this.pendingClaims.delete(cardId);
+        }
+      }
+    };
+
+    if (staggerSelection) {
+      await Promise.all(enabledBots.map(assignBotCard));
+    } else {
+      for (const bot of enabledBots) {
+        await assignBotCard(bot);
+      }
     }
+
+    if (
+      syncGeneration !== this.managedBotSyncGeneration ||
+      roundSnapshot !== this.roundNumber
+    ) return;
 
     if (this.phase === PHASES.WAITING && this.countParticipatingPlayers() >= this.minPlayers) {
       this.beginSelectionPeriod();

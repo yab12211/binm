@@ -1640,6 +1640,57 @@ test('Bot selects a random available card', () => {
   }
 });
 
+test('Managed bots select cards with staggered delays before selection closes', async () => {
+  const db = new InMemoryDB({ initialBalance: 100, registerBonus: 0 });
+  db.houseBalance = 1000;
+  for (let index = 1; index <= 8; index += 1) {
+    const result = await db.createManagedBot({
+      name: `ManagedBot${index}`,
+      type: 'visible',
+      balance: 100
+    });
+    assert.equal(result.ok, true);
+  }
+
+  const game = new GameManager({
+    db,
+    selectionDurationMs: 800,
+    drawIntervalMs: 10000
+  });
+  try {
+    const immediatelySelected = Array.from(game.players.values()).filter(
+      (player) => player.isManagedBot && player.cardId !== null
+    );
+    assert.equal(immediatelySelected.length, 0);
+
+    const firstUser = db.register('StaggeredOne', 'pass1234').user;
+    const secondUser = db.register('StaggeredTwo', 'pass1234').user;
+    const firstPlayer = game.registerPlayer({ userId: firstUser.id, name: firstUser.username });
+    const secondPlayer = game.registerPlayer({ userId: secondUser.id, name: secondUser.username });
+    assert.equal((await game.selectCard(firstPlayer.id, 1)).ok, true);
+    assert.equal((await game.selectCard(secondPlayer.id, 2)).ok, true);
+    assert.equal(game.phase, PHASES.SELECTING);
+
+    await new Promise((resolve) => setTimeout(resolve, 330));
+    const selectedBots = Array.from(game.players.values()).filter(
+      (player) => player.isManagedBot && player.cardId !== null
+    );
+    assert.equal(selectedBots.length, 8);
+    assert.equal(game.phase, PHASES.SELECTING);
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.equal(game.phase, PHASES.PLAYING);
+    assert.equal(
+      Array.from(game.players.values()).filter(
+        (player) => player.isManagedBot && player.cardId !== null
+      ).length,
+      8
+    );
+  } finally {
+    game.destroy();
+  }
+});
+
 test('Players in the current round cannot see or hold next-round cards', async () => {
   const db = new InMemoryDB({ initialBalance: 100, registerBonus: 0 });
   const user = db.register('ActiveRoundPlayer', 'pass1234').user;
