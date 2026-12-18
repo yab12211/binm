@@ -541,6 +541,7 @@
     const form = $('integrationsForm');
     form.elements.depositAccountName.value = data.integrations.depositAccountName || '';
     form.elements.depositAccountNumber.value = data.integrations.depositAccountNumber || '';
+    form.elements.depositValidationUsername.value = data.integrations.depositValidationUsername || '';
   }
 
   async function loadSection(section) {
@@ -656,12 +657,16 @@
     const form = new FormData(event.currentTarget);
     const body = {
       depositAccountName: form.get('depositAccountName'),
-      depositAccountNumber: form.get('depositAccountNumber')
+      depositAccountNumber: form.get('depositAccountNumber'),
+      depositValidationUsername: form.get('depositValidationUsername')
     };
     if (form.get('telegramBotToken')) body.telegramBotToken = form.get('telegramBotToken');
+    if (form.get('depositValidationSecret')) body.depositValidationSecret = form.get('depositValidationSecret');
     try {
       await api('/api/admin/integrations', { method: 'PUT', body });
       showMessage($('integrationsStatus'), 'System integration settings saved.');
+      form.elements.telegramBotToken.value = '';
+      form.elements.depositValidationSecret.value = '';
       await loadIntegrations();
     } catch (error) { showError(error); }
   });

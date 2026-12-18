@@ -186,10 +186,14 @@ function createBingoServer(options = {}) {
   });
 
   const app = express();
-  app.use(express.json({ limit: '5mb' }));
+  app.use(express.json({ limit: '1mb' }));
   app.get('/admin', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
   app.get('/admin/login', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
-  app.use(express.static(path.join(__dirname, 'public')));
+  app.use(express.static(path.join(__dirname, 'public'), {
+    maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
+    etag: true,
+    immutable: false
+  }));
 
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -240,13 +244,17 @@ function createBingoServer(options = {}) {
   const botApiSecret = options.botApiSecret ?? (process.env.BOT_API_SECRET || '');
   let depositAccountName = process.env.DEPOSIT_ACCOUNT_NAME || '';
   let depositAccountNumber = process.env.DEPOSIT_ACCOUNT_NUMBER || '';
+  let depositValidationUsername = process.env.DEPOSIT_VALIDATION_USERNAME || '';
+  let depositValidationSecret = process.env.DEPOSIT_VALIDATION_SECRET || '';
   const depositValidator = options.depositValidator ?? ((deposit) => validateDeposit({
     ...deposit,
     env: {
       ...process.env,
       DEPOSIT_VALIDATION_API_URL: runtimeSettings.depositValidationApiUrl,
       DEPOSIT_ACCOUNT_NAME: depositAccountName,
-      DEPOSIT_ACCOUNT_NUMBER: depositAccountNumber
+      DEPOSIT_ACCOUNT_NUMBER: depositAccountNumber,
+      DEPOSIT_VALIDATION_USERNAME: depositValidationUsername,
+      DEPOSIT_VALIDATION_SECRET: depositValidationSecret
     }
   }));
 
@@ -425,7 +433,9 @@ function createBingoServer(options = {}) {
       integrations: {
         telegramBotTokenConfigured: Boolean(botToken),
         depositAccountName,
-        depositAccountNumber
+        depositAccountNumber,
+        depositValidationUsername,
+        depositValidationSecretConfigured: Boolean(depositValidationSecret)
       }
     });
   });
@@ -445,11 +455,24 @@ function createBingoServer(options = {}) {
       depositAccountNumber = String(req.body.depositAccountNumber || '').trim();
       process.env.DEPOSIT_ACCOUNT_NUMBER = depositAccountNumber;
     }
+    if (Object.hasOwn(req.body || {}, 'depositValidationUsername')) {
+      depositValidationUsername = String(req.body.depositValidationUsername || '').trim();
+      process.env.DEPOSIT_VALIDATION_USERNAME = depositValidationUsername;
+    }
+    if (Object.hasOwn(req.body || {}, 'depositValidationSecret')) {
+      const secret = String(req.body.depositValidationSecret || '');
+      if (secret) {
+        depositValidationSecret = secret;
+        process.env.DEPOSIT_VALIDATION_SECRET = secret;
+      }
+    }
     if (typeof db.saveIntegrationSettings === 'function') {
       await db.saveIntegrationSettings({
         telegramBotToken: botToken,
         depositAccountName,
-        depositAccountNumber
+        depositAccountNumber,
+        depositValidationUsername,
+        depositValidationSecret
       });
     }
     return res.json({
@@ -457,7 +480,9 @@ function createBingoServer(options = {}) {
       integrations: {
         telegramBotTokenConfigured: Boolean(botToken),
         depositAccountName,
-        depositAccountNumber
+        depositAccountNumber,
+        depositValidationUsername,
+        depositValidationSecretConfigured: Boolean(depositValidationSecret)
       }
     });
   });
@@ -924,7 +949,7 @@ function createBingoServer(options = {}) {
   });
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server });
+  const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
 
   function sendJson(ws, payload) {
     if (ws.readyState === WebSocket.OPEN) {
@@ -938,14 +963,29 @@ function createBingoServer(options = {}) {
       eventType === 'CONFIG_UPDATED' ||
       eventType === 'NEXT_ROUND_CARD_HELD' ||
       eventType === 'NEXT_ROUND_CARD_RELEASED';
+    const payloadByPlayer = new Map();
+    const serializedByPlayer = new Map();
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
-        sendJson(client, {
-          type: 'STATE',
-          eventType,
-          detail,
-          state: game.getPublicStateForPlayer(client.playerId || null, { includeCards })
-        });
+        const playerKey = client.playerId || 'spectator';
+        let payloadState = payloadByPlayer.get(playerKey);
+        if (!payloadState) {
+          payloadState = game.getPublicStateForPlayer(client.playerId || null, { includeCards });
+          payloadByPlayer.set(playerKey, payloadState);
+        }
+        let serialized = serializedByPlayer.get(playerKey);
+        if (!serialized) {
+          serialized = JSON.stringify({
+            type: 'STATE',
+            eventType,
+            detail,
+            state: payloadState
+          });
+          serializedByPlayer.set(playerKey, serialized);
+        }
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(serialized);
+        }
       }
     }
   }
@@ -956,6 +996,8 @@ function createBingoServer(options = {}) {
 
   wss.on('connection', (ws) => {
     ws.playerId = null;
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
 
     sendJson(ws, {
       type: 'STATE',
@@ -965,6 +1007,10 @@ function createBingoServer(options = {}) {
     });
 
     ws.on('message', async (raw) => {
+      if (raw.length > 16 * 1024) {
+        sendJson(ws, { type: 'ERROR', message: 'Message is too large.' });
+        return;
+      }
       let msg;
       try {
         msg = JSON.parse(raw.toString());
@@ -1052,6 +1098,18 @@ function createBingoServer(options = {}) {
     });
   });
 
+  const websocketHeartbeat = setInterval(() => {
+    for (const client of wss.clients) {
+      if (client.isAlive === false) {
+        client.terminate();
+        continue;
+      }
+      client.isAlive = false;
+      client.ping();
+    }
+  }, 30000);
+  websocketHeartbeat.unref();
+
   async function start() {
     if (typeof db.init === 'function') {
       await db.init();
@@ -1064,6 +1122,8 @@ function createBingoServer(options = {}) {
       }
       if (Object.hasOwn(integrations, 'depositAccountName')) depositAccountName = integrations.depositAccountName;
       if (Object.hasOwn(integrations, 'depositAccountNumber')) depositAccountNumber = integrations.depositAccountNumber;
+      if (Object.hasOwn(integrations, 'depositValidationUsername')) depositValidationUsername = integrations.depositValidationUsername;
+      if (Object.hasOwn(integrations, 'depositValidationSecret')) depositValidationSecret = integrations.depositValidationSecret;
     }
     if (typeof db.ensureAdminAccounts === 'function') {
       await db.ensureAdminAccounts(adminUsers);
@@ -1089,6 +1149,7 @@ function createBingoServer(options = {}) {
 
   function stop() {
     telegramBot.stop();
+    clearInterval(websocketHeartbeat);
     return new Promise((resolve) => {
       game.destroy();
       for (const client of wss.clients) {

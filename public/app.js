@@ -153,7 +153,7 @@
     }
   }
 
-  applyTheme(document.documentElement.dataset.theme || 'light');
+  applyTheme(document.documentElement.dataset.theme || 'dark');
   updateLanguageControl();
 
   function speakAmharic(amharicText, phoneticText) {
