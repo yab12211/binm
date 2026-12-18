@@ -1877,6 +1877,12 @@ html[data-theme="light"] .winner-card-preview .mini-cell.free {
   gap: 8px;
   align-items: stretch;
 }
+
+#app .header-round-status:has(> :nth-child(2):last-child),
+#app .header-round-status:has(> :nth-child(1):last-child) {
+  width: 100%;
+  justify-content: space-between;
+}
 .header-metric {
   display: grid;
   gap: 3px;
@@ -2420,6 +2426,50 @@ html[data-theme="light"] input, html[data-theme="light"] select, html[data-theme
   letter-spacing: .12em;
 }
 
+#app .action-response-card {
+  max-width: 460px;
+  padding: 28px;
+  text-align: center;
+}
+
+#app .action-response-card h2 {
+  margin: 10px 0 8px;
+  font-family: 'Cinzel', 'Noto Sans Ethiopic', serif;
+  font-size: 1.55rem;
+}
+
+#app .action-response-card p {
+  margin: 0 0 22px;
+  color: var(--text);
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+#app .action-response-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border: 1px solid rgba(212,175,55,.48);
+  border-radius: 50%;
+  color: #f2d675;
+  background: rgba(212,175,55,.12);
+  font-size: 38px;
+}
+
+#app .action-response-icon[data-type="error"] {
+  color: #ff999f;
+  border-color: rgba(217,92,100,.58);
+  background: rgba(217,92,100,.14);
+}
+
+#app .action-response-icon[data-type="success"] {
+  color: #70d9a1;
+  border-color: rgba(57,169,107,.58);
+  background: rgba(57,169,107,.14);
+}
+
 #app .toast {
   border: 1px solid rgba(212,175,55,.38);
   background: rgba(18,20,28,.97);
@@ -2727,6 +2777,124 @@ html[data-theme="light"] .wallet-form input {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
+  }
+}
+
+/* Keep the header in normal page flow above every earlier/late override. */
+#app .topbar {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+#app .header-round-status {
+  display: flex !important;
+  width: 100% !important;
+  justify-content: space-between !important;
+  align-items: center;
+  gap: 8px;
+}
+
+#app .header-round-status .header-metric {
+  flex: 0 0 auto;
+}
+
+/* Absolute final header/layout cascade */
+#app .topbar {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+#app .header-round-status {
+  display: flex !important;
+  width: 100% !important;
+  justify-content: space-between !important;
+  align-items: center;
+  gap: 8px;
+}
+
+#app .header-round-status .header-metric {
+  flex: 0 0 auto;
+}
+
+#app .topbar {
+  position: relative !important;
+  top: auto !important;
+  z-index: 60;
+}
+
+#app .header-round-status {
+  display: flex !important;
+  width: 100%;
+  justify-content: space-between !important;
+  align-items: stretch;
+  gap: 8px;
+}
+
+#app .header-round-status .header-metric {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 620px) {
+  #app .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #app .header-round-status {
+    width: 100%;
+  }
+}
+
+/* Final theme/header consistency overrides */
+html[data-theme="light"] body,
+html[data-theme="light"] #app {
+  background: #f3f1ea;
+  color: #24241f;
+}
+
+html[data-theme="light"] #app .topbar {
+  background: linear-gradient(110deg, #fffdfa, #f4edda 52%, #fffdfa);
+  border-bottom-color: rgba(146,117,45,.55);
+  box-shadow: 0 8px 24px rgba(55,46,24,.12);
+}
+
+html[data-theme="light"] #app .header-metric,
+html[data-theme="light"] #app .header-wallet,
+html[data-theme="light"] #app .header-icon-btn,
+html[data-theme="light"] #app .caller-card,
+html[data-theme="light"] #app .my-card-panel,
+html[data-theme="light"] #app .master-board-card,
+html[data-theme="light"] #app .spectator-panel,
+html[data-theme="light"] #app .selection-hero,
+html[data-theme="light"] #app .card-toolbar,
+html[data-theme="light"] #app .modal-card,
+html[data-theme="light"] #app .winner-dialog,
+html[data-theme="light"] #app .bingo-validation-card,
+html[data-theme="light"] #app .ad-popup-card {
+  background: linear-gradient(145deg, #fffefa, #f2eddf);
+  color: #24241f;
+  border-color: rgba(146,117,45,.38);
+  box-shadow: 0 10px 28px rgba(55,46,24,.12);
+}
+
+html[data-theme="light"] #app .header-metric strong,
+html[data-theme="light"] #app .wallet-item strong,
+html[data-theme="light"] #app .amharic-call-text,
+html[data-theme="light"] #app #nextBallCountdown {
+  color: #755514;
+  text-shadow: none;
+}
+
+@media (max-width: 620px) {
+  #app .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #app .header-round-status {
+    width: 100%;
   }
 }
 
@@ -3142,7 +3310,7 @@ html[data-theme="light"] #app #nextBallCountdown {
 }
 
 #app .topbar {
-  position: sticky;
+  position: relative;
   top: 0;
   min-height: 78px;
   background:
@@ -3426,4 +3594,23 @@ html[data-theme="light"] #app #nextBallCountdown {
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
+}
+
+/* FINAL OVERRIDE: header is in normal document flow, never fixed/sticky. */
+#app .topbar {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+#app .header-round-status {
+  display: flex !important;
+  width: 100% !important;
+  justify-content: space-between !important;
+}
+
+#app .header-round-status .header-metric {
+  flex: 0 0 auto;
 }

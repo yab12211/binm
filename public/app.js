@@ -23,6 +23,7 @@
   let dismissedWinnerRound = null;
   let claimPending = false;
   let nextRoundSelectionMode = false;
+  let playerViewMode = 'game';
   let shownPopupAds = new Set();
   let dismissedBannerAdId = null;
   let speechPrimed = false;
@@ -421,6 +422,25 @@
     setTimeout(() => toast.remove(), 3000);
   }
 
+  function showActionResponse(message, type = 'info', title = 'Action response') {
+    const modal = $('actionResponseModal');
+    if (!modal) {
+      showToast(message, type);
+      return;
+    }
+    setText($('actionResponseTitle'), title);
+    setText($('actionResponseMessage'), message);
+    const icon = $('actionResponseIcon');
+    if (icon) {
+      icon.textContent =
+        type === 'error' ? 'error' :
+        type === 'success' ? 'check_circle' :
+        'info';
+      icon.dataset.type = type;
+    }
+    modal.classList.remove('hidden');
+  }
+
   function formatMmSs(ms) {
     const clamped = Math.max(0, Math.ceil(ms / 1000));
     const m = Math.floor(clamped / 60);
@@ -673,10 +693,13 @@
     if (msg.action === 'SELECT_CARD' || msg.action === 'RELEASE_CARD') {
       if (!msg.ok) {
         playSfx('error');
-        showToast(msg.reason || 'Card action failed.', 'error');
+        showActionResponse(msg.reason || 'Card action failed.', 'error', 'Card action');
       } else if (msg.action === 'SELECT_CARD') {
         closeCardPreview();
+        showActionResponse('Card selected successfully.', 'success', 'Card selected');
         return;
+      } else {
+        showActionResponse('Card released successfully.', 'success', 'Card released');
       }
       if (previewingCardId !== null) {
         renderCardPreviewModal();
@@ -688,7 +711,7 @@
       resetClaimPending();
       if (!msg.ok) {
         playSfx('error');
-        showToast(msg.reason || 'BINGO claim rejected.', 'error');
+        showActionResponse(msg.reason || 'BINGO claim rejected.', 'error', 'BINGO claim rejected');
         if (Array.isArray(msg.daubed)) {
           localDaubs = new Set(msg.daubed);
           renderMyCard();
@@ -696,9 +719,10 @@
       } else {
         playSfx('bingo');
 
-        showToast(
+        showActionResponse(
           `BINGO VALIDATED! You won ${msg.winner?.prize ?? ''} ETB!`,
-          'success'
+          'success',
+          'BINGO!'
         );
       }
 
@@ -707,7 +731,7 @@
 
     if (!msg.ok && msg.reason) {
       playSfx('error');
-      showToast(msg.reason, 'error');
+      showActionResponse(msg.reason, 'error');
     }
   }
 
@@ -888,19 +912,8 @@
 
     renderPotStrip();
 
-    const isSelection =
-      gameState.phase === 'WAITING' ||
-      gameState.phase === 'SELECTING';
-    const isSpectatingActiveRound =
-      gameState.phase === 'PLAYING' && !gameState.me?.cardId;
-    const showSelection =
-      isSelection ||
-      isSpectatingActiveRound ||
-      gameState.phase === 'FINISHED';
-    const showPlay =
-      !nextRoundSelectionMode &&
-      (gameState.phase === 'PLAYING' ||
-        gameState.phase === 'FINISHED');
+    const showSelection = playerViewMode === 'cards';
+    const showPlay = playerViewMode === 'game';
     toggleClass(els.selectionView, 'hidden', !showSelection);
     toggleClass(els.playView, 'hidden', !showPlay);
 
@@ -1821,6 +1834,14 @@
   $('closePlayerPopupAd')?.addEventListener('click', () => {
     $('playerPopupAd').classList.add('hidden');
   });
+  $('actionResponseClose')?.addEventListener('click', () => {
+    $('actionResponseModal')?.classList.add('hidden');
+  });
+  $('actionResponseModal')?.addEventListener('click', (event) => {
+    if (event.target === $('actionResponseModal')) {
+      $('actionResponseModal').classList.add('hidden');
+    }
+  });
   $('closePlayerBannerAd')?.addEventListener('click', () => {
     const banner = document.querySelector('#playerBannerAd[data-ad-id]');
     dismissedBannerAdId = banner?.dataset.adId || dismissedBannerAdId;
@@ -1897,11 +1918,9 @@
     } else {
       walletPage.classList.add('hidden');
       layout.classList.remove('hidden');
-      if (view === 'cards') {
-        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
-      } else {
-        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
-      }
+      playerViewMode = view;
+      renderAll();
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     }
   }
 
@@ -1956,7 +1975,7 @@
   });
 
   if (!document.querySelector('[data-player-view].active')) {
-    document.querySelector('[data-player-view="cards"]')?.classList.add('active');
+    document.querySelector('[data-player-view="game"]')?.classList.add('active');
   }
 
   // Keep countdown and progress updates on the browser's paint cycle for smooth motion.
