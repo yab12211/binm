@@ -810,7 +810,7 @@ function createBingoServer(options = {}) {
     if (tx.telegramId) {
       await telegramBot.notifyUser(
         tx.telegramId,
-        `✅ <b>Withdrawal Approved!</b>\nAmount: <b>${tx.amountAbs.toFixed(2)} ETB</b>\nAccount: <b>${tx.accountNumber || ''}</b> (${tx.accountName || ''})\nFunds have been sent!`
+        `✅ <b>Withdrawal Approved!</b>\nAmount: <b>${tx.amountAbs.toFixed(2)} ETB</b>\nTelebirr phone: <b>${tx.accountNumber || ''}</b> (${tx.accountName || ''})\nFunds have been sent!`
       );
     }
     return res.json(result);
@@ -1004,14 +1004,18 @@ function createBingoServer(options = {}) {
       if (!user) {
         return res.status(401).json({ ok: false, reason: 'Unauthorized' });
       }
-      const { amount, accountNumber, accountName } = req.body || {};
-      if (!accountNumber || String(accountNumber).trim().length < 3) {
-        return res.status(400).json({ ok: false, reason: 'Valid account number is required.' });
+      const { amount, accountName } = req.body || {};
+      const telebirrPhoneNumber = req.body?.telebirrPhoneNumber ?? req.body?.accountNumber;
+      if (!telebirrPhoneNumber || String(telebirrPhoneNumber).trim().length < 3) {
+        return res.status(400).json({ ok: false, reason: 'Valid Telebirr phone number is required.' });
       }
       if (!accountName || String(accountName).trim().length < 2) {
         return res.status(400).json({ ok: false, reason: 'Account holder name is required.' });
       }
-      const result = await db.withdraw(user.id, amount, { accountNumber, accountName });
+      const result = await db.withdraw(user.id, amount, {
+        accountNumber: telebirrPhoneNumber,
+        accountName
+      });
       if (!result.ok) {
         return res.status(400).json(result);
       }

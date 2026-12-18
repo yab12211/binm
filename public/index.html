@@ -358,12 +358,12 @@
 
           <section class="wallet-action-card">
             <h2>Withdraw</h2>
-            <p>Request a payout to a player account.</p>
+            <p>Request a payout to your Telebirr phone number.</p>
             <div id="walletWithdrawMinimum" class="wallet-guidance" role="note"></div>
             <form id="walletWithdrawForm" class="wallet-form">
               <label>Amount (ETB)<input name="amount" type="number" min="1" step="0.01" required /></label>
-              <label>Account number<input name="accountNumber" minlength="3" maxlength="128" required /></label>
-              <label>Account holder name<input name="accountName" minlength="2" maxlength="128" required /></label>
+              <label>Telebirr phone number<input name="telebirrPhoneNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="09XXXXXXXX" minlength="3" maxlength="128" required /></label>
+              <label>Telebirr account holder name<input name="accountName" minlength="2" maxlength="128" required /></label>
               <button class="btn btn-gold wallet-submit-btn" type="submit">
                 <span class="wallet-btn-spinner" aria-hidden="true"></span>
                 <span class="wallet-btn-label">Request withdrawal</span>

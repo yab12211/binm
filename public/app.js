@@ -1009,11 +1009,9 @@
       els.headerWinnerPrize.textContent =
         `${Number(pot.winnerPrize || 0).toFixed(2)} ETB`;
     }
-    toggleClass(
-      els.winnerPrizeMetric,
-      'hidden',
-      !gameState.me?.cardId
-    );
+    const showWinnerPrize =
+      Boolean(gameState.me?.cardId) || gameState.phase === 'SELECTING';
+    toggleClass(els.winnerPrizeMetric, 'hidden', !showWinnerPrize);
 
     // potIncome and potHouse were removed from the HTML.
     // They are intentionally not accessed here.
@@ -2096,7 +2094,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount: Number(formData.get('amount')),
-          accountNumber: formData.get('accountNumber'),
+          telebirrPhoneNumber: formData.get('telebirrPhoneNumber'),
           accountName: formData.get('accountName')
         })
       });

@@ -882,18 +882,18 @@ if (text === '🎮 Play') {
         }
         state.data.amount = amt;
         state.step = 'ACCOUNT_NUMBER';
-        await this.sendMessage(chatId, 'Enter your <b>Account Number</b> (or Telebirr phone):');
+        await this.sendMessage(chatId, 'Enter your <b>Telebirr phone number</b>:');
         return;
       }
 
       if (state.step === 'ACCOUNT_NUMBER') {
         if (text.length < 3) {
-          await this.sendMessage(chatId, 'Please enter a valid account number:');
+          await this.sendMessage(chatId, 'Please enter a valid Telebirr phone number:');
           return;
         }
         state.data.accountNumber = text;
         state.step = 'ACCOUNT_NAME';
-        await this.sendMessage(chatId, 'Enter the <b>Account Holder Name</b>:');
+        await this.sendMessage(chatId, 'Enter the <b>Telebirr account holder name</b>:');
         return;
       }
 
@@ -917,7 +917,7 @@ if (text === '🎮 Play') {
         await this.showMainMenu(
           chatId,
           tgId,
-          `⏳ <b>Withdrawal Pending</b>\nAmount: <b>${amount.toFixed(2)} ETB</b>\nAccount: <b>${accountNumber}</b> (${text})\nStatus: <b>PENDING</b>\nAdmin will review and send your funds shortly.`
+          `⏳ <b>Withdrawal Pending</b>\nAmount: <b>${amount.toFixed(2)} ETB</b>\nTelebirr phone: <b>${accountNumber}</b> (${text})\nStatus: <b>PENDING</b>\nAdmin will review and send your funds shortly.`
         );
       }
     }

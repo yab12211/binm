@@ -395,7 +395,7 @@ test('End-to-end HTTP auth + WebSocket multiplayer round with 10 ETB pot and 10%
         'Content-Type': 'application/json',
         Authorization: `Bearer ${reg1.token}`
       },
-      body: JSON.stringify({ amount: 18, accountNumber: '0911223344', accountName: 'Player One' })
+      body: JSON.stringify({ amount: 18, telebirrPhoneNumber: '0911223344', accountName: 'Player One' })
     }).then((r) => r.json());
     assert.equal(p1Withdraw.ok, true);
     assert.equal(p1Withdraw.balance, 0);
@@ -1641,7 +1641,7 @@ test('Bot selects a random available card', () => {
   }
 });
 
-test('Managed bots select cards with staggered delays before selection closes', async () => {
+test('Managed bots start selection at the player minimum and join before it closes', async () => {
   const db = new InMemoryDB({ initialBalance: 100, registerBonus: 0 });
   db.houseBalance = 1000;
   for (let index = 1; index <= 8; index += 1) {
@@ -1658,28 +1658,42 @@ test('Managed bots select cards with staggered delays before selection closes', 
     selectionDurationMs: 800,
     drawIntervalMs: 10000
   });
+  const originalRandom = Math.random;
   try {
     const immediatelySelected = Array.from(game.players.values()).filter(
       (player) => player.isManagedBot && player.cardId !== null
     );
     assert.equal(immediatelySelected.length, 0);
 
-    const firstUser = db.register('StaggeredOne', 'pass1234').user;
-    const secondUser = db.register('StaggeredTwo', 'pass1234').user;
-    const firstPlayer = game.registerPlayer({ userId: firstUser.id, name: firstUser.username });
-    const secondPlayer = game.registerPlayer({ userId: secondUser.id, name: secondUser.username });
-    assert.equal((await game.selectCard(firstPlayer.id, 1)).ok, true);
-    assert.equal((await game.selectCard(secondPlayer.id, 2)).ok, true);
-    assert.equal(game.phase, PHASES.SELECTING);
+    const delays = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.99];
+    Math.random = () => delays.length ? delays.shift() : 0.5;
+    const selectionStarted = new Promise((resolve) => {
+      const onStateChange = ({ eventType }) => {
+        if (eventType === 'SELECTION_STARTED') {
+          game.off('stateChange', onStateChange);
+          resolve();
+        }
+      };
+      game.on('stateChange', onStateChange);
+    });
 
-    await new Promise((resolve) => setTimeout(resolve, 330));
+    await selectionStarted;
+    assert.equal(game.phase, PHASES.SELECTING);
+    const selectionEndsAt = game.selectionEndsAt;
+    const botsAtSelectionStart = Array.from(game.players.values()).filter(
+      (player) => player.isManagedBot && player.cardId !== null
+    );
+    assert.equal(botsAtSelectionStart.length, 2);
+
+    await new Promise((resolve) => setTimeout(resolve, 600));
     const selectedBots = Array.from(game.players.values()).filter(
       (player) => player.isManagedBot && player.cardId !== null
     );
     assert.equal(selectedBots.length, 8);
     assert.equal(game.phase, PHASES.SELECTING);
+    assert.equal(game.selectionEndsAt, selectionEndsAt);
 
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, selectionEndsAt - Date.now() + 20)));
     assert.equal(game.phase, PHASES.PLAYING);
     assert.equal(
       Array.from(game.players.values()).filter(
@@ -1688,6 +1702,7 @@ test('Managed bots select cards with staggered delays before selection closes', 
       8
     );
   } finally {
+    Math.random = originalRandom;
     game.destroy();
   }
 });

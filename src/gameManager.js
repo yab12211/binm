@@ -364,7 +364,7 @@ class GameManager extends EventEmitter {
 
     const enabledBots = this.managedBots.filter((bot) => bot.enabled);
     const maxSelectionDelayMs = staggerSelection
-      ? Math.floor(this.selectionDurationMs / 2.75)
+      ? Math.floor(this.selectionDurationMs * 0.7)
       : 0;
     const isCurrentSelection = () =>
       syncGeneration === this.managedBotSyncGeneration &&
@@ -434,6 +434,13 @@ class GameManager extends EventEmitter {
         this.entrySplits.set(playerId, { managedBot: true, type: bot.type });
         if (staggerSelection && bot.type === 'visible') {
           this.emitUpdate('MANAGED_BOT_SELECTED_CARD');
+        }
+        if (
+          staggerSelection &&
+          this.phase === PHASES.WAITING &&
+          this.countParticipatingPlayers() >= this.minPlayers
+        ) {
+          this.beginSelectionPeriod();
         }
       } finally {
         if (this.managedBotClaimReservations.get(cardId) === reservation) {
