@@ -1195,8 +1195,11 @@
       !isMine
     );
     if (els.previewCancelBtn) {
-      els.previewCancelBtn.textContent =
-        isNextRound ? 'Cancel Hold' : 'Cancel Card';
+      const cancelLabel = isNextRound ? 'Cancel hold' : 'Cancel card';
+      els.previewCancelBtn.setAttribute('aria-label', cancelLabel);
+      els.previewCancelBtn.title = cancelLabel;
+      els.previewCancelBtn.innerHTML =
+        '<span class="material-symbols-outlined" aria-hidden="true">cancel</span>';
     }
 
     els.previewBingoGrid.innerHTML = '';
