@@ -2901,6 +2901,50 @@ html[data-theme="light"] .wallet-form input {
   flex: 0 0 auto;
 }
 
+#app .player-banner-ad:not(.hidden) {
+  animation: playerBannerBounce 700ms cubic-bezier(.28, .84, .42, 1) both;
+}
+
+#app .player-banner-content {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+#app a.player-banner-content:focus-visible {
+  outline: 2px solid var(--gold-1);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+@keyframes playerBannerBounce {
+  0% { transform: translateY(-10px); }
+  45% { transform: translateY(3px); }
+  70% { transform: translateY(-3px); }
+  100% { transform: translateY(0); }
+}
+
+html[data-theme="light"] #app .player-banner-ad {
+  border-color: #d7c477;
+  background: linear-gradient(110deg, #fffdfa, #f4edda 52%, #fffdfa);
+  color: #24241f;
+  box-shadow: 0 8px 22px rgba(32, 40, 48, .12);
+}
+
+html[data-theme="light"] #app .player-banner-ad > div > span {
+  color: #5f6872;
+}
+
+html[data-theme="light"] #app .player-banner-close {
+  border-color: #cbd4dd;
+  background: rgba(255, 255, 255, .92);
+  color: #344454;
+}
+
 /* Keep the live number board inside the game viewport width */
 #app .master-board-card { min-width: 0; overflow-x: hidden; }
 #app .master-board { width: 100%; min-width: 0; }
@@ -3892,6 +3936,35 @@ html[data-theme="light"] #app #nextBallCountdown {
 }
 
 html[data-theme="light"] #app .caller-progress-track {
+  background: rgba(15, 23, 42, .1);
+}
+
+#app .spectator-wait-progress {
+  width: 100%;
+  margin-top: 16px;
+}
+
+#app .spectator-wait-track {
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, .28);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, .16);
+}
+
+#app .spectator-wait-fill {
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #23a6ad, #75e3d3);
+  box-shadow: 0 0 10px rgba(117, 227, 211, .3);
+  transition: transform 350ms ease-out;
+  will-change: transform;
+}
+
+html[data-theme="light"] #app .spectator-wait-track {
   background: rgba(15, 23, 42, .1);
 }
 

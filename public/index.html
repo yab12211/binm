@@ -293,6 +293,19 @@
                 <p id="spectatorNoticeText">
                   Only one round runs at a time. Watch the live draw and select a card for the next round while this round is active.
                 </p>
+                <div id="spectatorWaitProgress" class="spectator-wait-progress hidden">
+                  <div
+                    id="spectatorWaitProgressTrack"
+                    class="spectator-wait-track"
+                    role="progressbar"
+                    aria-label="Estimated wait progress until the next card-selection period"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="0"
+                  >
+                    <div id="spectatorWaitProgressBar" class="spectator-wait-fill"></div>
+                  </div>
+                </div>
               </div>
 
             </div>
@@ -361,9 +374,9 @@
             <p>Request a payout to your Telebirr phone number.</p>
             <div id="walletWithdrawMinimum" class="wallet-guidance" role="note"></div>
             <form id="walletWithdrawForm" class="wallet-form">
-              <label>Amount (ETB)<input name="amount" type="number" min="1" step="0.01" required /></label>
               <label>Telebirr phone number<input name="telebirrPhoneNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="09XXXXXXXX" minlength="3" maxlength="128" required /></label>
               <label>Telebirr account holder name<input name="accountName" minlength="2" maxlength="128" required /></label>
+              <label>Amount (ETB)<input name="amount" type="number" min="1" step="0.01" required /></label>
               <button class="btn btn-gold wallet-submit-btn" type="submit">
                 <span class="wallet-btn-spinner" aria-hidden="true"></span>
                 <span class="wallet-btn-label">Request withdrawal</span>

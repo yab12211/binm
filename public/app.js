@@ -112,6 +112,9 @@
     claimBingoBtn: $('claimBingoBtn'),
     spectatorNotice: $('spectatorNotice'),
     spectatorNoticeText: $('spectatorNoticeText'),
+    spectatorWaitProgress: $('spectatorWaitProgress'),
+    spectatorWaitProgressTrack: $('spectatorWaitProgressTrack'),
+    spectatorWaitProgressBar: $('spectatorWaitProgressBar'),
     masterBoard: $('masterBoard'),
 
     activityFeed: $('activityFeed')
@@ -530,6 +533,10 @@
       if (banner && bannerElement && dismissedBannerAdId !== banner.id) {
         bannerElement.dataset.adId = banner.id;
         bannerElement.querySelectorAll(':scope > :not(#closePlayerBannerAd)').forEach((node) => node.remove());
+        const bannerLink = document.createElement('a');
+        const bannerHasAction = configureAdActionLink(bannerLink, banner.actionUrl);
+        const bannerContent = bannerHasAction ? bannerLink : document.createElement('div');
+        bannerContent.classList.add('player-banner-content');
         if (banner.imageUrl) {
           const image = document.createElement('img');
           image.src = normalizeAdImageUrl(banner.imageUrl);
@@ -538,11 +545,12 @@
           image.loading = 'eager';
           image.decoding = 'async';
           image.addEventListener('error', () => image.classList.add('hidden'), { once: true });
-          bannerElement.append(image);
+          bannerContent.append(image);
         }
         const text = document.createElement('div');
         text.innerHTML = `<strong>${escapeHtml(banner.title)}</strong><span>${escapeHtml(banner.message)}</span>`;
-        bannerElement.append(text);
+        bannerContent.append(text);
+        bannerElement.append(bannerContent);
         bannerElement.classList.remove('hidden');
       } else if (bannerElement) {
         bannerElement.classList.add('hidden');
@@ -565,8 +573,7 @@
           image.classList.add('hidden');
         }
         const action = $('playerPopupAdAction');
-        if (popup.actionUrl) {
-          action.href = popup.actionUrl;
+        if (configureAdActionLink(action, popup.actionUrl)) {
           action.classList.remove('hidden');
         } else {
           action.removeAttribute('href');
@@ -577,6 +584,52 @@
     } catch (error) {
       console.warn('Could not load advertisements:', error);
     }
+  }
+
+  function configureAdActionLink(anchor, rawUrl) {
+    const value = String(rawUrl || '').trim();
+    if (!value) return false;
+
+    let destination;
+    try {
+      destination = new URL(value, location.origin);
+    } catch (error) {
+      console.warn('Ignoring advertisement with an invalid action URL:', error);
+      return false;
+    }
+
+    if (!['http:', 'https:', 'tg:'].includes(destination.protocol)) {
+      console.warn('Ignoring advertisement with an unsupported action URL protocol.');
+      return false;
+    }
+
+    const telegramHosts = ['t.me', 'www.t.me', 'telegram.me', 'www.telegram.me'];
+    const isTelegramDestination = telegramHosts.includes(destination.hostname.toLowerCase());
+    if (isTelegramDestination) {
+      destination.hostname = 't.me';
+      if (destination.protocol === 'http:') destination.protocol = 'https:';
+    }
+
+    anchor.href = destination.href;
+    if (destination.protocol === 'tg:') {
+      anchor.removeAttribute('target');
+      anchor.removeAttribute('rel');
+      return true;
+    }
+
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.addEventListener('click', (event) => {
+      const telegramWebApp = window.Telegram?.WebApp;
+      const openLink = isTelegramDestination
+        ? telegramWebApp?.openTelegramLink
+        : telegramWebApp?.openLink;
+      if (typeof openLink === 'function') {
+        openLink.call(telegramWebApp, destination.href);
+        event.preventDefault();
+      }
+    });
+    return true;
   }
 
   function normalizeAdImageUrl(rawUrl) {
@@ -1997,7 +2050,8 @@
 
       const tbody = $('walletTransactionsBody');
       tbody.replaceChildren();
-      if (!transactionData.transactions?.length) {
+      const recentTransactions = (transactionData.transactions || []).slice(0, 10);
+      if (!recentTransactions.length) {
         const row = document.createElement('tr');
         const cellElement = document.createElement('td');
         cellElement.colSpan = 5;
@@ -2006,7 +2060,7 @@
         tbody.append(row);
         return;
       }
-      for (const tx of transactionData.transactions) {
+      for (const tx of recentTransactions) {
         const row = document.createElement('tr');
         [new Date(tx.time).toLocaleString(), tx.type, tx.status || 'COMPLETED', `${Number(tx.amount || 0).toFixed(2)} ETB`, tx.note || '—']
           .forEach((value) => {
@@ -2119,6 +2173,9 @@
 
   // Keep countdown and progress updates on the browser's paint cycle for smooth motion.
   let spectatorTextSecond = -1;
+  let spectatorWaitRound = null;
+  let spectatorWaitStartSeconds = null;
+  let spectatorWaitProgressValue = 0;
   function countdownAnimationLoop() {
     updateCountdowns();
 
@@ -2130,6 +2187,27 @@
     ) {
       const estimatedSeconds = estimateCurrentRoundRemainingSeconds();
       const currentSecond = Math.round(estimatedSeconds);
+      const currentRound = gameState.roundNumber ?? null;
+      if (spectatorWaitRound !== currentRound || spectatorWaitStartSeconds === null) {
+        spectatorWaitRound = currentRound;
+        spectatorWaitStartSeconds = Math.max(1, estimatedSeconds);
+        spectatorWaitProgressValue = 0;
+      }
+
+      const progress = Math.min(
+        100,
+        Math.max(0, ((spectatorWaitStartSeconds - estimatedSeconds) / spectatorWaitStartSeconds) * 100)
+      );
+      spectatorWaitProgressValue = Math.max(spectatorWaitProgressValue, progress);
+      toggleClass(els.spectatorWaitProgress, 'hidden', false);
+      if (els.spectatorWaitProgressBar) {
+        els.spectatorWaitProgressBar.style.transform = `scaleX(${spectatorWaitProgressValue / 100})`;
+      }
+      els.spectatorWaitProgressTrack?.setAttribute(
+        'aria-valuenow',
+        String(Math.round(spectatorWaitProgressValue))
+      );
+
       if (currentSecond !== spectatorTextSecond) {
         spectatorTextSecond = currentSecond;
         setText(
@@ -2137,6 +2215,12 @@
           `An ongoing round is in progress. Estimated wait until the next card-selection period: ${formatEstimatedWait(estimatedSeconds)}. You can still select a card for the next round below.`
         );
       }
+    } else {
+      toggleClass(els.spectatorWaitProgress, 'hidden', true);
+      spectatorWaitRound = null;
+      spectatorWaitStartSeconds = null;
+      spectatorWaitProgressValue = 0;
+      spectatorTextSecond = -1;
     }
 
     requestAnimationFrame(countdownAnimationLoop);
