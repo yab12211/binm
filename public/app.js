@@ -62,7 +62,6 @@
     previewCardStatus: $('previewCardStatus'),
     previewCardSubtext: $('previewCardSubtext'),
     previewBingoGrid: $('previewBingoGrid'),
-    previewBackBtn: $('previewBackBtn'),
     previewCancelBtn: $('previewCancelBtn'),
     previewSelectBtn: $('previewSelectBtn'),
 
@@ -93,7 +92,6 @@
     drawCountText: $('drawCountText'),
     nextBallCountdown: $('nextBallCountdown'),
     amharicCallText: $('amharicCallText'),
-    drawProgressBar: $('drawProgressBar'),
     recentBalls: $('recentBalls'),
 
     myCardContainer: $('myCardContainer'),
@@ -1697,11 +1695,6 @@
         setText(els.timerValue, `${sec}s`);
         setText(els.nextBallCountdown, `Next ball in ${sec}s`);
 
-        setWidth(
-          els.drawProgressBar,
-          `${ratio * 100}%`
-        );
-
         if (els.ringProgress) {
           els.ringProgress.style.strokeDashoffset =
             String(RING_CIRCUMFERENCE * (1 - ratio));
@@ -1709,8 +1702,6 @@
       } else {
         setText(els.timerValue, '0.0s');
         setText(els.nextBallCountdown, 'Final ball window');
-
-        setWidth(els.drawProgressBar, '100%');
 
         if (els.ringProgress) {
           els.ringProgress.style.strokeDashoffset = '0';
@@ -1807,10 +1798,6 @@
       applyAutoDaub();
       renderMyCard();
     }
-  });
-
-  els.previewBackBtn?.addEventListener('click', () => {
-    closeCardPreview();
   });
 
   els.previewSelectBtn?.addEventListener('click', () => {

@@ -1584,7 +1584,7 @@ input:focus {
   }
 }
 
-#app .preview-modal-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#app .preview-modal-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #app .preview-modal-actions .btn {
   display: flex;
   align-items: center;
@@ -1597,7 +1597,7 @@ input:focus {
   font-size: .82rem;
 }
 @media (max-width: 420px) {
-  #app .preview-modal-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #app .preview-modal-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #app .preview-modal-actions .btn { font-size: .76rem; }
 }
 
@@ -2816,6 +2816,27 @@ html[data-theme="light"] .wallet-form input {
 
 #app .header-round-status .header-metric {
   flex: 0 0 auto;
+}
+
+/* Keep the live number board inside the game viewport width */
+#app .master-board-card { min-width: 0; overflow-x: hidden; }
+#app .master-board { width: 100%; min-width: 0; }
+#app .master-row {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: clamp(18px, 6vw, 25px) repeat(15, minmax(0, 1fr));
+  gap: clamp(1px, .45vw, 4px);
+}
+#app .master-num { min-width: 0; padding: 0; font-size: clamp(.52rem, 1.1vw, .72rem); }
+@media (max-width: 620px) {
+  #app .master-board-card { overflow-x: hidden; padding: 10px 7px; }
+  #app .master-board-head { gap: 4px; margin-bottom: 8px; }
+  #app .master-board-head h3 { font-size: .82rem; }
+  #app .master-legend { gap: 5px; font-size: .62rem; }
+  #app .master-row { grid-template-columns: 18px repeat(15, minmax(0, 1fr)); gap: 2px; }
+  #app .master-letter, #app .master-num { height: 23px; border-radius: 4px; }
+  #app .master-letter { font-size: .68rem; }
+  #app .master-num { font-size: clamp(.5rem, 2.8vw, .68rem); }
 }
 
 /* Final mobile and Telegram WebView polish */
