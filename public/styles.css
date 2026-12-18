@@ -511,7 +511,8 @@ input:focus {
   height: 100%;
   width: 0%;
   background: linear-gradient(90deg, var(--neon-cyan), var(--gold-2));
-  transition: width 0.2s linear;
+  transition: none;
+  will-change: width;
 }
 
 .card-toolbar {

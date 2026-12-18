@@ -19,6 +19,7 @@
   let audioCtx = null;
   let lastAnnouncedMinMissing = null;
   let lastBallCount = 0;
+  let voiceUnlocked = false;
   let previewingCardId = null;
   let dismissedWinnerRound = null;
   let claimPending = false;
@@ -166,7 +167,7 @@
 
     try {
       const synth = window.speechSynthesis;
-      synth.cancel();
+      if (voiceUnlocked) synth.cancel();
 
       const voices = synth.getVoices ? synth.getVoices() : [];
       const amVoice = voices.find(
@@ -186,6 +187,7 @@
 
       utterance.rate = 0.95;
       utterance.pitch = 1.05;
+      if (synth.paused) synth.resume();
       synth.speak(utterance);
     } catch (error) {
       console.warn('Speech synthesis unavailable:', error);
@@ -1608,6 +1610,7 @@
 
   els.voiceToggleBtn?.addEventListener('click', () => {
     voiceEnabled = !voiceEnabled;
+    voiceUnlocked = true;
 
     setText(els.voiceToggleBtn.querySelector('span'), voiceEnabled ? '🗣️' : '🔇');
     els.voiceToggleBtn.setAttribute('aria-pressed', String(voiceEnabled));
@@ -1683,9 +1686,15 @@
     }
   });
 
-  // Keep countdown updates running.
-  setInterval(() => {
+  document.addEventListener('pointerdown', () => {
+    voiceUnlocked = true;
+  }, { once: true, passive: true });
+
+  // Keep countdown and progress updates on the browser's paint cycle for smooth motion.
+  let spectatorTextSecond = -1;
+  function countdownAnimationLoop() {
     updateCountdowns();
+
     if (
       gameState?.phase === 'PLAYING' &&
       !gameState.me?.cardId &&
@@ -1693,12 +1702,19 @@
       !els.spectatorNotice.classList.contains('hidden')
     ) {
       const estimatedSeconds = estimateCurrentRoundRemainingSeconds();
-      setText(
-        els.spectatorNoticeText,
-        `An ongoing round is in progress. Estimated wait until the next card-selection period: ${formatEstimatedWait(estimatedSeconds)}. You can still select a card for the next round below.`
-      );
+      const currentSecond = Math.round(estimatedSeconds);
+      if (currentSecond !== spectatorTextSecond) {
+        spectatorTextSecond = currentSecond;
+        setText(
+          els.spectatorNoticeText,
+          `An ongoing round is in progress. Estimated wait until the next card-selection period: ${formatEstimatedWait(estimatedSeconds)}. You can still select a card for the next round below.`
+        );
+      }
     }
-  }, 1000);
+
+    requestAnimationFrame(countdownAnimationLoop);
+  }
+  requestAnimationFrame(countdownAnimationLoop);
 
   // Start the game connection.
   connectWebSocket();
