@@ -1032,6 +1032,7 @@
     if (showPlay) {
       renderPlayView();
     }
+    renderWinnerBanner();
 
     renderSidebar();
     updateCountdowns();
@@ -1333,7 +1334,6 @@
       setText(els.gamePhaseNoticeText, notice.message);
       toggleClass(els.gameUnavailableNotice, 'hidden', false);
       toggleClass(els.playGrid, 'hidden', true);
-      toggleClass(els.winnerBanner, 'hidden', true);
       return;
     }
 
@@ -1353,7 +1353,6 @@
     renderCaller();
     renderMyCard();
     renderMasterBoard();
-    renderWinnerBanner();
   }
 
   function renderCaller() {
@@ -1710,15 +1709,20 @@
     }
   }
 
-  els.winnerCloseBtn?.addEventListener('click', () => {
-    dismissedWinnerRound = gameState?.roundNumber ?? null;
+  function dismissWinnerBanner() {
+    if (gameState?.phase === 'FINISHED') {
+      dismissedWinnerRound = gameState.roundNumber;
+    }
     toggleClass(els.winnerBanner, 'hidden', true);
+  }
+
+  els.winnerCloseBtn?.addEventListener('click', () => {
+    dismissWinnerBanner();
   });
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && gameState?.phase === 'FINISHED' && !els.winnerBanner?.classList.contains('hidden')) {
-      dismissedWinnerRound = gameState.roundNumber;
-      toggleClass(els.winnerBanner, 'hidden', true);
+      dismissWinnerBanner();
     }
   });
 
@@ -1869,6 +1873,7 @@
         0,
         timers.resetAt - nowServer
       );
+      if (remaining === 0) dismissWinnerBanner();
 
       const sec = Math.max(
         0,
