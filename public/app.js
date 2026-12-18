@@ -1253,6 +1253,9 @@
         <span class="ball-letter">${LETTERS[colIdx]}</span>
         <span class="ball-num">${latest.number}</span>
       `;
+      els.currentBall.classList.remove('pop');
+      void els.currentBall.offsetWidth;
+      els.currentBall.classList.add('pop');
 
       if (window.AmharicBingo && els.amharicCallText) {
         if (currentLanguage() === 'am') {
@@ -1960,7 +1963,11 @@
   $('walletDepositForm')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
+    const submitButton = form.querySelector('[type="submit"]');
     const formData = new FormData(form);
+    submitButton.disabled = true;
+    submitButton.classList.add('loading');
+    submitButton.querySelector('.wallet-btn-label').textContent = 'Processing...';
     setText($('walletDepositStatus'), 'Submitting deposit...');
     try {
       await authorizedFetch('/api/deposit', { method: 'POST', body: formData });
@@ -1972,13 +1979,21 @@
       const message = error.message || 'Deposit failed.';
       setText($('walletDepositStatus'), message);
       showToast(message, 'error');
+    } finally {
+      submitButton.disabled = false;
+      submitButton.classList.remove('loading');
+      submitButton.querySelector('.wallet-btn-label').textContent = 'Submit deposit';
     }
   });
 
   $('walletWithdrawForm')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
+    const submitButton = form.querySelector('[type="submit"]');
     const formData = new FormData(form);
+    submitButton.disabled = true;
+    submitButton.classList.add('loading');
+    submitButton.querySelector('.wallet-btn-label').textContent = 'Processing...';
     setText($('walletWithdrawStatus'), 'Submitting withdrawal...');
     try {
       await authorizedFetch('/api/withdraw', {
@@ -1998,6 +2013,10 @@
       const message = error.message || 'Withdrawal failed.';
       setText($('walletWithdrawStatus'), message);
       showToast(message, 'error');
+    } finally {
+      submitButton.disabled = false;
+      submitButton.classList.remove('loading');
+      submitButton.querySelector('.wallet-btn-label').textContent = 'Request withdrawal';
     }
   });
 

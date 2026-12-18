@@ -314,7 +314,10 @@
               <label>Amount (ETB)<input name="amount" type="number" min="1" step="0.01" required /></label>
               <label>Transaction number (optional)<input name="transactionNumber" maxlength="128" /></label>
               <label>Receipt screenshot (optional)<input name="screenshot" type="file" accept="image/*" /></label>
-              <button class="btn btn-gold" type="submit">Submit deposit</button>
+              <button class="btn btn-gold wallet-submit-btn" type="submit">
+                <span class="wallet-btn-spinner" aria-hidden="true"></span>
+                <span class="wallet-btn-label">Submit deposit</span>
+              </button>
             </form>
             <p id="walletDepositStatus" class="wallet-status" role="status"></p>
           </section>
@@ -327,7 +330,10 @@
               <label>Amount (ETB)<input name="amount" type="number" min="1" step="0.01" required /></label>
               <label>Account number<input name="accountNumber" minlength="3" maxlength="128" required /></label>
               <label>Account holder name<input name="accountName" minlength="2" maxlength="128" required /></label>
-              <button class="btn btn-gold" type="submit">Request withdrawal</button>
+              <button class="btn btn-gold wallet-submit-btn" type="submit">
+                <span class="wallet-btn-spinner" aria-hidden="true"></span>
+                <span class="wallet-btn-label">Request withdrawal</span>
+              </button>
             </form>
             <p id="walletWithdrawStatus" class="wallet-status" role="status"></p>
           </section>
