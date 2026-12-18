@@ -208,7 +208,7 @@ class MySQLDB {
         id VARCHAR(36) PRIMARY KEY,
         round_number INT NOT NULL,
         result VARCHAR(16) NOT NULL,
-        winner_user_id VARCHAR(36) NULL,
+        winner_user_id VARCHAR(64) NULL,
         card_id INT NULL,
         prize DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
         total_income DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
@@ -253,6 +253,9 @@ class MySQLDB {
     for (const sql of accountNumberAlters) {
       await this.pool.query(sql).catch(() => {});
     }
+    await this.pool.query(
+      'ALTER TABLE bingo_rounds MODIFY winner_user_id VARCHAR(64) NULL'
+    ).catch(() => {});
     await this.pool.query(
       'INSERT IGNORE INTO bingo_house (id, balance, bonus_balance, referral_balance, bot_balance, accounts_initialized) VALUES (1, 0.00, ?, ?, ?, 1)',
       [this.bonusAccountBalance, this.referralAccountBalance, this.botBalance]
@@ -978,6 +981,23 @@ class MySQLDB {
 
   async recordRoundResult({ roundNumber, winner = null, pot = null, drawnCount = 0, finishReason = null }) {
     const time = Date.now();
+    let winnerId = winner ? String(winner.playerId || '') : '';
+    let storedWinnerId = winnerId;
+    if (winnerId.startsWith('managed-')) {
+      const [managedRows] = await this.pool.query(
+        'SELECT id FROM bingo_managed_bots WHERE id = ?',
+        [winnerId]
+      );
+      if (!managedRows.length) storedWinnerId = null;
+      winnerId = storedWinnerId;
+    } else if (winnerId) {
+      const [userRows] = await this.pool.query(
+        'SELECT id FROM bingo_users WHERE id = ?',
+        [winnerId]
+      );
+      if (!userRows.length) storedWinnerId = null;
+    }
+    if (storedWinnerId && storedWinnerId.length > 64) storedWinnerId = null;
     await this.pool.query(
       `INSERT INTO bingo_rounds
        (id, round_number, result, winner_user_id, card_id, prize, total_income, house_cut, drawn_count, finish_reason, created_at)
@@ -986,7 +1006,7 @@ class MySQLDB {
         crypto.randomUUID(),
         roundNumber,
         winner ? 'WINNER' : 'NO_WINNER',
-        winner ? winner.playerId : null,
+        storedWinnerId || null,
         winner ? winner.cardId : null,
         winner ? winner.prize : 0,
         pot ? pot.totalIncome : 0,
@@ -1002,12 +1022,14 @@ class MySQLDB {
   async listAdminRounds(limit = 100) {
     const [rows] = await this.pool.query(
       `SELECT r.id, r.round_number AS roundNumber, r.result,
-              r.winner_user_id AS winnerId, u.username AS winnerName,
+              r.winner_user_id AS winnerId,
+              COALESCE(u.username, mb.name) AS winnerName,
               r.card_id AS cardId, r.prize, r.total_income AS totalIncome,
               r.house_cut AS houseCut, r.drawn_count AS drawnCount,
               r.finish_reason AS finishReason, r.created_at AS time
        FROM bingo_rounds r
        LEFT JOIN bingo_users u ON u.id = r.winner_user_id
+       LEFT JOIN bingo_managed_bots mb ON mb.id = r.winner_user_id
        ORDER BY r.created_at DESC
        LIMIT ?`,
       [Number(limit)]
