@@ -19,8 +19,6 @@
   let audioCtx = null;
   let lastAnnouncedMinMissing = null;
   let lastBallCount = 0;
-  let activeUtterance = null;
-  let speechPrimed = false;
   let previewingCardId = null;
   let dismissedWinnerRound = null;
   let claimPending = false;
@@ -168,6 +166,7 @@
 
     try {
       const synth = window.speechSynthesis;
+      synth.cancel();
 
       const voices = synth.getVoices ? synth.getVoices() : [];
       const amVoice = voices.find(
@@ -177,7 +176,6 @@
       const utterance = new SpeechSynthesisUtterance(
         amVoice ? amharicText : phoneticText
       );
-      activeUtterance = utterance;
 
       if (amVoice) {
         utterance.voice = amVoice;
@@ -188,32 +186,10 @@
 
       utterance.rate = 0.95;
       utterance.pitch = 1.05;
-      utterance.onend = () => {
-        if (activeUtterance === utterance) activeUtterance = null;
-      };
-      utterance.onerror = () => {
-        if (activeUtterance === utterance) activeUtterance = null;
-      };
-      if (synth.paused) synth.resume();
-      synth.cancel();
-      window.setTimeout(() => {
-        if (!voiceEnabled) return;
-        synth.speak(utterance);
-      }, 40);
+      synth.speak(utterance);
     } catch (error) {
       console.warn('Speech synthesis unavailable:', error);
     }
-  }
-
-  function primeSpeech() {
-    if (speechPrimed || !('speechSynthesis' in window)) return;
-    speechPrimed = true;
-    try {
-      const synth = window.speechSynthesis;
-      const prime = new SpeechSynthesisUtterance('');
-      synth.cancel();
-      synth.speak(prime);
-    } catch {}
   }
 
   function speakAmharicBall(num) {
@@ -1632,7 +1608,6 @@
 
   els.voiceToggleBtn?.addEventListener('click', () => {
     voiceEnabled = !voiceEnabled;
-    if (voiceEnabled) primeSpeech();
 
     setText(els.voiceToggleBtn.querySelector('span'), voiceEnabled ? '🗣️' : '🔇');
     els.voiceToggleBtn.setAttribute('aria-pressed', String(voiceEnabled));
@@ -1707,8 +1682,6 @@
       resetClaimPending();
     }
   });
-
-  document.addEventListener('pointerdown', primeSpeech, { once: true, passive: true });
 
   // Keep countdown and progress updates on the browser's paint cycle for smooth motion.
   let spectatorTextSecond = -1;
