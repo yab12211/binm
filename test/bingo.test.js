@@ -1467,6 +1467,11 @@ test('Admin accounts enforce read-only and read-write roles for user management'
     assert.equal(rounds.rounds[0].result, 'WINNER');
     assert.equal(rounds.rounds[0].drawnCount, 22);
 
+    const roundEstimateResponse = await fetch(`${baseUrl}/api/round-duration-estimate`);
+    const roundEstimate = await roundEstimateResponse.json();
+    assert.equal(roundEstimateResponse.status, 200);
+    assert.equal(roundEstimate.averageDrawnCount, 22);
+
     const suspended = await fetch(`${baseUrl}/api/admin/users/${registration.user.id}/suspension`, {
       method: 'POST',
       headers: writerHeaders,
@@ -1506,6 +1511,14 @@ test('GameManager records completed rounds without a winner', async () => {
   } finally {
     game.destroy();
   }
+});
+
+test('round duration estimate averages completed rounds draw counts', async () => {
+  const db = new InMemoryDB();
+  db.recordRoundResult({ roundNumber: 1, drawnCount: 20 });
+  db.recordRoundResult({ roundNumber: 2, drawnCount: 34 });
+
+  assert.equal(await db.getAverageRoundDrawnCount(), 27);
 });
 
 test('server resumes round numbering after database initialization', async () => {

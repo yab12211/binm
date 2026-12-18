@@ -728,6 +728,14 @@ class InMemoryDB {
     return this.roundHistory.slice(0, limit);
   }
 
+  async getAverageRoundDrawnCount() {
+    const drawnCounts = this.roundHistory
+      .map((round) => Number(round.drawnCount))
+      .filter(Number.isFinite);
+    if (!drawnCounts.length) return null;
+    return drawnCounts.reduce((total, count) => total + count, 0) / drawnCounts.length;
+  }
+
   getAdminStats() {
     const transactions = this.transactions;
     return {

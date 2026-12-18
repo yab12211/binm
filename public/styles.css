@@ -3895,6 +3895,33 @@ html[data-theme="light"] #app .caller-progress-track {
   background: rgba(15, 23, 42, .1);
 }
 
+#app .game-phase-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 680px;
+  margin: clamp(24px, 8vh, 72px) auto;
+  padding: clamp(24px, 5vw, 40px);
+  text-align: center;
+}
+
+#app .game-phase-notice-icon {
+  color: #f2d675;
+  font-size: 42px;
+}
+
+#app .game-phase-notice h2 {
+  margin: 0;
+  color: var(--gold-1);
+}
+
+#app .game-phase-notice p {
+  margin: 0 0 8px;
+  max-width: 50ch;
+  line-height: 1.6;
+}
+
 #app .header-round-status .header-metric {
   flex: 0 0 auto;
 }

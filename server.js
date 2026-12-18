@@ -653,6 +653,25 @@ function createBingoServer(options = {}) {
     return res.json({ ok: true, ads: active });
   });
 
+  app.get('/api/round-duration-estimate', async (_req, res) => {
+    if (typeof db.getAverageRoundDrawnCount !== 'function') {
+      return res.status(503).json({
+        ok: false,
+        reason: 'Round duration estimates are unavailable.'
+      });
+    }
+    try {
+      const averageDrawnCount = await db.getAverageRoundDrawnCount();
+      return res.json({ ok: true, averageDrawnCount });
+    } catch (error) {
+      console.error('Failed to load historical round duration:', error);
+      return res.status(500).json({
+        ok: false,
+        reason: 'Could not load historical round duration.'
+      });
+    }
+  });
+
   app.post('/api/admin/bots', requireAdminWrite, async (req, res) => {
     const result = await db.createManagedBot({
       name: req.body?.name,

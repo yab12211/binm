@@ -26,6 +26,7 @@
   let playerViewMode = 'cards';
   let shownPopupAds = new Set();
   let dismissedBannerAdId = null;
+  let averageHistoricalDrawCount = null;
   let speechPrimed = false;
   let pendingSpeechQueue = [];
   let cardsGridSignature = '';
@@ -79,6 +80,11 @@
     cardsGrid: $('cardsGrid'),
 
     playView: $('playView'),
+    gameUnavailableNotice: $('gameUnavailableNotice'),
+    gamePhaseNoticeTitle: $('gamePhaseNoticeTitle'),
+    gamePhaseNoticeText: $('gamePhaseNoticeText'),
+    gameUnavailableCardsBtn: $('gameUnavailableCardsBtn'),
+    playGrid: $('playGrid'),
     winnerBanner: $('winnerBanner'),
     winnerCloseBtn: $('winnerCloseBtn'),
     winnerTag: $('winnerTag'),
@@ -459,14 +465,38 @@
     if (!gameState) return 0;
     const cfg = gameState.config || {};
     const drawn = Array.isArray(gameState.drawnNumbers) ? gameState.drawnNumbers.length : 0;
-    const remainingBalls = Math.max(0, 75 - drawn);
+    const averageDrawnCount = averageHistoricalDrawCount ?? 75;
+    const remainingDraws = Math.max(1, averageDrawnCount - drawn);
     const drawIntervalMs = Number(cfg.drawIntervalMs || 3000);
     const resetSeconds = Number(cfg.resetDelayMs || 10000) / 1000;
-    const serverRemaining = gameState.timers?.nextDrawAt
+    const hasNextDraw = Boolean(gameState.timers?.nextDrawAt);
+    const serverRemaining = hasNextDraw
       ? Math.max(0, gameState.timers.nextDrawAt - (Date.now() + serverTimeOffset))
       : 0;
-    const estimatedMs = serverRemaining + (remainingBalls * drawIntervalMs) + (resetSeconds * 1000);
+    const remainingDrawMs = hasNextDraw
+      ? serverRemaining + (Math.max(0, remainingDraws - 1) * drawIntervalMs)
+      : remainingDraws * drawIntervalMs;
+    const estimatedMs = remainingDrawMs + (resetSeconds * 1000);
     return Math.max(0, Math.ceil(estimatedMs / 1000));
+  }
+
+  async function loadAverageHistoricalDrawCount() {
+    try {
+      const response = await fetch('/api/round-duration-estimate', {
+        cache: 'no-store'
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        throw new Error(data.reason || 'Could not load historical round duration.');
+      }
+      const average = data.averageDrawnCount;
+      averageHistoricalDrawCount =
+        average !== null && Number.isFinite(Number(average))
+          ? Number(average)
+          : null;
+    } catch (error) {
+      console.error('Could not load historical round duration:', error);
+    }
   }
 
   function formatEstimatedWait(totalSeconds) {
@@ -831,6 +861,7 @@
     }
 
     if (prevPhase === 'PLAYING' && gameState.phase === 'FINISHED') {
+      void loadAverageHistoricalDrawCount();
       nextRoundSelectionMode = false;
       requestAnimationFrame(() => {
         showPlayerView('cards');
@@ -1228,7 +1259,37 @@
   }
 
   function renderPlayView() {
-    if (gameState.phase === 'PLAYING' && !gameState.me?.cardId) {
+    if (gameState.phase !== 'PLAYING') {
+      const notice = {
+        WAITING: {
+          title: 'No game is active yet',
+          message: 'The server is waiting for players. Go to Cards and choose a card; the game starts once enough players have joined.'
+        },
+        SELECTING: {
+          title: 'Card selection is in progress',
+          message: 'The game has not started yet. Go back to Cards and choose or manage your card before the selection timer ends.'
+        },
+        FINISHED: {
+          title: 'This round has ended',
+          message: 'There is no active game right now. Go to Cards to choose or hold a card for the next round.'
+        }
+      }[gameState.phase] || {
+        title: 'No active game',
+        message: 'Go to Cards to choose a card for the next round.'
+      };
+
+      setText(els.gamePhaseNoticeTitle, notice.title);
+      setText(els.gamePhaseNoticeText, notice.message);
+      toggleClass(els.gameUnavailableNotice, 'hidden', false);
+      toggleClass(els.playGrid, 'hidden', true);
+      toggleClass(els.winnerBanner, 'hidden', true);
+      return;
+    }
+
+    toggleClass(els.gameUnavailableNotice, 'hidden', true);
+    toggleClass(els.playGrid, 'hidden', false);
+
+    if (!gameState.me?.cardId) {
       document.querySelector('.caller-card')?.classList.add('hidden');
       els.myCardContainer?.classList.add('hidden');
       els.spectatorNotice?.classList.remove('hidden');
@@ -1988,6 +2049,10 @@
     });
   });
 
+  els.gameUnavailableCardsBtn?.addEventListener('click', () => {
+    showPlayerView('cards');
+  });
+
   $('walletRefreshBtn')?.addEventListener('click', loadWalletPage);
 
   $('walletDepositForm')?.addEventListener('submit', async (event) => {
@@ -2082,6 +2147,7 @@
 
   // Start the game connection.
   loadPlayerAds();
+  loadAverageHistoricalDrawCount();
   setInterval(loadPlayerAds, 60000);
   connectWebSocket();
 

@@ -187,6 +187,15 @@
         </div>
 
         <div id="playView" class="view-section hidden">
+          <div id="gameUnavailableNotice" class="spectator-panel game-phase-notice hidden" role="status">
+            <span class="game-phase-notice-icon material-symbols-outlined" aria-hidden="true">hourglass_top</span>
+            <h2 id="gamePhaseNoticeTitle"></h2>
+            <p id="gamePhaseNoticeText"></p>
+            <button id="gameUnavailableCardsBtn" class="btn btn-gold" type="button">
+              <span class="material-symbols-outlined" aria-hidden="true">style</span>
+              Go to Cards
+            </button>
+          </div>
 
           <div id="winnerBanner" class="winner-banner hidden" role="dialog" aria-modal="true" aria-labelledby="winnerTitle">
             <div class="winner-dialog">
@@ -201,7 +210,7 @@
             </div>
           </div>
 
-          <div class="play-grid">
+          <div id="playGrid" class="play-grid">
             <div class="play-left">
 
               <div class="caller-card">

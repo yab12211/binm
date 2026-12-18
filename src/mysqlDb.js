@@ -1082,6 +1082,14 @@ class MySQLDB {
     }));
   }
 
+  async getAverageRoundDrawnCount() {
+    const [rows] = await this.pool.query(
+      'SELECT AVG(drawn_count) AS averageDrawnCount FROM bingo_rounds'
+    );
+    const average = rows[0]?.averageDrawnCount;
+    return average === null || average === undefined ? null : Number(average);
+  }
+
   async getAdminStats() {
     const [[stats]] = await this.pool.query(
       `SELECT (SELECT COUNT(*) FROM bingo_users) AS user_count,
