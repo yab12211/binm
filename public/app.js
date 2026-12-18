@@ -23,6 +23,9 @@
   let dismissedWinnerRound = null;
   let claimPending = false;
   let nextRoundSelectionMode = false;
+  let cardsGridSignature = '';
+  let cardGridElements = new Map();
+  let cardSearchTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -104,11 +107,15 @@
 
   // Safe DOM helpers
   function setText(element, value) {
-    if (element) element.textContent = value;
+    if (element && element.textContent !== String(value)) {
+      element.textContent = value;
+    }
   }
 
   function setWidth(element, value) {
-    if (element) element.style.width = value;
+    if (element && element.style.width !== String(value)) {
+      element.style.width = value;
+    }
   }
 
   function toggleClass(element, className, enabled) {
@@ -146,7 +153,7 @@
     }
   }
 
-  applyTheme(document.documentElement.dataset.theme || 'dark');
+  applyTheme(document.documentElement.dataset.theme || 'light');
   updateLanguageControl();
 
   function speakAmharic(amharicText, phoneticText) {
@@ -880,37 +887,43 @@
       : gameState.claims || {};
     const selectionCards = isNextRound ? cachedNextRoundCards : cachedCards;
 
-    const fragment = document.createDocumentFragment();
+    const signature = `${isNextRound ? 'next' : 'current'}:${selectionCards.length}:${searchNum}:${availableOnly ? 1 : 0}`;
+    if (signature !== cardsGridSignature) {
+      cardsGridSignature = signature;
+      const fragment = document.createDocumentFragment();
+      cardGridElements = new Map();
+
+      for (const card of selectionCards) {
+        const cardEl = document.createElement('button');
+        cardEl.type = 'button';
+        cardEl.className = 'card-index-btn';
+
+        const numSpan = document.createElement('span');
+        numSpan.className = 'card-index-num';
+        numSpan.textContent = String(card.id);
+        cardEl.appendChild(numSpan);
+        cardEl.addEventListener('click', () => openCardPreview(card.id), { passive: true });
+
+        cardGridElements.set(card.id, cardEl);
+        fragment.appendChild(cardEl);
+      }
+
+      els.cardsGrid.replaceChildren(fragment);
+    }
 
     for (const card of selectionCards) {
+      const cardEl = cardGridElements.get(card.id);
+      if (!cardEl) continue;
       const claim = claims[card.id];
       const isMine = claim && myId && claim.playerId === myId;
       const isOther = claim && !isMine;
 
-      if (searchNum && card.id !== searchNum) continue;
-      if (availableOnly && claim) continue;
-
-      const cardEl = document.createElement('button');
-      cardEl.type = 'button';
-
+      cardEl.hidden =
+        Boolean(searchNum && card.id !== searchNum) ||
+        Boolean(availableOnly && claim);
       cardEl.className =
         `card-index-btn${isMine ? ' claimed-mine' : ''}${isOther ? ' claimed-other' : ''}`;
-
-      const numSpan = document.createElement('span');
-      numSpan.className = 'card-index-num';
-      numSpan.textContent = String(card.id);
-
-      cardEl.appendChild(numSpan);
-
-      cardEl.addEventListener('click', () => {
-        openCardPreview(card.id);
-      });
-
-      fragment.appendChild(cardEl);
     }
-
-    els.cardsGrid.innerHTML = '';
-    els.cardsGrid.appendChild(fragment);
   }
 
   function openCardPreview(cardId) {
@@ -1579,10 +1592,10 @@
     if (gameState) renderAll();
   });
 
-  els.cardSearchInput?.addEventListener(
-    'input',
-    renderCardsGrid
-  );
+  els.cardSearchInput?.addEventListener('input', () => {
+    clearTimeout(cardSearchTimer);
+    cardSearchTimer = setTimeout(renderCardsGrid, 100);
+  });
 
   els.availableOnlyCheckbox?.addEventListener(
     'change',
@@ -1632,7 +1645,7 @@
   });
 
   // Keep countdown updates running.
-  setInterval(updateCountdowns, 150);
+  setInterval(updateCountdowns, 250);
 
   // Start the game connection.
   connectWebSocket();
