@@ -23,6 +23,8 @@
   let dismissedWinnerRound = null;
   let claimPending = false;
   let nextRoundSelectionMode = false;
+  let speechPrimed = false;
+  let pendingSpeechQueue = [];
   let cardsGridSignature = '';
   let cardGridElements = new Map();
   let cardSearchTimer = null;
@@ -166,7 +168,6 @@
 
     try {
       const synth = window.speechSynthesis;
-      synth.cancel();
 
       const voices = synth.getVoices ? synth.getVoices() : [];
       const amVoice = voices.find(
@@ -186,10 +187,33 @@
 
       utterance.rate = 0.95;
       utterance.pitch = 1.05;
-      synth.speak(utterance);
+      if (!speechPrimed) {
+        pendingSpeechQueue.push({ synth, utterance });
+        return;
+      }
+      if (synth.paused) synth.resume();
+      synth.cancel();
+      window.setTimeout(() => synth.speak(utterance), 50);
     } catch (error) {
       console.warn('Speech synthesis unavailable:', error);
     }
+  }
+
+  function primeSpeech() {
+    if (speechPrimed || !('speechSynthesis' in window)) return;
+    try {
+      const synth = window.speechSynthesis;
+      const prime = new SpeechSynthesisUtterance('');
+      prime.volume = 0;
+      synth.cancel();
+      synth.speak(prime);
+      speechPrimed = true;
+      const queued = pendingSpeechQueue.splice(0);
+      for (const item of queued) {
+        if (item.synth.paused) item.synth.resume();
+        window.setTimeout(() => item.synth.speak(item.utterance), 50);
+      }
+    } catch {}
   }
 
   function speakAmharicBall(num) {
@@ -1633,6 +1657,7 @@
 
   els.voiceToggleBtn?.addEventListener('click', () => {
     voiceEnabled = !voiceEnabled;
+    if (voiceEnabled) primeSpeech();
 
     setText(els.voiceToggleBtn.querySelector('span'), voiceEnabled ? '🗣️' : '🔇');
     els.voiceToggleBtn.setAttribute('aria-pressed', String(voiceEnabled));
@@ -1640,6 +1665,10 @@
     if (!voiceEnabled && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+  });
+
+  ['pointerdown', 'touchend', 'keydown'].forEach((eventName) => {
+    document.addEventListener(eventName, primeSpeech, { once: true, passive: true });
   });
 
   els.themeToggleBtn?.addEventListener('click', () => {
