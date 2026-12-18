@@ -47,7 +47,13 @@
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body)
     });
-    const data = await response.json();
+    let data;
+    const raw = await response.text();
+    try {
+      data = raw ? JSON.parse(raw) : {};
+    } catch {
+      throw new Error(`Server returned invalid response (${response.status}).`);
+    }
     if (response.status === 401 && token) {
       clearSession();
       throw new Error('Your admin session expired. Please sign in again.');
@@ -617,7 +623,8 @@
 
   $('botCreateForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     try {
       await api('/api/admin/bots', {
         method: 'POST',
@@ -629,14 +636,15 @@
           enabled: form.get('enabled') === 'on'
         }
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await loadBots();
     } catch (error) { showError(error); }
   });
 
   $('adminCreateForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     try {
       await api('/api/admin/admins', {
         method: 'POST',
@@ -647,14 +655,15 @@
           enabled: form.get('enabled') === 'on'
         }
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await loadAdmins();
     } catch (error) { showError(error); }
   });
 
   $('integrationsForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const body = {
       depositAccountName: form.get('depositAccountName'),
       depositAccountNumber: form.get('depositAccountNumber'),
@@ -665,8 +674,8 @@
     try {
       await api('/api/admin/integrations', { method: 'PUT', body });
       showMessage($('integrationsStatus'), 'System integration settings saved.');
-      form.elements.telegramBotToken.value = '';
-      form.elements.depositValidationSecret.value = '';
+      formElement.elements.telegramBotToken.value = '';
+      formElement.elements.depositValidationSecret.value = '';
       await loadIntegrations();
     } catch (error) { showError(error); }
   });

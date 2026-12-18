@@ -192,7 +192,12 @@ function createBingoServer(options = {}) {
   app.use(express.static(path.join(__dirname, 'public'), {
     maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
     etag: true,
-    immutable: false
+    immutable: false,
+    setHeaders(res, filePath) {
+      if (/\.(?:html|css|js)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    }
   }));
 
   const upload = multer({
