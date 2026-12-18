@@ -1478,6 +1478,7 @@ class MySQLDB {
   }
 
   async listManagedBots() {
+    if (!this.pool) return [];
     const [rows] = await this.pool.query(
       'SELECT id, name, bot_type, balance, win_chance, enabled, created_at, updated_at FROM bingo_managed_bots ORDER BY created_at'
     );

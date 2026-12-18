@@ -288,6 +288,7 @@ class GameManager extends EventEmitter {
 
   async ensureManagedBots() {
     if (typeof this.db.listManagedBots !== 'function') return;
+    if (this.db.pool === null) return;
     this.managedBots = await this.db.listManagedBots();
     const enabledBotIds = new Set(this.managedBots.filter((bot) => bot.enabled).map((bot) => bot.id));
 
