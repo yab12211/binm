@@ -91,6 +91,10 @@
     currentBall: $('currentBall'),
     drawCountText: $('drawCountText'),
     nextBallCountdown: $('nextBallCountdown'),
+    roundProgressTrack: $('roundProgressTrack'),
+    roundProgressBar: $('roundProgressBar'),
+    nextDrawProgressTrack: $('nextDrawProgressTrack'),
+    nextDrawProgressBar: $('nextDrawProgressBar'),
     amharicCallText: $('amharicCallText'),
     recentBalls: $('recentBalls'),
 
@@ -828,6 +832,9 @@
 
     if (prevPhase === 'PLAYING' && gameState.phase === 'FINISHED') {
       nextRoundSelectionMode = false;
+      requestAnimationFrame(() => {
+        showPlayerView('cards');
+      });
     }
 
     const drawnCount = (gameState.drawnNumbers || []).length;
@@ -1240,8 +1247,13 @@
   function renderCaller() {
     const drawn = gameState.drawnNumbers || [];
     const latest = gameState.latestBall;
+    const drawnCount = Math.min(drawn.length, 75);
 
     setText(els.drawCountText, `${drawn.length} / 75 Drawn`);
+    els.roundProgressTrack?.setAttribute('aria-valuenow', String(drawnCount));
+    if (els.roundProgressBar) {
+      els.roundProgressBar.style.transform = `scaleX(${drawnCount / 75})`;
+    }
 
     if (latest && els.currentBall) {
       const colIdx = getBallColIndex(latest.number);
@@ -1629,6 +1641,13 @@
     const cfg = gameState.config || {};
     const timers = gameState.timers || {};
 
+    if (gameState.phase !== 'PLAYING') {
+      els.nextDrawProgressTrack?.setAttribute('aria-valuenow', '0');
+      if (els.nextDrawProgressBar) {
+        els.nextDrawProgressBar.style.transform = 'scaleX(0)';
+      }
+    }
+
     if (gameState.phase === 'WAITING') {
       setText(els.timerLabel, 'Selection');
 
@@ -1695,6 +1714,13 @@
             (drawInterval - remaining) / drawInterval
           )
         );
+        els.nextDrawProgressTrack?.setAttribute(
+          'aria-valuenow',
+          String(Math.round(ratio * 100))
+        );
+        if (els.nextDrawProgressBar) {
+          els.nextDrawProgressBar.style.transform = `scaleX(${ratio})`;
+        }
 
         const sec = (remaining / 1000).toFixed(1);
 
@@ -1706,6 +1732,10 @@
             String(RING_CIRCUMFERENCE * (1 - ratio));
         }
       } else {
+        els.nextDrawProgressTrack?.setAttribute('aria-valuenow', '100');
+        if (els.nextDrawProgressBar) {
+          els.nextDrawProgressBar.style.transform = 'scaleX(1)';
+        }
         setText(els.timerValue, '0.0s');
         setText(els.nextBallCountdown, 'Final ball window');
 

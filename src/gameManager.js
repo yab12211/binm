@@ -62,7 +62,7 @@ class GameManager extends EventEmitter {
     this.pendingSettings = null;
     this.managedBots = [];
 
-    this.startNewRound();
+    this.startNewRound({ persistRoundNumber: false });
   }
 
   clearTimers() {
@@ -183,15 +183,18 @@ class GameManager extends EventEmitter {
     return 'next-round';
   }
 
-  startNewRound() {
+  startNewRound({ persistRoundNumber = true } = {}) {
     this.clearTimers();
     if (this.pendingSettings) {
       Object.assign(this, this.pendingSettings);
       this.pendingSettings = null;
     }
     this.roundNumber += 1;
-    if (typeof this.db.setCurrentRoundNumber === 'function') {
-      void this.db.setCurrentRoundNumber(this.roundNumber);
+    if (persistRoundNumber && typeof this.db.setCurrentRoundNumber === 'function') {
+      this.db.setCurrentRoundNumber(this.roundNumber).catch((error) => {
+        this.addLog(`Failed to persist round #${this.roundNumber}.`, 'error');
+        console.error('Failed to persist Bingo round number:', error);
+      });
     }
     this.phase = PHASES.WAITING;
     const allRoundCards = generateCards(150);

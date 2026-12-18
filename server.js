@@ -1219,8 +1219,12 @@ function createBingoServer(options = {}) {
     if (typeof db.init === 'function') {
       await db.init();
     }
-    if (typeof db.getCurrentRoundNumber === 'function') {
-      game.roundNumber = await db.getCurrentRoundNumber();
+    const persistedRoundNumber = typeof db.getCurrentRoundNumber === 'function'
+      ? await db.getCurrentRoundNumber()
+      : 0;
+    game.roundNumber = Math.max(0, Number(persistedRoundNumber) || 0) + 1;
+    if (typeof db.setCurrentRoundNumber === 'function') {
+      await db.setCurrentRoundNumber(game.roundNumber);
     }
     if (typeof db.getIntegrationSettings === 'function') {
       const integrations = await db.getIntegrationSettings();

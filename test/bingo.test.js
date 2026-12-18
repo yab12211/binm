@@ -1508,6 +1508,38 @@ test('GameManager records completed rounds without a winner', async () => {
   }
 });
 
+test('server resumes round numbering after database initialization', async () => {
+  class InitRequiredRoundDb extends InMemoryDB {
+    constructor() {
+      super();
+      this.initialized = false;
+      this.roundNumber = 7;
+    }
+
+    async init() {
+      this.initialized = true;
+      return super.init();
+    }
+
+    async setCurrentRoundNumber(roundNumber) {
+      if (!this.initialized) {
+        throw new Error('Database is not initialized.');
+      }
+      return super.setCurrentRoundNumber(roundNumber);
+    }
+  }
+
+  const db = new InitRequiredRoundDb();
+  const srv = createBingoServer({ db, port: 0, startTelegramBot: false });
+  try {
+    const started = await srv.start();
+    assert.equal(started.game.roundNumber, 8);
+    assert.equal(await db.getCurrentRoundNumber(), 8);
+  } finally {
+    await srv.stop();
+  }
+});
+
 test('Rejected Bingo claims do not broadcast a round-wide state event', async () => {
   const game = new GameManager({ db: new InMemoryDB() });
   const events = [];

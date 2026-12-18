@@ -219,6 +219,31 @@
                       <span id="nextBallCountdown">Waiting...</span>
                     </div>
 
+                    <div class="caller-progress-bars" aria-label="Game progress">
+                      <div
+                        id="roundProgressTrack"
+                        class="caller-progress-track"
+                        role="progressbar"
+                        aria-label="Balls drawn"
+                        aria-valuemin="0"
+                        aria-valuemax="75"
+                        aria-valuenow="0"
+                      >
+                        <div id="roundProgressBar" class="caller-progress-fill round-progress-fill"></div>
+                      </div>
+                      <div
+                        id="nextDrawProgressTrack"
+                        class="caller-progress-track"
+                        role="progressbar"
+                        aria-label="Time until next ball"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        aria-valuenow="0"
+                      >
+                        <div id="nextDrawProgressBar" class="caller-progress-fill next-draw-progress-fill"></div>
+                      </div>
+                    </div>
+
                     <div id="amharicCallText" class="amharic-call-text">
                       ቁጥር በመጠበቅ ላይ...
                     </div>
