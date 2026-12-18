@@ -1710,7 +1710,7 @@
 
   els.soundToggleBtn?.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
-    setText(els.soundToggleBtn.querySelector('span'), soundEnabled ? '🔊' : '🔇');
+    setText(els.soundToggleBtn.querySelector('span'), soundEnabled ? 'volume_up' : 'volume_off');
     els.soundToggleBtn.setAttribute('aria-pressed', String(soundEnabled));
   });
 
@@ -1718,7 +1718,7 @@
     voiceEnabled = !voiceEnabled;
     if (voiceEnabled) primeSpeech();
 
-    setText(els.voiceToggleBtn.querySelector('span'), voiceEnabled ? '🗣️' : '🔇');
+    setText(els.voiceToggleBtn.querySelector('span'), voiceEnabled ? 'record_voice_over' : 'voice_over_off');
     els.voiceToggleBtn.setAttribute('aria-pressed', String(voiceEnabled));
 
     if (!voiceEnabled && 'speechSynthesis' in window) {
@@ -1800,20 +1800,127 @@
     }
   });
 
-  document.querySelectorAll('[data-player-target]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const targetId = button.dataset.playerTarget;
-      const target = targetId === 'topbar'
-        ? document.querySelector('.topbar')
-        : $(targetId);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  async function authorizedFetch(url, options = {}) {
+    const token = sessionStorage.getItem('bingo_auth_token') || '';
+    const headers = new Headers(options.headers || {});
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const response = await fetch(url, { ...options, headers });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok === false) {
+      throw new Error(data.reason || 'Request failed.');
+    }
+    return data;
+  }
+
+  async function loadWalletPage() {
+    try {
+      const [meData, transactionData] = await Promise.all([
+        authorizedFetch('/api/me'),
+        authorizedFetch('/api/transactions')
+      ]);
+      const user = meData.user;
+      setText($('walletCashBalance'), `${Number(user.balance || 0).toFixed(2)} ETB`);
+      setText($('walletBonusBalance'), `${Number(user.bonusBalance || 0).toFixed(2)} ETB`);
+      setText($('walletTotalBalance'), `${Number(user.totalBalance || 0).toFixed(2)} ETB`);
+
+      const tbody = $('walletTransactionsBody');
+      tbody.replaceChildren();
+      if (!transactionData.transactions?.length) {
+        const row = document.createElement('tr');
+        const cellElement = document.createElement('td');
+        cellElement.colSpan = 5;
+        cellElement.textContent = 'No transactions yet.';
+        row.append(cellElement);
+        tbody.append(row);
+        return;
       }
-      document.querySelectorAll('[data-player-target]').forEach((item) => {
+      for (const tx of transactionData.transactions) {
+        const row = document.createElement('tr');
+        [new Date(tx.time).toLocaleString(), tx.type, tx.status || 'COMPLETED', `${Number(tx.amount || 0).toFixed(2)} ETB`, tx.note || '—']
+          .forEach((value) => {
+            const td = document.createElement('td');
+            td.textContent = value;
+            row.append(td);
+          });
+        tbody.append(row);
+      }
+    } catch (error) {
+      showToast(error.message || 'Could not load wallet.', 'error');
+    }
+  }
+
+  function showPlayerView(view) {
+    const layout = document.querySelector('.layout');
+    const walletPage = $('walletPage');
+    if (view === 'wallet') {
+      layout.classList.add('hidden');
+      walletPage.classList.remove('hidden');
+      loadWalletPage();
+      walletPage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      walletPage.classList.add('hidden');
+      layout.classList.remove('hidden');
+      if (view === 'cards') {
+        $('selectionView')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        $('playView')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-player-view]').forEach((button) => {
+    button.addEventListener('click', () => {
+      showPlayerView(button.dataset.playerView);
+      document.querySelectorAll('[data-player-view]').forEach((item) => {
         item.classList.toggle('active', item === button);
       });
     });
   });
+
+  $('walletBackBtn')?.addEventListener('click', () => showPlayerView('game'));
+  $('walletRefreshBtn')?.addEventListener('click', loadWalletPage);
+
+  $('walletDepositForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    setText($('walletDepositStatus'), 'Submitting deposit...');
+    try {
+      await authorizedFetch('/api/deposit', { method: 'POST', body: formData });
+      setText($('walletDepositStatus'), 'Deposit submitted successfully.');
+      form.reset();
+      await loadWalletPage();
+    } catch (error) {
+      setText($('walletDepositStatus'), error.message || 'Deposit failed.');
+    }
+  });
+
+  $('walletWithdrawForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    setText($('walletWithdrawStatus'), 'Submitting withdrawal...');
+    try {
+      await authorizedFetch('/api/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: Number(formData.get('amount')),
+          accountNumber: formData.get('accountNumber'),
+          accountName: formData.get('accountName')
+        })
+      });
+      setText($('walletWithdrawStatus'), 'Withdrawal request submitted.');
+      form.reset();
+      await loadWalletPage();
+    } catch (error) {
+      setText($('walletWithdrawStatus'), error.message || 'Withdrawal failed.');
+    }
+  });
+
+  if (!document.querySelector('[data-player-view].active')) {
+    document.querySelector('[data-player-view="cards"]')?.classList.add('active');
+  }
 
   // Keep countdown and progress updates on the browser's paint cycle for smooth motion.
   let spectatorTextSecond = -1;

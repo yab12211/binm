@@ -2397,6 +2397,187 @@ html[data-theme="light"] input, html[data-theme="light"] select, html[data-theme
   display: none;
 }
 
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+.header-icon-btn .material-symbols-outlined {
+  font-size: 21px;
+}
+
+.player-mobile-nav button span.material-symbols-outlined {
+  color: #d4af37;
+  font-size: 23px;
+}
+
+.player-page {
+  width: min(1100px, calc(100% - 24px));
+  margin: 22px auto 100px;
+  min-height: calc(100dvh - 120px);
+}
+
+.player-page-head,
+.wallet-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.player-page-head {
+  margin-bottom: 18px;
+}
+
+.player-page-head h1 {
+  margin: 2px 0 0;
+  font-family: 'Cinzel', 'Noto Sans Ethiopic', serif;
+}
+
+.player-page-kicker {
+  color: var(--casino-gold);
+  font-size: .68rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.wallet-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.wallet-summary-card,
+.wallet-action-card,
+.wallet-history-card {
+  border: 1px solid rgba(212,175,55,.34);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(25,28,38,.98), rgba(15,17,25,.99));
+  box-shadow: 0 18px 46px rgba(0,0,0,.34), inset 0 1px rgba(255,255,255,.06);
+}
+
+.wallet-summary-card {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  color: var(--casino-muted);
+}
+
+.wallet-summary-card strong {
+  color: #f2d675;
+  font: 700 1.28rem 'Roboto Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-summary-total {
+  border-color: rgba(242,214,117,.62);
+  background: linear-gradient(145deg, rgba(56,44,24,.96), rgba(24,22,18,.99));
+}
+
+.wallet-content-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.wallet-action-card,
+.wallet-history-card {
+  padding: 18px;
+}
+
+.wallet-action-card h2,
+.wallet-history-card h2 {
+  margin-top: 0;
+}
+
+.wallet-action-card p {
+  color: var(--casino-muted);
+  font-size: .86rem;
+}
+
+.wallet-form {
+  display: grid;
+  gap: 12px;
+}
+
+.wallet-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--casino-muted);
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.wallet-form input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  color: var(--casino-text);
+  background: #10121a;
+  border: 1px solid rgba(212,175,55,.28);
+  border-radius: 10px;
+}
+
+.wallet-status {
+  min-height: 1.2em;
+  color: #f2d675;
+}
+
+.wallet-history-head {
+  margin-bottom: 10px;
+}
+
+.wallet-transactions {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.wallet-transactions th,
+.wallet-transactions td {
+  padding: 10px 8px;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+  text-align: left;
+  font-size: .78rem;
+}
+
+.wallet-transactions th {
+  color: var(--casino-muted);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+html[data-theme="light"] .player-page {
+  color: #24241f;
+}
+
+html[data-theme="light"] .wallet-summary-card,
+html[data-theme="light"] .wallet-action-card,
+html[data-theme="light"] .wallet-history-card {
+  background: linear-gradient(145deg, #fffefa, #f3eedf);
+  color: #24241f;
+}
+
+html[data-theme="light"] .wallet-summary-card strong {
+  color: #755514;
+}
+
+html[data-theme="light"] .wallet-form input {
+  color: #24241f;
+  background: #fffefa;
+}
+
 @media (max-width: 620px) {
   #app .topbar {
     min-height: 64px;
@@ -2843,6 +3024,26 @@ html[data-theme="light"] #app #nextBallCountdown {
   }
   .player-mobile-nav {
     bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .player-page {
+    width: calc(100% - 16px);
+    margin-top: 12px;
+  }
+  .player-page-head {
+    align-items: flex-start;
+  }
+  .wallet-summary-grid,
+  .wallet-content-grid {
+    grid-template-columns: 1fr;
+  }
+  .wallet-summary-card {
+    padding: 14px;
+  }
+  .wallet-history-card {
+    overflow: hidden;
+  }
+  .wallet-transactions {
+    min-width: 620px;
   }
 }
 

@@ -16,7 +16,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Outfit:wght@700;800;900&family=Roboto+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Outfit:wght@700;800;900&family=Roboto+Mono:wght@600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="/styles.css" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -73,10 +73,10 @@
 
       <div class="header-controls" aria-label="Display and audio settings">
         <button id="soundToggleBtn" class="header-icon-btn" type="button" aria-label="Toggle sound effects" title="Toggle sound effects">
-          <span aria-hidden="true">🔊</span>
+          <span class="material-symbols-outlined" aria-hidden="true">volume_up</span>
         </button>
         <button id="voiceToggleBtn" class="header-icon-btn" type="button" aria-label="Toggle voice caller" title="Toggle voice caller">
-          <span aria-hidden="true">🗣️</span>
+          <span class="material-symbols-outlined" aria-hidden="true">record_voice_over</span>
         </button>
         <button id="themeToggleBtn" class="header-icon-btn" type="button" aria-label="Switch to light mode" title="Switch to light mode">
           <svg id="themeSunIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
@@ -285,17 +285,81 @@
 
     </main>
 
+      <main id="walletPage" class="player-page hidden" aria-labelledby="walletPageTitle">
+        <section class="player-page-head">
+          <div>
+            <span class="player-page-kicker">PLAYER ACCOUNT</span>
+            <h1 id="walletPageTitle">Wallet</h1>
+          </div>
+          <button id="walletBackBtn" class="btn btn-ghost" type="button"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Back to game</button>
+        </section>
+
+        <div class="wallet-summary-grid">
+          <article class="wallet-summary-card">
+            <span>Available cash</span>
+            <strong id="walletCashBalance">0.00 ETB</strong>
+          </article>
+          <article class="wallet-summary-card">
+            <span>Bonus</span>
+            <strong id="walletBonusBalance">0.00 ETB</strong>
+          </article>
+          <article class="wallet-summary-card wallet-summary-total">
+            <span>Total balance</span>
+            <strong id="walletTotalBalance">0.00 ETB</strong>
+          </article>
+        </div>
+
+        <div class="wallet-content-grid">
+          <section class="wallet-action-card">
+            <h2>Deposit</h2>
+            <p>Submit a verified transaction number or receipt screenshot.</p>
+            <form id="walletDepositForm" class="wallet-form">
+              <label>Amount (ETB)<input name="amount" type="number" min="1" step="0.01" required /></label>
+              <label>Transaction number (optional)<input name="transactionNumber" maxlength="128" /></label>
+              <label>Receipt screenshot (optional)<input name="screenshot" type="file" accept="image/*" /></label>
+              <button class="btn btn-gold" type="submit">Submit deposit</button>
+            </form>
+            <p id="walletDepositStatus" class="wallet-status" role="status"></p>
+          </section>
+
+          <section class="wallet-action-card">
+            <h2>Withdraw</h2>
+            <p>Request a payout to a player account.</p>
+            <form id="walletWithdrawForm" class="wallet-form">
+              <label>Amount (ETB)<input name="amount" type="number" min="1" step="0.01" required /></label>
+              <label>Account number<input name="accountNumber" minlength="3" maxlength="128" required /></label>
+              <label>Account holder name<input name="accountName" minlength="2" maxlength="128" required /></label>
+              <button class="btn btn-gold" type="submit">Request withdrawal</button>
+            </form>
+            <p id="walletWithdrawStatus" class="wallet-status" role="status"></p>
+          </section>
+        </div>
+
+        <section class="wallet-history-card">
+          <div class="wallet-history-head">
+            <h2>Recent transactions</h2>
+            <button id="walletRefreshBtn" class="btn btn-ghost" type="button"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Refresh</button>
+          </div>
+          <div class="table-scroll">
+            <table class="wallet-transactions">
+              <thead><tr><th>Date</th><th>Type</th><th>Status</th><th>Amount</th><th>Note</th></tr></thead>
+              <tbody id="walletTransactionsBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
     <nav id="playerMobileNav" class="player-mobile-nav" aria-label="Player navigation">
-      <button type="button" data-player-target="selectionView" aria-label="Cards">
-        <span aria-hidden="true">◆</span>
+      <button type="button" data-player-view="cards" aria-label="Cards">
+        <span class="material-symbols-outlined" aria-hidden="true">playing_cards</span>
         <small>Cards</small>
       </button>
-      <button type="button" data-player-target="playView" aria-label="Game">
-        <span aria-hidden="true">●</span>
+      <button type="button" data-player-view="game" aria-label="Game">
+        <span class="material-symbols-outlined" aria-hidden="true">casino</span>
         <small>Game</small>
       </button>
-      <button type="button" data-player-target="topbar" aria-label="Wallet">
-        <span aria-hidden="true">₿</span>
+      <button type="button" data-player-view="wallet" aria-label="Wallet">
+        <span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
         <small>Wallet</small>
       </button>
     </nav>
