@@ -80,7 +80,8 @@ You can give the provider this short brief:
 > It needs a persistent process, WebSocket proxy support, outbound HTTPS
 > access, and a public HTTPS domain. Configure the environment variables from
 > `.env.example`, keep the database private, set up automatic restart and
-> encrypted backups, and confirm `/health` returns `dbDriver: mysql`.
+> encrypted backups, and configure an authenticated health probe that confirms
+> `/health` returns `dbDriver: mysql`.
 
 The provider should upload the purchased project, install its dependencies,
 run `npm test`, configure the environment values, and start the application
@@ -99,8 +100,11 @@ a different plan. Do not use the in-memory database for paying players.
    `https://game.example.com`.
 5. In BotFather, configure the domain for Telegram Web Apps as required by
    Telegram, then send `/start` to your bot and test its Play button.
-6. Ask the provider to start the app and send you the public `/health` link.
-   The response should show `"ok": true` and `"dbDriver": "mysql"`.
+6. Ask the provider to configure a private health probe. It must sign in
+   through `/api/admin/login`, then call `/health` with the returned admin
+   bearer token, renewing it before its 12-hour expiry. The response should
+   show `"ok": true` and `"dbDriver": "mysql"`; do not publish the health
+   response or admin credentials publicly.
 7. Open `https://your-domain/admin`, sign in with the super-admin account, and
    confirm the dashboard loads.
 8. Use the Settings tab to enter your app name, support text, game rules,
@@ -297,7 +301,8 @@ the application as root.
 
 ### Verify the installation
 
-- `https://your-domain/health` should return JSON with `"ok": true` and
+- Call `https://your-domain/health` using an admin bearer token from
+  `/api/admin/login`; it should return JSON with `"ok": true` and
   `"dbDriver": "mysql"`.
 - `https://your-domain/` should load the player app.
 - `https://your-domain/admin` should load administrator sign-in.
@@ -628,7 +633,7 @@ prizes, and do not use promotional balances as a substitute for cash reserves.
 
 ### Daily operations
 
-- Check `/health`, server logs, and the admin Overview.
+- Check the authenticated `/health` probe, server logs, and the admin Overview.
 - Review pending withdrawals and reconcile every approval against an external
   payment receipt.
 - Check deposit-provider availability and investigate failed validations.
@@ -643,8 +648,8 @@ prizes, and do not use promotional balances as a substitute for cash reserves.
 - Store backups separately from the application server and restrict access.
 - Back up before upgrades, system resets, or database maintenance.
 - Deploy updates during a quiet period. Run `npm ci` and `npm test`, then
-  restart the supervised Node.js service and verify `/health`, `/admin`, the
-  Telegram bot, and WebSocket play.
+  restart the supervised Node.js service and verify the authenticated
+  `/health` probe, `/admin`, the Telegram bot, and WebSocket play.
 - Keep Node.js, npm dependencies, MySQL, Linux packages, and TLS certificates
   updated. Review release notes and perform a test round after upgrades.
 - The built-in system reset is not a backup or migration tool.
@@ -671,7 +676,7 @@ prizes, and do not use promotional balances as a substitute for cash reserves.
 
 | Symptom | Checks |
 |---|---|
-| `/health` says `memory` | Set `DB_DRIVER=mysql`, verify database variables, restart, and confirm the database user can connect/create tables. |
+| Authenticated `/health` says `memory` | Set `DB_DRIVER=mysql`, verify database variables, restart, and confirm the database user can connect/create tables. |
 | Admin sign-in fails | Check that an admin was provisioned, the exact username/password, and server logs for invalid `ADMIN_USERS_JSON`. |
 | Telegram Play says unavailable | Check `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, public HTTPS `WEBAPP_URL`, BotFather domain/Web App configuration, and outbound access to Telegram. |
 | Mini App opens but authentication fails | Check the bot token matches the Mini App bot and that the Telegram account registered through the bot. |
@@ -685,7 +690,7 @@ prizes, and do not use promotional balances as a substitute for cash reserves.
 
 ## 10. Operator launch checklist
 
-- [ ] Production MySQL is selected and `/health` confirms it.
+- [ ] Production MySQL is selected and an authenticated `/health` probe confirms it.
 - [ ] HTTPS works, WebSocket upgrade works, and port 3000 is not publicly exposed.
 - [ ] Telegram Mini App URL and bot credentials are correct.
 - [ ] Super-admin and read-only/read-write accounts follow least privilege.

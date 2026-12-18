@@ -1499,6 +1499,41 @@ test('Admin accounts enforce read-only and read-write roles for user management'
   }
 });
 
+test('health endpoint requires an authenticated admin session', async () => {
+  const srv = createBingoServer({
+    port: 0,
+    botEnabled: false,
+    adminUsers: [
+      { username: 'health-admin', password: 'health-password', role: 'read-only' }
+    ]
+  });
+  const { port } = await srv.start();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const unauthenticated = await fetch(`${baseUrl}/health`);
+    assert.equal(unauthenticated.status, 401);
+
+    const login = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'health-admin', password: 'health-password' })
+    });
+    const session = await login.json();
+    assert.equal(login.status, 200);
+
+    const response = await fetch(`${baseUrl}/health`, {
+      headers: { Authorization: `Bearer ${session.token}` }
+    });
+    const health = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(health.ok, true);
+    assert.equal(health.dbDriver, 'memory');
+  } finally {
+    await srv.stop();
+  }
+});
+
 test('GameManager records completed rounds without a winner', async () => {
   const db = new InMemoryDB();
   const game = new GameManager({ db, resetDelayMs: 1000 });

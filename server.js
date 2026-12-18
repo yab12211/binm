@@ -1043,7 +1043,7 @@ function createBingoServer(options = {}) {
     return res.json({ ok: true, transactions });
   });
 
-  app.get('/health', (_req, res) => {
+  app.get('/health', requireAdmin, (_req, res) => {
     res.json({
       ok: true,
       dbDriver: db.pool ? 'mysql' : 'memory',
