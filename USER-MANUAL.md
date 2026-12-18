@@ -380,7 +380,9 @@ below before enabling them in a paid game.
 During a live round, a player without a card for that round is a spectator.
 Spectators can see the shared board and historical wait estimate, but they do
 not receive a card for the active round. They may choose a card for the next
-round where the app allows it.
+round where the app allows it. Players holding a card are taken to the Game
+view when a round starts; spectators remain on Cards unless they open Game
+themselves.
 
 ### Wallet, deposits, withdrawals, and referrals
 
@@ -390,6 +392,9 @@ round where the app allows it.
 - To deposit, follow the operator's published instructions and submit either a
   transaction number or a receipt screenshot. A screenshot is optional when a
   transaction number is supplied. Screenshot uploads are limited to 5 MB.
+- Submitting a deposit starts validation and opens a message with an **OK**
+  button. Validation usually takes 1 to 15 minutes; if the balance has not
+  updated yet, return to the Wallet and check again.
 - The deposit verification service's positive verified amount is what gets
   credited; the amount typed into the form is not authoritative. If OCR cannot
   read the transaction number, try again with the number entered manually.

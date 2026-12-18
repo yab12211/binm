@@ -2117,20 +2117,36 @@
     const form = event.currentTarget;
     const submitButton = form.querySelector('[type="submit"]');
     const formData = new FormData(form);
+    const processingModal = $('actionResponseModal');
     submitButton.disabled = true;
     submitButton.classList.add('loading');
     submitButton.querySelector('.wallet-btn-label').textContent = 'Processing...';
-    setText($('walletDepositStatus'), 'Submitting deposit...');
+    setText($('walletDepositStatus'), 'Validating deposit...');
+    showActionResponse(
+      'We are processing your deposit. Validation usually takes 1 to 15 minutes. If your balance has not updated yet, come back to your wallet and check again. Press OK to close this message; processing will continue while this page stays open.',
+      'info',
+      'Deposit processing'
+    );
     try {
       await authorizedFetch('/api/deposit', { method: 'POST', body: formData });
-      setText($('walletDepositStatus'), 'Deposit submitted successfully.');
-      showToast('Deposit submitted successfully.', 'success');
+      setText($('walletDepositStatus'), 'Deposit validated and added to your balance.');
+      showToast('Deposit validated and added to your balance.', 'success');
+      if (processingModal && !processingModal.classList.contains('hidden')) {
+        showActionResponse(
+          'Your deposit was validated and added to your balance.',
+          'success',
+          'Deposit validated'
+        );
+      }
       form.reset();
       await loadWalletPage();
     } catch (error) {
       const message = error.message || 'Deposit failed.';
       setText($('walletDepositStatus'), message);
       showToast(message, 'error');
+      if (processingModal && !processingModal.classList.contains('hidden')) {
+        showActionResponse(message, 'error', 'Deposit not completed');
+      }
     } finally {
       submitButton.disabled = false;
       submitButton.classList.remove('loading');
