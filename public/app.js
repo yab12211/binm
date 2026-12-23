@@ -1073,7 +1073,7 @@
     }
 
     renderPotStrip();
-    renderRoundProgress();
+    // renderRoundProgress();
 
     const showSelection = playerViewMode === 'cards';
     const showPlay = playerViewMode === 'game';
