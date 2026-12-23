@@ -364,7 +364,7 @@ class GameManager extends EventEmitter {
 
     const enabledBots = this.managedBots.filter((bot) => bot.enabled);
     const maxSelectionDelayMs = staggerSelection
-      ? Math.floor(this.selectionDurationMs * 0.7)
+      ? Math.floor(this.selectionDurationMs * 1.25)
       : 0;
     const isCurrentSelection = () =>
       syncGeneration === this.managedBotSyncGeneration &&
@@ -377,6 +377,29 @@ class GameManager extends EventEmitter {
       if (maxSelectionDelayMs > 0) {
         const delayMs = Math.floor(Math.random() * (maxSelectionDelayMs + 1));
         await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+      if (
+        staggerSelection &&
+        syncGeneration === this.managedBotSyncGeneration &&
+        roundSnapshot === this.roundNumber &&
+        (this.phase === PHASES.PLAYING || this.phase === PHASES.FINISHED)
+      ) {
+        // A bot that wakes after selection closed holds a card for the next round.
+        // This keeps the current round's bot count dependent on the random delay.
+        if (bot.type === 'visible') {
+          const availableNextRoundCards = this.nextRoundCards
+            .filter((card) =>
+              !this.nextRoundClaims.has(card.id) &&
+              !this.pendingNextRoundClaims.has(card.id)
+            );
+          const nextRoundCard = availableNextRoundCards[
+            Math.floor(Math.random() * availableNextRoundCards.length)
+          ];
+          if (nextRoundCard) {
+            await this.selectNextRoundCard(bot.id, nextRoundCard.id);
+          }
+        }
+        return;
       }
       if (!isCurrentSelection()) return;
 
