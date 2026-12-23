@@ -30,6 +30,8 @@
   let speechPrimed = false;
   let pendingSpeechQueue = [];
   let ballAudio = null;
+  let ballAudioPreloaded = false;
+  const ballAudioClips = new Map();
   let cardsGridSignature = '';
   let cardGridElements = new Map();
 
@@ -213,6 +215,15 @@
   }
 
   function primeSpeech() {
+    if (!ballAudioPreloaded && typeof Audio === 'function') {
+      ballAudioPreloaded = true;
+      for (let number = 1; number <= 75; number += 1) {
+        const audio = new Audio(`/audio/${number}.mp3`);
+        audio.preload = 'auto';
+        ballAudioClips.set(number, audio);
+        audio.load();
+      }
+    }
     if (speechPrimed || !('speechSynthesis' in window)) return;
     try {
       const synth = window.speechSynthesis;
@@ -259,12 +270,8 @@
     }
 
     try {
-      if (!ballAudio) {
-        ballAudio = new Audio();
-        ballAudio.preload = 'auto';
-      }
       stopBallAudio();
-      ballAudio.src = `/audio/${ballNumber}.mp3`;
+      ballAudio = ballAudioClips.get(ballNumber) || new Audio(`/audio/${ballNumber}.mp3`);
       const playPromise = ballAudio.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch((error) => {
@@ -2167,7 +2174,7 @@
     submitButton.querySelector('.wallet-btn-label').textContent = 'Processing...';
     setText($('walletDepositStatus'), 'Validating deposit...');
     showActionResponse(
-      'We are processing your deposit. Validation usually takes 1 to 15 minutes. If your balance has not updated yet, come back to your wallet and check again. Press OK to close this message; processing will continue while this page stays open.',
+      'We are processing your deposit. usually takes 1 to 15 minutes. Press OK to close this message processing will continue.',
       'info',
       'Deposit processing'
     );
