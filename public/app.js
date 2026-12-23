@@ -933,24 +933,29 @@
       prevPhase !== gameState.phase &&
       msg.eventType === 'ROUND_STARTED'
     ) {
-      if (gameState.phase === 'PLAYING' && gameState.me?.cardId) {
-        playerViewMode = 'game';
-        document.querySelector('.layout')?.classList.remove('hidden');
-        $('walletPage')?.classList.add('hidden');
-        document.querySelectorAll('[data-player-view]').forEach((button) => {
-          button.classList.toggle('active', button.dataset.playerView === 'game');
-        });
-      } else if (
-        (prevPhase === 'WAITING' || prevPhase === 'SELECTING') &&
-        !gameState.me?.cardId
-      ) {
-        nextRoundSelectionMode = true;
-        requestAnimationFrame(() => {
-          els.selectionView?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'start'
+      const walletIsOpen = !$('walletPage')?.classList.contains('hidden');
+      const userHasActiveRoundCard =
+        gameState.phase === 'PLAYING' && Boolean(gameState.me?.cardId);
+      if (!walletIsOpen || userHasActiveRoundCard) {
+        if (gameState.phase === 'PLAYING' && gameState.me?.cardId) {
+          playerViewMode = 'game';
+          document.querySelector('.layout')?.classList.remove('hidden');
+          $('walletPage')?.classList.add('hidden');
+          document.querySelectorAll('[data-player-view]').forEach((button) => {
+            button.classList.toggle('active', button.dataset.playerView === 'game');
           });
-        });
+        } else if (
+          (prevPhase === 'WAITING' || prevPhase === 'SELECTING') &&
+          !gameState.me?.cardId
+        ) {
+          nextRoundSelectionMode = true;
+          requestAnimationFrame(() => {
+            els.selectionView?.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start'
+            });
+          });
+        }
       }
       const drawSec =
         (gameState.config?.drawIntervalMs ?? 3000) / 1000;
@@ -964,9 +969,11 @@
     if (prevPhase === 'PLAYING' && gameState.phase === 'FINISHED') {
       void loadAverageHistoricalDrawCount();
       nextRoundSelectionMode = false;
-      requestAnimationFrame(() => {
-        showPlayerView('cards');
-      });
+      if ($('walletPage')?.classList.contains('hidden')) {
+        requestAnimationFrame(() => {
+          showPlayerView('cards');
+        });
+      }
     }
 
     const drawnCount = (gameState.drawnNumbers || []).length;
@@ -1062,6 +1069,7 @@
     }
 
     renderPotStrip();
+    renderRoundProgress();
 
     const showSelection = playerViewMode === 'cards';
     const showPlay = playerViewMode === 'game';
@@ -1404,15 +1412,7 @@
   }
 
   function renderCaller() {
-    const drawn = gameState.drawnNumbers || [];
     const latest = gameState.latestBall;
-    const drawnCount = Math.min(drawn.length, 75);
-
-    setText(els.drawCountText, `${drawn.length} / 75 Drawn`);
-    els.roundProgressTrack?.setAttribute('aria-valuenow', String(drawnCount));
-    if (els.roundProgressBar) {
-      els.roundProgressBar.style.transform = `scaleX(${drawnCount / 75})`;
-    }
 
     if (latest && els.currentBall) {
       const colIdx = getBallColIndex(latest.number);
@@ -1465,6 +1465,18 @@
       chip.textContent = `${LETTERS[colIdx]}-${num}`;
 
       els.recentBalls.appendChild(chip);
+    }
+  }
+
+  function renderRoundProgress() {
+    const drawnCount = Math.min(
+      Math.max((gameState.drawnNumbers || []).length, 0),
+      75
+    );
+    setText(els.drawCountText, `${drawnCount} / 75 Drawn`);
+    els.roundProgressTrack?.setAttribute('aria-valuenow', String(drawnCount));
+    if (els.roundProgressBar) {
+      els.roundProgressBar.style.transform = `scaleX(${drawnCount / 75})`;
     }
   }
 

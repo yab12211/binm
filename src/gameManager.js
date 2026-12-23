@@ -363,6 +363,16 @@ class GameManager extends EventEmitter {
     }
 
     const enabledBots = this.managedBots.filter((bot) => bot.enabled);
+    const botsNeededToStartSelection = Math.max(
+      0,
+      this.minPlayers - this.countParticipatingPlayers()
+    );
+    const immediateBotIds = new Set(
+      enabledBots
+        .filter((bot) => bot.type !== 'hidden')
+        .slice(0, botsNeededToStartSelection)
+        .map((bot) => bot.id)
+    );
     const maxSelectionDelayMs = staggerSelection
       ? Math.floor(this.selectionDurationMs * 1.25)
       : 0;
@@ -374,8 +384,22 @@ class GameManager extends EventEmitter {
         this.phase === PHASES.SELECTING);
 
     const assignBotCard = async (bot) => {
+      if (staggerSelection && !immediateBotIds.has(bot.id)) {
+        // Start extra bots' random waits when the actual selection window opens.
+        // Otherwise time spent waiting for human players would let every bot in.
+        while (
+          syncGeneration === this.managedBotSyncGeneration &&
+          roundSnapshot === this.roundNumber &&
+          this.phase === PHASES.WAITING &&
+          this.countParticipatingPlayers() >= this.minPlayers
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      }
       if (maxSelectionDelayMs > 0) {
-        const delayMs = Math.floor(Math.random() * (maxSelectionDelayMs + 1));
+        const delayMs = immediateBotIds.has(bot.id)
+          ? 0
+          : Math.floor(Math.random() * (maxSelectionDelayMs + 1));
         await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
       if (
