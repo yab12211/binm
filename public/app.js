@@ -1416,8 +1416,16 @@
   }
 
   function renderCaller() {
+    const drawn = gameState.drawnNumbers || [];
     const latest = gameState.latestBall;
+    const drawnCount = Math.min(drawn.length, 75);
 
+    setText(els.drawCountText, `${drawn.length} / 75 Drawn`);
+    els.roundProgressTrack?.setAttribute('aria-valuenow', String(drawnCount));
+
+    if (els.roundProgressBar) {
+      els.roundProgressBar.style.transform = `scaleX(${drawnCount / 75})`;
+    }
     if (latest && els.currentBall) {
       const colIdx = getBallColIndex(latest.number);
 
