@@ -29,6 +29,7 @@
   let averageHistoricalDrawCount = null;
   let speechPrimed = false;
   let pendingSpeechQueue = [];
+  let ballAudio = null;
   let cardsGridSignature = '';
   let cardGridElements = new Map();
 
@@ -228,14 +229,54 @@
     } catch {}
   }
 
+  function stopBallAudio() {
+    if (!ballAudio) return;
+    try {
+      ballAudio.pause();
+      ballAudio.currentTime = 0;
+    } catch {}
+  }
+
   function speakAmharicBall(num) {
-    if (!window.AmharicBingo) return;
+    if (!voiceEnabled || typeof window === 'undefined') return;
+
+    const ballNumber = Number(num);
+    if (!Number.isInteger(ballNumber) || ballNumber < 1 || ballNumber > 75) return;
+
+    const fallbackToSpeech = () => {
+      if (!window.AmharicBingo) return;
+      try {
+        const call = window.AmharicBingo.formatAmharicCall(ballNumber);
+        speakAmharic(call.amharicText, call.phoneticText);
+      } catch (error) {
+        console.warn('Amharic call failed:', error);
+      }
+    };
+
+    if (typeof Audio !== 'function') {
+      fallbackToSpeech();
+      return;
+    }
 
     try {
-      const call = window.AmharicBingo.formatAmharicCall(num);
-      speakAmharic(call.amharicText, call.phoneticText);
+      if (!ballAudio) {
+        ballAudio = new Audio();
+        ballAudio.preload = 'auto';
+      }
+      stopBallAudio();
+      ballAudio.src = `/audio/${ballNumber}.mp3`;
+      const playPromise = ballAudio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch((error) => {
+          if (error?.name !== 'AbortError' && error?.name !== 'NotAllowedError') {
+            console.warn(`Amharic audio playback failed for #${ballNumber}:`, error);
+            fallbackToSpeech();
+          }
+        });
+      }
     } catch (error) {
-      console.warn('Amharic call failed:', error);
+      console.warn(`Amharic audio playback failed for #${ballNumber}:`, error);
+      fallbackToSpeech();
     }
   }
 
@@ -1907,8 +1948,11 @@
     setText(els.voiceToggleBtn.querySelector('span'), voiceEnabled ? 'record_voice_over' : 'voice_over_off');
     els.voiceToggleBtn.setAttribute('aria-pressed', String(voiceEnabled));
 
-    if (!voiceEnabled && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+    if (!voiceEnabled) {
+      stopBallAudio();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
     }
   });
 
