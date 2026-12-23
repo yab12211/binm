@@ -929,10 +929,13 @@
       }
     }
 
-    if (
-      prevPhase !== gameState.phase &&
-      msg.eventType === 'ROUND_STARTED'
-    ) {
+    const roundStarted =
+      prevPhase !== gameState.phase && msg.eventType === 'ROUND_STARTED';
+    const joinedActiveRound =
+      msg.eventType === 'JOINED' &&
+      gameState.phase === 'PLAYING' &&
+      Boolean(gameState.me?.cardId);
+    if (roundStarted || joinedActiveRound) {
       const walletIsOpen = !$('walletPage')?.classList.contains('hidden');
       const userHasActiveRoundCard =
         gameState.phase === 'PLAYING' && Boolean(gameState.me?.cardId);
@@ -957,13 +960,14 @@
           });
         }
       }
-      const drawSec =
-        (gameState.config?.drawIntervalMs ?? 3000) / 1000;
-
-      showToast(
-        `Selection closed! Drawing a ball every ${drawSec} seconds!`,
-        'success'
-      );
+      if (roundStarted) {
+        const drawSec =
+          (gameState.config?.drawIntervalMs ?? 3000) / 1000;
+        showToast(
+          `Selection closed! Drawing a ball every ${drawSec} seconds!`,
+          'success'
+        );
+      }
     }
 
     if (prevPhase === 'PLAYING' && gameState.phase === 'FINISHED') {

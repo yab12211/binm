@@ -420,7 +420,56 @@ class GameManager extends EventEmitter {
             Math.floor(Math.random() * availableNextRoundCards.length)
           ];
           if (nextRoundCard) {
-            await this.selectNextRoundCard(bot.id, nextRoundCard.id);
+            const player = {
+              id: bot.id,
+              name: bot.name,
+              cardId: null,
+              nextRoundCardId: null,
+              connected: true,
+              daubed: new Set(['2,2']),
+              isManagedBot: true,
+              managedBotType: bot.type,
+              managedBotWinChance: bot.winChance
+            };
+            this.players.set(bot.id, player);
+            this.pendingNextRoundClaims.add(nextRoundCard.id);
+            this.pendingNextRoundPlayers.add(bot.id);
+            let held = false;
+            try {
+              const charge = await this.db.chargeManagedBotEntryFee(
+                bot.id,
+                this.entryFee,
+                roundSnapshot + 1
+              );
+              if (!charge.ok) return;
+              const stillCurrent =
+                syncGeneration === this.managedBotSyncGeneration &&
+                roundSnapshot === this.roundNumber &&
+                (this.phase === PHASES.PLAYING || this.phase === PHASES.FINISHED) &&
+                !this.nextRoundClaims.has(nextRoundCard.id);
+              if (!stillCurrent) {
+                await this.db.refundManagedBotEntryFee(
+                  bot.id,
+                  this.entryFee,
+                  roundSnapshot + 1
+                );
+                return;
+              }
+              player.nextRoundCardId = nextRoundCard.id;
+              this.nextRoundClaims.set(nextRoundCard.id, bot.id);
+              this.nextRoundEntrySplits.set(bot.id, {
+                managedBot: true,
+                type: 'visible'
+              });
+              held = true;
+              this.emitUpdate('MANAGED_BOT_NEXT_ROUND_CARD_HELD');
+            } finally {
+              if (!held && this.players.get(bot.id) === player) {
+                this.players.delete(bot.id);
+              }
+              this.pendingNextRoundClaims.delete(nextRoundCard.id);
+              this.pendingNextRoundPlayers.delete(bot.id);
+            }
           }
         }
         return;
@@ -810,6 +859,9 @@ class GameManager extends EventEmitter {
   }
 
   beginSelectionPeriod() {
+    if (this.phase !== PHASES.WAITING) return false;
+    if (this.countParticipatingPlayers() < this.minPlayers) return false;
+
     this.clearTimers();
     this.phase = PHASES.SELECTING;
     this.selectionEndsAt = Date.now() + this.selectionDurationMs;
