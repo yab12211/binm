@@ -23,4 +23,6 @@ Run one server process for this implementation. The round clock and active round
 
 The crash result is committed before betting using a SHA-256 seed hash. The server reveals the seed after the crash. The fairness dialog verifies the commitment and the result. Flight timing and cashout amounts are determined by server time.
 
+The flight display interpolates between confirmed server clock updates. It uses a live connection when available and falls back to polling. Network delay can make the display slightly behind the server.
+
 The integrated game uses real wallet balances. It omits the standalone demo's streak payout bonus and simulated players. The feed contains actual wagers. Session statistics are local to the open page.

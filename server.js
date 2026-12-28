@@ -1196,6 +1196,7 @@ function createBingoServer(options = {}) {
     const payloadByPlayer = new Map();
     const serializedByPlayer = new Map();
     for (const client of wss.clients) {
+      if (client.crashFeed) continue;
       if (client.readyState === WebSocket.OPEN) {
         const playerKey = client.playerId || 'spectator';
         let payloadState = payloadByPlayer.get(playerKey);
@@ -1255,6 +1256,12 @@ function createBingoServer(options = {}) {
       }
 
       switch (msg.type) {
+        case 'CRASH_SUBSCRIBE': {
+          ws.crashFeed = true;
+          const frame = crash.flightFrame();
+          if (frame) sendJson(ws, { type: 'CRASH_CLOCK', frame });
+          break;
+        }
         case 'JOIN': {
           const user = await db.getUserByToken(msg.token);
           if (!user) {
@@ -1331,6 +1338,16 @@ function createBingoServer(options = {}) {
     });
   });
 
+  const crashClockTimer = setInterval(() => {
+    let payload;
+    for (const client of wss.clients) {
+      if (!client.crashFeed || client.readyState !== WebSocket.OPEN) continue;
+      if (!payload) payload = JSON.stringify({ type: 'CRASH_CLOCK', frame: crash.flightFrame() });
+      client.send(payload);
+    }
+  }, 100);
+  crashClockTimer.unref();
+
   const websocketHeartbeat = setInterval(() => {
     for (const client of wss.clients) {
       if (client.isAlive === false) {
@@ -1391,6 +1408,7 @@ function createBingoServer(options = {}) {
   async function stop() {
     telegramBot.stop();
     clearInterval(websocketHeartbeat);
+    clearInterval(crashClockTimer);
     await crash.stop().catch(error => console.error('Crash shutdown refund failed:', error.message));
     return new Promise((resolve) => {
       game.destroy();

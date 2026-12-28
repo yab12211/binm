@@ -14,6 +14,61 @@
   let streak=0,best=0,celebrationUntil=0,confetti=[];
   const pending=new Map(), repeats=[null,null], cards=[];
   let lastSequence=0,streamId='';
+  let flightView=null,flightFrom=1,flightTarget=1,flightAt=0,flightDuration=100,clockLive=false;
+  function flightValue(now) {
+    if(!flightView) return 1;
+    if(flightView.phase!=='flying') return flightTarget;
+    const t=clamp((now-flightAt)/flightDuration,0,1);
+    return flightFrom+(flightTarget-flightFrom)*t;
+  }
+  function receiveFlight(frame) {
+    if(!frame) return;
+    const sameStream=flightView && frame.streamId===flightView.streamId;
+    if(sameStream && frame.serverNow<=flightView.serverNow) return;
+    if(sameStream && frame.id===flightView.id && flightView.phase==='flying' && frame.phase==='waiting') return;
+    if(sameStream && frame.id===flightView.id && flightView.phase==='crashed' && frame.phase!=='crashed') return;
+    const now=performance.now(),sameRound=sameStream && frame.id===flightView.id;
+    const current=sameRound?flightValue(now):1;
+    const previousPhase=sameRound?flightView.phase:'';
+    flightView=frame;
+    flightAt=now;
+    flightDuration=clockLive?100:350;
+    // Interpolate only between values already confirmed by the server.
+    flightFrom=current;
+    flightTarget=frame.phase==='flying'?Math.max(current,frame.multiplier):frame.multiplier;
+    if(frame.phase==='crashed') {
+      flightFrom=flightTarget;
+      if(previousPhase==='flying') {crashFlash=now;audio.effect('crash');}
+    }
+    if(previousPhase!==frame.phase) {renderCards();poll();}
+  }
+  let clockSocket=null,clockRetry=null,clockStopped=false,retryDelay=500;
+  function connectClock() {
+    if(clockStopped || !('WebSocket' in window)) return;
+    const protocol=location.protocol==='https:'?'wss:':'ws:';
+    clockSocket=new WebSocket(protocol+'//'+location.host);
+    clockSocket.onopen=()=>{
+      retryDelay=500;
+      clockSocket.send(JSON.stringify({type:'CRASH_SUBSCRIBE'}));
+    };
+    clockSocket.onmessage=event=>{
+      try {
+        const message=JSON.parse(event.data);
+        if(message.type==='CRASH_CLOCK') {clockLive=true;receiveFlight(message.frame);}
+      } catch {}
+    };
+    clockSocket.onclose=()=>{
+      clockLive=false;
+      if(clockStopped) return;
+      clockRetry=setTimeout(connectClock,retryDelay);
+      retryDelay=Math.min(10000,retryDelay*2);
+    };
+    clockSocket.onerror=()=>clockSocket.close();
+  }
+  window.addEventListener('pagehide',()=>{clockStopped=true;clearTimeout(clockRetry);clockSocket?.close();});
+  window.addEventListener('pageshow',()=>{
+    if(clockStopped){clockStopped=false;connectClock();}
+  });
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function toast(text) {
     $('toast').textContent=text;
@@ -82,6 +137,7 @@
     const oldId=state?.id,oldPhase=previousPhase,oldState=state;
     if(!online) dirty=true;
     state=data.state;user=data.user;received=performance.now();online=true;previousPhase=state.phase;
+    receiveFlight(state);
     const sample=state.serverNow-(sent+received)/2;
     if(clockOffset===null || !oldId) clockOffset=sample;
     targetOffset=sample;
@@ -107,9 +163,6 @@
       $('verification').textContent=mult(state.last.crash)+' · client: '+state.last.clientSeed;
     }
     if(oldId===state.id && oldPhase==='waiting' && state.phase==='flying') audio.effect('takeoff');
-    if(oldId===state.id && oldPhase!=='crashed' && state.phase==='crashed'){
-      crashFlash=performance.now();audio.effect('crash');
-    }
     if(oldId===state.id && state.slots.some((s,i)=>s?.state==='won' && cards[i].lastState!=='won')){
       cashFlash=performance.now();audio.effect('cash');
       const big=state.slots.find((s,i)=>s?.state==='won' && s.exit>=10 && cards[i].lastState!=='won');
@@ -255,7 +308,9 @@
       c.action.setAttribute('aria-busy',String(Boolean(sending)));
       c.action.textContent=sending==='cash'?'Cashing out…':sending==='place'?'Placing…':
         sending==='cancel'?'Cancelling…':b?.state==='queued'?'Cancel':b?.state==='live'?'Cash Out':'Bet';
-      c.action.disabled=!online||pending.has(i)||!(b?.state==='queued'||b?.state==='live'||editable);
+      const clockMatches=!flightView || flightView.id===state?.id;
+      const cashClosed=b?.state==='live' && flightView?.id===state?.id && flightView.phase==='crashed';
+      c.action.disabled=!online||!clockMatches||cashClosed||pending.has(i)||!(b?.state==='queued'||b?.state==='live'||editable);
       c.action.hidden=nextMode && b?.state!=='live';
       c.next.hidden=!nextMode;
       c.el.querySelector('.next-hint').hidden=!nextMode;
@@ -363,7 +418,7 @@
     p.fillStyle='#f5d4d9';p.beginPath();p.ellipse(21,-5,7,2.7,-.1,0,Math.PI*2);p.fill();
     p.fillStyle='#dbeaff99';p.beginPath();p.ellipse(37,0,2,4+Math.abs(Math.sin(now*.035))*12,0,0,Math.PI*2);p.fill();p.restore();
   }
-  let previous=performance.now(),exploded=0,cashBurst=0,lastRound='',lastValue=1;
+  let previous=performance.now(),exploded=0,cashBurst=0,lastRound='';
   let paintPhase='',trailTime=0,uiTime=0,audioTime=0;
   function text(id,value) {
     const el=$(id);if(el.textContent!==value) el.textContent=value;
@@ -424,17 +479,12 @@
     if(online && now-received>5000) offline('Connection delayed. Reconnecting…');
     // Slew clock corrections so network jitter cannot jerk the flight backwards.
     if(clockOffset!==null) clockOffset+=clamp(targetOffset-clockOffset,-dt*180,dt*180);
-    const phase=state?.phase||'connecting';
-    if(state?.id!==lastRound || phase==='waiting'){
-      lastRound=state?.id||'';lastValue=1;particles=[];trailTime=0;
+    const phase=flightView?.phase||state?.phase||'connecting';
+    const visualRound=flightView?.id||state?.id;
+    if(visualRound!==lastRound || phase==='waiting'){
+      lastRound=visualRound||'';particles=[];trailTime=0;
     }
-    let value=state?.multiplier||1;
-    if(phase==='flying' && online && clockOffset!==null){
-      const serverTime=now+clockOffset;
-      const t=Math.max(0,(serverTime-state.start)/1000);
-      value=clamp(Math.max(value,lastValue,Math.exp(.16*t+.002*t*t)),1,1000);
-      lastValue=value;
-    }
+    const value=flightView?flightValue(now):(state?.multiplier||1);
     if((online && phase==='flying') || particles.length || dirty || phase!==paintPhase ||
        (crashFlash && now-crashFlash<420) || (cashFlash && now-cashFlash<240)){
       paint(now,dt,phase,value);paintPhase=phase;dirty=false;
@@ -456,6 +506,6 @@
     }
     drawCelebration(now,dt);requestAnimationFrame(frame);
   }
-  window.addEventListener('resize',resize);resize();renderCards();poll();
+  window.addEventListener('resize',resize);resize();renderCards();poll();connectClock();
   setInterval(poll,350);requestAnimationFrame(frame);
 })();

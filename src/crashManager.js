@@ -84,6 +84,14 @@ class CrashManager {
       }
     } else if(this.phase==='crashed' && now>=this.end+2000) this.newRound(now);
   }
+  // Public clock data never includes the future crash point.
+  flightFrame(now=Date.now()) {
+    if(!this.id) return null;
+    const phase=now>=this.end?'crashed':now>=this.start?'flying':'waiting';
+    const multiplier=phase==='crashed'?this.crash:phase==='waiting'?1:
+      Math.min(this.crash,multiplierAt(Math.max(0,(now-this.start)/1000)));
+    return {id:this.id,streamId:this.streamId,phase,serverNow:now,start:this.start,multiplier};
+  }
   snapshot(userId,now=Date.now()) {
     const elapsed=Math.max(0,(now-this.start)/1000);
     return {
