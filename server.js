@@ -9,6 +9,7 @@ const { createDatabaseFromEnv } = require('./src/createDb');
 const { validateDeposit } = require('./src/depositValidator');
 const { GameManager } = require('./src/gameManager');
 const { CrashManager } = require('./src/crashManager');
+const { normalizeBots } = require('./src/aviatorSimulations');
 const { TelegramBingoBot, verifyTelegramWebAppInitData } = require('./src/telegramBot');
 
 const envPath = path.join(__dirname, '.env');
@@ -64,6 +65,7 @@ function getEnvironmentSettings(options = {}) {
     aviatorEnabled: true,
     aviatorMinBet: 1,
     aviatorMaxBet: 100,
+    aviatorBots: '[]',
     botWinChancePercent: options.botWinChancePercent ??
       readNumberEnv('BOT_WIN_CHANCE_PERCENT', 100),
     appName: options.appName ?? process.env.APP_NAME ?? 'Bingo 75',
@@ -105,6 +107,7 @@ function normalizeRuntimeSettings(input, current) {
   };
   const stringRules = {
     appName: { min: 1, max: 64 },
+    aviatorBots: { max: 30000 },
     supportContact: { max: 250 },
     depositInstructions: { max: 1000 },
     webAppUrl: { max: 500, url: 'http' },
@@ -162,7 +165,11 @@ function normalizeRuntimeSettings(input, current) {
         throw new Error(`${key} must use ${rule.url === 'https' ? 'HTTPS' : 'HTTP or HTTPS'}.`);
       }
     }
-    next[key] = key === 'telegramBotUsername' ? value.replace(/^@/, '') : value;
+    if (key === 'aviatorBots') {
+      let bots;
+      try { bots = JSON.parse(value); } catch { throw new Error('Invalid simulated player settings.'); }
+      next[key] = JSON.stringify(normalizeBots(bots));
+    } else next[key] = key === 'telegramBotUsername' ? value.replace(/^@/, '') : value;
   }
 
   if (next.minPlayers > next.cardCount) {
@@ -328,6 +335,7 @@ function createBingoServer(options = {}) {
   function applyRuntimeSettings(settings, { startup = false } = {}) {
     runtimeSettings = settings;
     crash.configure(settings.aviatorEnabled, settings.aviatorMinBet, settings.aviatorMaxBet);
+    crash.configureSimulations(JSON.parse(settings.aviatorBots));
     db.minDeposit = settings.minDeposit;
     db.minWithdraw = settings.minWithdraw;
     db.initialBalance = settings.initialBalance;
@@ -912,6 +920,21 @@ function createBingoServer(options = {}) {
       return res.json({ ok: true, aviator: crash.adminSnapshot() });
     } catch (error) {
       return res.status(400).json({ ok: false, reason: error.message || 'Could not save Aviator settings.' });
+    }
+  });
+
+  app.put('/api/admin/aviator/simulations', requireAdminWrite, async (req, res) => {
+    try {
+      const bots = normalizeBots(req.body?.bots);
+      const settings = normalizeRuntimeSettings({ aviatorBots: JSON.stringify(bots) }, runtimeSettings);
+      await crash.run(async () => {
+        await db.saveAppSettings(settings);
+        runtimeSettings = settings;
+        crash.configureSimulations(bots);
+      });
+      return res.json({ ok: true, aviator: crash.adminSnapshot() });
+    } catch (error) {
+      return res.status(400).json({ ok: false, reason: error.message || 'Could not save simulated players.' });
     }
   });
 

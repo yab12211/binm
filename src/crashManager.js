@@ -1,5 +1,6 @@
 const { randomBytes, randomUUID, createHash } = require('crypto');
 const { CrashWallet, MAX_MULTIPLIER, roundMoney } = require('./crashWallet');
+const { createSimulatedRound } = require('./aviatorSimulations');
 const hash = text => createHash('sha256').update(text).digest('hex');
 const CLIENT_SEED = 'skyline-demo';
 const timeFor = multiplier => 1000 * (Math.sqrt(.16**2 + .008*Math.log(multiplier))-.16)/.004;
@@ -23,7 +24,10 @@ class CrashManager {
     this.minBet=1;
     this.maxBet=100;
     this.roundSummaries=[];
+    this.simulationConfig=[];
+    this.simulated=[];
   }
+  configureSimulations(bots) { this.simulationConfig=bots; }
   configure(enabled,minBet,maxBet) {
     this.bettingEnabled=enabled;
     this.minBet=minBet;
@@ -42,7 +46,8 @@ class CrashManager {
     const current=rows(this.bets,'Current'), next=rows(this.nextBets,'Next');
     return {id:this.id,nextId:this.nextId,phase:this.phase,start:this.start,serverNow:Date.now(),
       enabled:this.bettingEnabled,minBet:this.minBet,maxBet:this.maxBet,
-      current,next,rounds:this.roundSummaries,
+      current,next,rounds:this.roundSummaries,simulations:this.simulationConfig,
+      simulated:this.simulated.map(b=>({name:b.name,stake:b.stake,state:b.state,exit:b.exit})),
       totals:{current:current.length,queued:next.length,
         stake:roundMoney(current.reduce((s,b)=>s+b.stake,0)),
         paid:roundMoney(current.reduce((s,b)=>s+b.payout,0))}};
@@ -76,6 +81,7 @@ class CrashManager {
     // Bets reserved during the previous flight become this round's bets.
     this.bets=this.nextBets||new Map();
     this.nextBets=new Map();
+    this.simulated=createSimulatedRound(this.simulationConfig);
   }
   key(userId,slot) { return userId+':'+slot; }
   notify() {
@@ -97,6 +103,12 @@ class CrashManager {
   async advance(now) {
     if(this.phase==='waiting' && now>=this.start) this.phase='flying';
     if(this.phase==='flying') {
+      for(const b of this.simulated) {
+        if(b.state!=='live') continue;
+        if(b.target<this.crash && now>=this.start+timeFor(b.target)) {
+          b.state='won'; b.exit=b.target;
+        } else if(now>=this.end) b.state='lost';
+      }
       for(const bet of this.bets.values()) {
         if(bet.state!=='live') continue;
         if(bet.target && bet.target<this.crash && now>=this.start+timeFor(bet.target)) {
@@ -140,8 +152,9 @@ class CrashManager {
         const b=this.nextBets.get(this.key(userId,slot));
         return b?{slot,stake:b.stake,target:b.target,state:'queued'}:null;
       }),
-      feed:Array.from(this.bets.values()).map(b=>({name:b.name,stake:b.stake,state:b.state,
-        exit:b.exit||0,own:b.userId===userId})).reverse().slice(0,50)
+      feed:[...Array.from(this.bets.values()).map(b=>({name:b.name,stake:b.stake,state:b.state,
+        exit:b.exit||0,own:b.userId===userId})).reverse(),
+        ...this.simulated.map(b=>({name:b.name,stake:b.stake,state:b.state,exit:b.exit,simulated:true}))].slice(0,50)
     };
   }
   async action(user,request) {

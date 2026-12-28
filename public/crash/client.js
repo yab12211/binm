@@ -377,7 +377,7 @@
     $('feedList').replaceChildren();
     state.feed.forEach(b=>{
       const row=document.createElement('div');row.className='feed-row';
-      const name=document.createElement('span');name.textContent=b.own?'You':b.name;
+      const name=document.createElement('span');name.textContent=b.simulated?b.name+' · ':b.own?'You':b.name;
       const stake=document.createElement('span');stake.textContent=fmt(b.stake);
       const result=document.createElement('span');result.className=b.state==='won'?'low':b.state==='lost'?'high':'muted';
       result.textContent=b.state==='won'?mult(b.exit):b.state==='lost'?'Crashed':state.phase==='waiting'?'Queued':'Flying';

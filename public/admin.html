@@ -314,6 +314,28 @@
             </fieldset>
             <p id="aviatorSettingsStatus" class="admin-message" role="status"></p>
           </form>
+          <h3>Simulated players</h3>
+          <p class="subtitle">Virtual stakes and cashouts appear with a Simulated label. Changes apply next round. No wallet balances are used.</p>
+          <form id="simulationForm" class="balance-form">
+            <fieldset id="simulationFields">
+              <legend id="simulationLegend">Create simulated player</legend>
+              <div class="settings-grid">
+                <label>Display name<input name="name" minlength="2" maxlength="24" required /></label>
+                <label>Minimum stake (virtual)<input name="minStake" type="number" min=".01" max="100000" step=".01" value="5" required /></label>
+                <label>Maximum stake (virtual)<input name="maxStake" type="number" min=".01" max="100000" step=".01" value="50" required /></label>
+                <label>Minimum cashout (x)<input name="minExit" type="number" min="1.01" max="1000" step=".01" value="1.2" required /></label>
+                <label>Maximum cashout (x)<input name="maxExit" type="number" min="1.01" max="1000" step=".01" value="5" required /></label>
+                <label>Enabled<input name="enabled" type="checkbox" checked /></label>
+              </div>
+              <button class="btn btn-gold" type="submit">Save player</button>
+              <button id="cancelSimulationEdit" class="btn btn-ghost" type="button" hidden>Cancel edit</button>
+            </fieldset>
+          </form>
+          <p id="simulationStatus" class="admin-message" role="status"></p>
+          <div class="table-scroll"><table class="tx-table">
+            <thead><tr><th>Player</th><th>Stake range</th><th>Cashout range</th><th>Enabled</th><th>Actions</th></tr></thead>
+            <tbody id="simulationsBody"></tbody>
+          </table></div>
           <h3>Current and next bets</h3>
           <div class="table-scroll"><table class="tx-table">
             <thead><tr><th>Round</th><th>Player</th><th>Slot</th><th>Stake</th><th>Auto cash out</th><th>Status</th><th>Paid</th></tr></thead>
@@ -494,6 +516,6 @@
       </section>
     </section>
   </main>
-  <script src="/admin.js?v=20261218" defer></script>
+  <script src="/admin.js?v=20261228" defer></script>
 </body>
 </html>

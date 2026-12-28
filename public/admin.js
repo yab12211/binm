@@ -12,6 +12,7 @@
   let userSearchTimer = null;
   let refreshTimer = null;
   let aviatorSettingsDirty = false;
+  let simulationBots = [], simulationKey = '', editingSimulation = null, savingSimulation = false;
 
   function showMessage(element, message = '') {
     element.textContent = message;
@@ -90,6 +91,7 @@
     $('accountTransferFields').disabled = !writable;
     $('botCreateFields').disabled = !writable;
     $('aviatorSettingsFields').disabled = !writable;
+    $('simulationFields').disabled = !writable;
     $('saveAviatorSettings').classList.toggle('hidden', !writable);
     $('createBotBtn').classList.toggle('hidden', !writable);
     $('saveAccountNumbersBtn').classList.toggle('hidden', !writable);
@@ -413,6 +415,7 @@
 
   function renderAviator(data) {
     const a = data.aviator;
+    renderSimulations(a.simulations || []);
     $('aviatorRound').textContent = a.id ? a.id.slice(0, 8) : '—';
     $('aviatorPhase').textContent = a.phase || '—';
     $('aviatorCurrent').textContent = a.totals.current;
@@ -467,6 +470,71 @@
       transactions.appendChild(row);
     }
   }
+
+  function renderSimulations(bots) {
+    const key = JSON.stringify(bots) + ':' + Boolean(admin && ['read-write', 'super-admin'].includes(admin.role));
+    if (key === simulationKey) return;
+    simulationKey = key;
+    simulationBots = bots;
+    const body = $('simulationsBody');
+    body.replaceChildren();
+    if (!bots.length) { emptyRow(body, 5, 'No simulated players.'); return; }
+    const writable = admin && ['read-write', 'super-admin'].includes(admin.role);
+    for (const bot of bots) {
+      const row = document.createElement('tr');
+      cell(row, bot.name);
+      cell(row, bot.minStake + ' – ' + bot.maxStake);
+      cell(row, bot.minExit + 'x – ' + bot.maxExit + 'x');
+      cell(row, bot.enabled ? 'Yes' : 'No');
+      const actions = document.createElement('td');
+      for (const [label, handler] of [
+        ['Edit', () => editSimulation(bot)],
+        [bot.enabled ? 'Disable' : 'Enable', () => saveSimulations(simulationBots.map(b => b.id === bot.id ? {...b, enabled:!b.enabled} : b))],
+        ['Delete', () => { if (window.confirm('Delete this simulated player?')) saveSimulations(simulationBots.filter(b => b.id !== bot.id)); }]
+      ]) {
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = 'btn btn-ghost'; button.textContent = label;
+        button.disabled = !writable; button.onclick = handler; actions.append(button);
+      }
+      row.append(actions); body.append(row);
+    }
+  }
+  function editSimulation(bot) {
+    editingSimulation = bot.id;
+    const fields = $('simulationForm').elements;
+    for (const key of ['name', 'minStake', 'maxStake', 'minExit', 'maxExit']) fields[key].value = bot[key];
+    fields.enabled.checked = bot.enabled;
+    $('simulationLegend').textContent = 'Edit simulated player';
+    $('cancelSimulationEdit').hidden = false;
+    fields.name.focus();
+  }
+  function resetSimulation() {
+    editingSimulation = null;
+    $('simulationForm').reset();
+    $('simulationLegend').textContent = 'Create simulated player';
+    $('cancelSimulationEdit').hidden = true;
+  }
+  async function saveSimulations(bots) {
+    if (savingSimulation) return;
+    savingSimulation = true;
+    const status = $('simulationStatus');
+    try {
+      const data = await api('/api/admin/aviator/simulations', {method:'PUT', body:{bots}});
+      renderAviator(data);
+      resetSimulation();
+      showMessage(status, 'Simulated players saved. Changes apply next round.');
+    } catch (error) { showMessage(status, error.message); }
+    finally { savingSimulation = false; }
+  }
+  $('cancelSimulationEdit').onclick = resetSimulation;
+  $('simulationForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const f = event.currentTarget.elements;
+    const bot = {name:f.name.value.trim(), enabled:f.enabled.checked};
+    for (const key of ['minStake', 'maxStake', 'minExit', 'maxExit']) bot[key] = Number(f[key].value);
+    if (editingSimulation) bot.id = editingSimulation;
+    saveSimulations(editingSimulation ? simulationBots.map(b => b.id === editingSimulation ? bot : b) : [...simulationBots, bot]);
+  });
 
   async function loadAviator() {
     renderAviator(await api('/api/admin/aviator'));
