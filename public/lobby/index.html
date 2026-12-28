@@ -1,14 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0b0e17">
+  <meta name="theme-color" content="#081810">
+  <script>
+    try {
+      const theme = localStorage.getItem('bingo-theme');
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
   <title>Skyline House · Game Lobby</title>
   <link rel="preload" as="image" href="/lobby/art/featured.svg">
   <link rel="stylesheet" href="/lobby/lobby.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/lobby/lobby.js"></script>
+  <script defer src="/lobby/theme.js"></script>
   <script defer src="/lobby/wallet.js"></script>
 </head>
 <body>
@@ -22,6 +29,8 @@
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3v3a4 4 0 0 0 5 4m9-7h4v3a4 4 0 0 1-5 4m-4 2v5m-5 2h10"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15a8.5 8.5 0 0 1-11-11 8.5 8.5 0 1 0 11 11Z"/></symbol>
   </svg>
   <div id="gate" class="gate" role="status">
     <div class="gate-card"><div class="brand-mark">S</div><h1 id="gateTitle">Opening Skyline</h1>
@@ -49,6 +58,9 @@
           <button class="withdraw" data-wallet="withdraw">Withdraw</button>
         </div>
         <div class="profile-bar">
+          <button class="menu-button theme-button" id="lobbyThemeToggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+            <svg class="icon" aria-hidden="true"><use id="lobbyThemeIcon" href="#i-sun"/></svg>
+          </button>
           <div class="avatar" id="avatar"><span id="initials">S</span><img id="avatarImage" alt="" hidden></div>
           <div class="profile-name"><strong id="username">Player</strong><small>Telegram account</small></div>
           <button class="menu-button" id="menuButton" aria-label="Open menu" aria-expanded="false">
@@ -110,6 +122,12 @@
       <button id="walletClose" class="wallet-close" aria-label="Close wallet">×</button>
     </div>
     <div id="walletLoading" class="wallet-message" role="status">Loading wallet…</div>
+    <section id="depositProcessing" class="wallet-result" role="status" hidden>
+      <div class="wallet-processing-spinner" aria-hidden="true"></div>
+      <h3>Deposit processing</h3>
+      <p>Your deposit can take up to 3 minutes to process. You can return to the lobby while we verify it.</p>
+      <button id="depositProcessingOk" class="wallet-primary" type="button">OK</button>
+    </section>
     <section id="walletOverview" hidden>
       <p class="wallet-available">Available cash <strong id="overviewBalance">—</strong></p>
       <div class="wallet-choice"><button class="wallet-primary" data-wallet="deposit">Deposit</button>
@@ -126,7 +144,7 @@
       <p id="lobbyDepositInstructions" class="wallet-hint"></p>
       <label>Transaction number (optional)<input id="depositTransaction" name="transactionNumber" maxlength="128"></label>
       <label>Receipt screenshot (optional)<input id="depositScreenshot" name="screenshot" type="file" accept="image/*"></label>
-      <p class="wallet-hint">Provide a transaction number or receipt screenshot.</p>
+      <p class="wallet-hint">Provide a transaction number or receipt screenshot. Processing can take up to 3 minutes.</p>
       <button class="wallet-primary" type="submit">Submit deposit</button>
     </form>
     <form id="withdrawForm" class="wallet-form" hidden>

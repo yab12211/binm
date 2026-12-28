@@ -168,6 +168,8 @@ dialog::backdrop{background:#050911bb;backdrop-filter:blur(3px)}
 .wallet-review dt{color:var(--muted);flex:none}.wallet-review dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .wallet-error{margin-top:12px;padding:10px;border:1px solid #8a4150;border-radius:9px;background:#3b202b;color:#ffb8c6;font-size:13px}
 .wallet-result{text-align:center;padding:10px 0}
+.wallet-processing-spinner{width:38px;height:38px;margin:8px auto 16px;border:3px solid #34516a;border-top-color:#50dfff;border-radius:50%;animation:wallet-spin .9s linear infinite}
+@keyframes wallet-spin{to{transform:rotate(360deg)}}
 .result-ring{width:60px;height:60px;margin:0 auto 14px;display:grid;place-items:center;border:2px solid #50dfff;border-radius:50%;background:#163343;color:var(--accent);font-size:28px;box-shadow:0 0 24px #50dfff44;animation:wallet-pop .35s ease-out}
 .wallet-result h3{margin:0 0 6px;font-size:23px}.wallet-result p{color:var(--muted);overflow-wrap:anywhere}
 .wallet-result button{margin-top:16px;width:100%}
@@ -179,4 +181,74 @@ dialog::backdrop{background:#050911bb;backdrop-filter:blur(3px)}
   .wallet-bar{gap:4px}.withdraw,.deposit{padding:7px 9px;font-size:12px;min-height:34px}
   .balance-link{gap:5px;padding:2px 3px}.balance-link em{font-size:9px}
   .wallet-dialog{width:100%;max-width:none;max-height:92dvh;margin:auto auto 0;border-radius:20px 20px 0 0;padding:18px 15px max(18px,env(safe-area-inset-bottom))}
+}
+
+/* The lobby and Bingo share the same green, gold and cream palette. */
+:root{
+  color-scheme:dark;
+  --bg:#080f0c;--surface:#12231b;--surface2:#1b3025;--line:#394c3d;
+  --text:#f5f3e9;--muted:#b3baab;--accent:#f2d675;--accent2:#d6b85a;
+  --gold:#f2d675;--purple:#8e709e;--tg-tint:#193527;
+  --panel:#14251c;--panel-raised:#1d3126;--input:#0c1912;
+  --edge:#536047;--ink:#271d07;--header:#0c1d14;
+}
+html[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f2f0e9;--surface:#fffefa;--surface2:#f3eedf;--line:#d8cdb2;
+  --text:#24241f;--muted:#665e4d;--accent:#806221;--accent2:#92752d;
+  --gold:#806221;--purple:#765483;--tg-tint:#f7e8bd;
+  --panel:#fffefa;--panel-raised:#f3eedf;--input:#fffdf7;
+  --edge:#b5a57e;--ink:#fffdf5;--header:#fffdfa;
+}
+.site-header{background:var(--header);border-color:var(--edge)}
+.brand b,.balance-link small,.profile-name small{color:var(--muted)}
+.brand-mark #brandGrad stop:first-child{stop-color:#fff4bc}
+.brand-mark #brandGrad stop:nth-child(2){stop-color:#d6b85a}
+.brand-mark #brandGrad stop:last-child{stop-color:#806221}
+.wallet-bar,.menu-button,.menu,.menu button:hover,.menu a:hover,
+#retry,#closeDialog,.empty button,.wallet-close,.search,.win-card,
+.wallet-review div,.amount-shortcuts button,.wallet-secondary,.withdraw{
+  background:var(--panel-raised);border-color:var(--line);color:var(--text);
+}
+.menu,.menu-button,.wallet-bar{border-color:var(--edge)}
+.theme-button{flex:none}
+.primary,.deposit,.wallet-primary{
+  background:linear-gradient(115deg,#f4dda0,#d6b85a);color:#2b210c;
+  box-shadow:0 4px 16px #92752d33;
+}
+.featured{background:linear-gradient(110deg,#10271b,#193626);border-color:var(--edge)}
+.hero-copy,.hero-index{color:#fff4d1}
+.hero-copy p{color:#ded6bf}
+.eyebrow{background:#193626bb;border-color:#92752d;color:#f2d675}
+.kicker,.category,.subtext,.empty p,.empty-row{color:var(--muted)}
+.category[aria-pressed=true]{color:var(--accent)}
+.category[aria-pressed=true]::after{box-shadow:0 0 10px #d6b85a66}
+.search,.wallet-form input:not([type=radio]),.wallet-form select{background:var(--input);border-color:var(--line);color:var(--text)}
+.cover,.empty,.empty-row,.win-card,.wallet-history-row{border-color:var(--line)}
+.empty,.empty-row{background:var(--surface)}
+.game-card:hover .cover,.search:focus-within{border-color:var(--accent)}
+.play-overlay span,.gate-card .brand-mark{background:#e4c674;color:#302308}
+.gate-card,dialog,.wallet-dialog{
+  background:var(--panel);color:var(--text);border-color:var(--line);
+}
+.wallet-kicker,.wallet-available strong,.wallet-history-row strong,#dialogBody a{color:var(--accent)}
+.wallet-form>label,#dialogBody,.wallet-available{color:var(--text)}
+.wallet-available{background:var(--panel-raised);border-color:var(--line)}
+.wallet-form input:focus,.wallet-form select:focus{outline-color:var(--accent);border-color:var(--accent)}
+.wallet-processing-spinner{border-color:var(--line);border-top-color:var(--accent)}
+.result-ring{background:var(--panel-raised);border-color:var(--accent);color:var(--accent)}
+.withdraw:hover,.wallet-secondary:hover{background:var(--surface)}
+html[data-theme="light"] .featured{
+  background:linear-gradient(110deg,#fffdfa,#f4edda 48%,#dfd1aa);
+}
+html[data-theme="light"] .hero-copy,html[data-theme="light"] .hero-copy p{
+  color:#302817;text-shadow:0 1px 8px #fff9;
+}
+html[data-theme="light"] .hero-copy{background:linear-gradient(90deg,#fffdfa 5%,#f4eddaee 65%,transparent)}
+html[data-theme="light"] .hero-index{color:#fff4d1}
+html[data-theme="light"] .eyebrow{background:#f3e6bd;color:#654a14}
+html[data-theme="light"] .hero-art{opacity:.88}
+@media(max-width:700px){
+  .profile-bar{gap:6px}
+  html[data-theme="light"] .hero-copy{background:linear-gradient(90deg,#fffdfa 5%,#f4eddaf5 74%,#f4edda44)}
 }

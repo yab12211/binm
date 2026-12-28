@@ -20,7 +20,6 @@
   document.fonts?.load('20px "Material Symbols Outlined"','volume_off').then(faces=>{
     if(faces.length) document.documentElement.classList.add('material-ready');
   }).catch(()=>{});
-  document.querySelector('.back-bingo').prepend(makeIcon('home','⌂'));
   document.querySelector('.audio-options summary').replaceChildren(makeIcon('tune','⋯'));
   $('fairOpen').replaceChildren(makeIcon('verified','◇'),document.createTextNode('Fairness'));
   let token=sessionStorage.getItem('bingo_auth_token')||'', state=null, user=null;
@@ -368,8 +367,13 @@
       const bet=state.slots[i];
       if(bet?.state!=='live' || pending.has(i)) return;
       const payout=Math.floor(Math.round(bet.stake*100)*Math.round(shown*100)/100)/100;
-      const label='Cash Out · '+fmt(payout)+' ETB';
-      if(c.action.textContent!==label) c.action.textContent=label;
+      const amount=fmt(payout)+' ETB';
+      if(c.action.dataset.cashAmount!==amount || !c.action.querySelector('.action-amount')) {
+        const title=document.createElement('span');title.className='action-title';title.textContent='Cash Out';
+        const value=document.createElement('span');value.className='action-amount';value.textContent=amount;
+        c.action.replaceChildren(title,value);
+        c.action.dataset.cashAmount=amount;
+      }
     });
   }
   function renderFeed() {

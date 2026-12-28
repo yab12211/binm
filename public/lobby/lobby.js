@@ -34,12 +34,7 @@
   if(!categories.includes(selected)) selected='All Games';
   const web=window.Telegram?.WebApp;
   function applyTheme() {
-    const theme=web?.themeParams || {};
-    const valid=c=>typeof c==='string' && /^#[\da-f]{6}$/i.test(c);
-    const dark=c=>valid(c) && (parseInt(c.slice(1,3),16)*.299+parseInt(c.slice(3,5),16)*.587+parseInt(c.slice(5,7),16)*.114)<90;
     const root=document.documentElement;
-    if(dark(theme.secondary_bg_color)) root.style.setProperty('--tg-tint',theme.secondary_bg_color);
-    if(valid(theme.button_color)) root.style.setProperty('--accent','color-mix(in srgb, '+theme.button_color+' 35%, #50dfff)');
     root.classList.toggle('reduce-motion',Boolean(read('skyline.reduceMotion',false)));
   }
   applyTheme();
@@ -92,6 +87,7 @@
       if(!Array.isArray(recent)) recent=[];
       updateAccount(data);renderCategories();renderGames();renderRecent();
       $('gate').hidden=true;$('lobby').hidden=false;
+      window.dispatchEvent(new Event('lobby:ready'));
     } catch(error) {
       await loadConfig();
       showGate('Unable to open lobby',error.message || 'Check your connection and try again.',!web?.initData);

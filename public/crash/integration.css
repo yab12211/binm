@@ -142,6 +142,41 @@ main{max-width:1120px;padding:8px 12px 16px}
   .action,.next-action{transition:none}
 }
 
+/* Keep header controls centered and use the same type scale for every bet action. */
+.top-actions .icon,.top-actions .back-bingo,.audio-options summary{
+  display:grid;place-items:center;flex:none;
+  width:38px;height:38px;padding:0;border:1px solid #414145;
+  border-radius:50%;background:#303033;color:#e7e7ea;line-height:1;
+}
+.top-actions .icon .g-icon,.top-actions .icon .g-fallback{line-height:1}
+.top-actions .icon .g-icon{font-size:21px}
+.top-actions .audio-icon,.back-bingo svg{display:block;width:19px;height:19px}
+.material-ready .top-actions .g-fallback{display:none}
+.back-bingo svg{fill:currentColor}
+.top-actions .icon.active{color:#fff;background:#444449;border-color:#66666d}
+.top-actions .back-bingo:hover,.audio-options summary:hover{background:#414146;color:#fff}
+.top-actions .back-bingo:focus-visible,.top-actions .icon:focus-visible,
+.audio-options summary:focus-visible,.action:focus-visible,.next-action:focus-visible{
+  outline:2px solid #fff;outline-offset:2px;
+}
+.action,.next-action{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  min-height:46px;padding:8px 10px;
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:clamp(14px,1.5vw,17px);font-weight:750;line-height:1.15;
+  letter-spacing:.005em;text-align:center;font-variant-numeric:tabular-nums;
+}
+.action[hidden],.next-action[hidden]{display:none}
+.action-title{font-weight:750}
+.action-amount{font-size:.86em;font-weight:700;white-space:nowrap;opacity:.94}
+.action.cash{flex-wrap:wrap;gap:2px 7px}
+@media(max-width:520px){
+  .top-actions .icon,.top-actions .back-bingo,.audio-options summary{width:34px;height:34px}
+  .action,.next-action{min-height:44px;padding:6px 5px;font-size:15px}
+  .action.cash{flex-direction:column;flex-wrap:nowrap;gap:1px}
+  .action-amount{font-size:12px}
+}
+
 .g-icon{display:none;font-family:"Material Symbols Outlined";font-weight:400;font-style:normal;
   font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;
   word-wrap:normal;direction:ltr;font-feature-settings:"liga";-webkit-font-smoothing:antialiased}
@@ -154,3 +189,28 @@ main{max-width:1120px;padding:8px 12px 16px}
 .control-icon{display:inline-flex;align-items:center;justify-content:center;line-height:1}
 .stake-stepper button,.target-stepper button{display:flex}
 .bet-options summary::before{content:none!important}
+
+#music[aria-pressed=true] .music-slash{display:none}
+.top-actions{min-width:0}
+.top-actions .wallet{white-space:nowrap;font-variant-numeric:tabular-nums}
+.top-actions .icon,.top-actions .back-bingo,.audio-options summary{box-sizing:border-box}
+.top-actions .icon .g-icon{width:21px;height:21px;text-align:center;overflow:hidden}
+.top-actions .icon.active{color:#ff8195;border-color:#a94c60;background:#412832}
+.action,.next-action{border:0}
+.action:not(.cash):not(.cancel){color:#082715}
+.action.cash,.action.cash:hover:not(:disabled){color:#062617}
+.action-amount{font-variant-numeric:tabular-nums}
+#toast{top:58px;bottom:auto;z-index:8;transform:translate(-50%,-8px)}
+#toast.show{transform:translate(-50%,0)}
+@media(max-width:360px){
+  .topbar{padding:4px 5px}
+  .aviator-logo{font-size:22px}
+  .top-actions{gap:3px}
+  .top-actions .icon,.top-actions .back-bingo,.audio-options summary{width:30px;height:30px}
+  .top-actions .wallet{padding:4px 5px}
+  .bet-card{padding:5px}
+  .stake-stepper{grid-template-columns:24px minmax(0,1fr) 24px}
+}
+@media(prefers-reduced-motion:reduce){
+  #toast,.action,.next-action{transition:none}
+}

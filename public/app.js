@@ -156,6 +156,11 @@
   function applyTheme(theme) {
     const selectedTheme = theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = selectedTheme;
+    const chromeColor = selectedTheme === 'dark' ? '#081810' : '#f2f0e9';
+    try {
+      window.Telegram?.WebApp?.setHeaderColor?.(chromeColor);
+      window.Telegram?.WebApp?.setBackgroundColor?.(chromeColor);
+    } catch {}
     try {
       window.localStorage.setItem('bingo-theme', selectedTheme);
     } catch {}
@@ -172,6 +177,9 @@
   }
 
   applyTheme(document.documentElement.dataset.theme || 'dark');
+  window.addEventListener('storage', event => {
+    if (event.key === 'bingo-theme') applyTheme(event.newValue);
+  });
   updateLanguageControl();
 
   function speakAmharic(amharicText, phoneticText) {

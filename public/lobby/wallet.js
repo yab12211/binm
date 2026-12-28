@@ -2,9 +2,10 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const dialog = $('walletDialog');
-  const views = ['walletLoading', 'walletOverview', 'depositForm', 'withdrawForm', 'withdrawReview', 'walletResult'];
+  const views = ['walletLoading', 'walletOverview', 'depositForm', 'depositProcessing', 'withdrawForm', 'withdrawReview', 'walletResult'];
   const titles = {overview:'Wallet', deposit:'Deposit', withdraw:'Withdraw', review:'Review withdrawal', result:'Request status'};
   let config = {}, balance = 0, generation = 0, busy = false, draft = null, closeTimer;
+  let depositPending = false, depositOutcome = null;
   const money = value => Number(value).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ETB';
   const token = () => { try { return sessionStorage.getItem('bingo_auth_token') || ''; } catch { return ''; } };
   async function request(url, body) {
@@ -28,7 +29,7 @@
   function show(view) {
     clearTimeout(closeTimer);
     const ids = {overview:'walletOverview', deposit:'depositForm', withdraw:'withdrawForm',
-      review:'withdrawReview', result:'walletResult', loading:'walletLoading'};
+      review:'withdrawReview', result:'walletResult', loading:'walletLoading', processing:'depositProcessing'};
     views.forEach(id => { $(id).hidden = id !== ids[view]; });
     $('walletTitle').textContent = titles[view] || 'Wallet';
     error();
@@ -66,11 +67,22 @@
     show(view);
     if (view === 'overview') history(ticket);
     if (view === 'deposit') {
+      if (depositPending) {
+        show('processing');
+        $('walletTitle').textContent = 'Deposit';
+        return;
+      }
       $('depositForm').reset();
       $('depositAmount').min = String(Math.max(.01, Number(config.minDeposit) || .01));
       $('depositAmount').max = '100000';
       $('lobbyDepositInstructions').textContent = String(config.depositInstructions || '').trim() ||
         'Deposit instructions are unavailable. Contact support before sending a payment.';
+      if (depositOutcome) {
+        const outcome = depositOutcome;
+        depositOutcome = null;
+        if (outcome.ok) result('Your deposit was validated and added to your balance.', 'Deposit validated');
+        else submitError(outcome.error);
+      }
     }
     if (view === 'withdraw') {
       $('withdrawForm').reset();
@@ -102,6 +114,13 @@
     if (busy) return;
     dialog.close();
   }
+  window.addEventListener('lobby:ready', () => {
+    const url = new URL(location.href);
+    if (url.searchParams.get('wallet') !== 'overview') return;
+    url.searchParams.delete('wallet');
+    window.history.replaceState(null, '', url);
+    open('overview');
+  });
   dialog.addEventListener('close', () => { ++generation; clearTimeout(closeTimer); draft = null; });
   dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
   $('walletClose').onclick = close;
@@ -130,13 +149,14 @@
     $('catalog').scrollIntoView({behavior:document.documentElement.classList.contains('reduce-motion') ? 'auto' : 'smooth', block:'start'});
   }
   $('walletDone').onclick = returnToLobby;
+  $('depositProcessingOk').onclick = returnToLobby;
   function submitError(err) {
     error(err.responseReceived ? err.message :
       'The outcome could not be confirmed. Check recent transactions before submitting again.');
   }
   $('depositForm').addEventListener('submit', async event => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || depositPending) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     data.set('amount', $('depositAmount').value);
@@ -149,19 +169,25 @@
     }
     if (!file) data.delete('screenshot');
     const button = form.querySelector('[type=submit]');
-    setBusy(true, button);
-    show('loading');
+    depositPending = true;
+    depositOutcome = null;
+    button.disabled = true;
+    show('processing');
     $('walletTitle').textContent = 'Deposit';
     $('walletLoading').textContent = 'Validating deposit…';
     try {
       const response = await request('/api/deposit', data);
       updateBalance(response.balance);
       form.reset();
-      result('Your deposit was validated and added to your balance.', 'Deposit validated');
+      if (dialog.open && !$('depositProcessing').hidden) {
+        result('Your deposit was validated and added to your balance.', 'Deposit validated');
+      } else depositOutcome = {ok:true};
     } catch (err) {
-      show('deposit');
-      submitError(err);
-    } finally { setBusy(false, button); }
+      if (dialog.open && !$('depositProcessing').hidden) {
+        show('deposit');
+        submitError(err);
+      } else depositOutcome = {ok:false, error:err};
+    } finally { depositPending = false; button.disabled = false; }
   });
   $('withdrawForm').addEventListener('submit', event => {
     event.preventDefault();
