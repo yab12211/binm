@@ -36,3 +36,5 @@ Set `ACCOUNT_MODIFICATION_PASSWORD` in deployment secrets. Every account-number 
 When the bot wins, its prize is added to the persistent house bot balance, while the round's house cut remains in the regular house balance. Both balances are shown in the admin dashboard.
 
 Database credentials, admin credentials, Telegram bot tokens, and deposit verification/account credentials remain deployment-only and are not exposed in the admin settings API.
+See [Aviator integration](./AVIATOR.md) for the shared wallet, Telegram launch buttons, and runtime requirements.
+

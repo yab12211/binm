@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d19">
+  <title>Aviator · Skyline Crash</title>
+  <link rel="stylesheet" href="/crash/style.css">
+  <link rel="stylesheet" href="/crash/integration.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script defer src="/crash/fair.js"></script>
+  <script defer src="/crash/client.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="mark">✈</span><span>SKYLINE <b>CRASH</b></span></div>
+    <div class="top-actions">
+      <a class="wallet" href="/?view=wallet"><small>Cash</small><strong id="balance">—</strong><span>ETB</span></a>
+      <button id="mute" class="icon" aria-label="Toggle sound">♩</button>
+    </div>
+  </header>
+  <main>
+    <nav class="game-nav"><a href="/">Bingo</a><span aria-current="page">Aviator</span><a href="/?view=wallet">Wallet</a></nav>
+    <p id="connection" role="status">Connecting to Telegram…</p>
+    <section class="arena" aria-label="Live flight">
+      <canvas id="flight" aria-hidden="true"></canvas>
+      <div class="arena-top"><span class="status" id="status">Connecting</span><button id="fairOpen" class="fair-button">◇ Fairness</button></div>
+      <div class="readout"><div id="multiplier">1.00x</div><div id="phaseText">Waiting for server</div></div>
+      <div class="arena-bottom"><span>● LIVE FLIGHT</span><span id="roundId">ROUND</span></div>
+    </section>
+    <section class="history"><span class="history-label">Recent</span><div id="historyList"></div></section>
+    <section class="session" aria-label="Session statistics">
+      <div id="streakCard"><small>Cash out streak</small><strong id="streak">0 rounds</strong></div>
+      <div><small>Personal best</small><strong id="best">—</strong></div>
+      <div><small>Current multiplier</small><strong id="hot">1.00x</strong></div>
+      <div><small>Top cash out</small><strong id="topCash">—</strong></div>
+    </section>
+    <section class="dashboard">
+      <div><div id="bets" class="bets"></div><p class="session-note">Bets use cash balance only. Minimum 1 ETB, maximum 100 ETB per slot.</p></div>
+      <aside class="feed"><div class="feed-heading"><h2>Live activity</h2><span class="live-dot">● Live</span></div>
+        <div class="feed-columns"><span>Player</span><span>Bet</span><span>Result</span></div><div id="feedList"></div>
+      </aside>
+    </section>
+    <footer>Shared Bingo wallet · Space cashes out active bets</footer>
+  </main>
+  <dialog id="fairDialog"><form method="dialog"><div class="dialog-head"><h2>Round fairness</h2><button class="close" aria-label="Close">×</button></div></form>
+    <p>The server publishes a SHA-256 seed commitment before betting closes. After the crash it reveals the seed. The first 52 bits of SHA-256(seed + ":" + client seed) determine the result.</p>
+    <label>Current commitment<code id="commitment">—</code></label>
+    <label>Last round seed<code id="reveal">—</code></label>
+    <label>Last commitment<code id="lastCommitment">—</code></label>
+    <label>Result<code id="verification">—</code></label>
+    <button id="verify">Verify last round</button><p id="verifyResult" role="status"></p>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <div id="celebration" aria-hidden="true" hidden><canvas id="confetti"></canvas><div><small>MEGA WIN</small><strong id="megaAmount"></strong></div></div>
+</body>
+</html>

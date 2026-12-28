@@ -292,8 +292,7 @@ class TelegramBingoBot {
     if (!user) {
       rows.push([{ text: '📝 Register' }]);
     } else {
-      // Normal keyboard button. The handler below sends the Web App button.
-      rows.push([{ text: '🎮 Play' }]);
+      rows.push([{ text: '🎮 Play Bingo' }, { text: '✈️ Play Aviator' }]);
     }
 
     rows.push([{ text: '💰 Deposit' }, { text: '💸 Withdraw' }]);
@@ -309,6 +308,19 @@ class TelegramBingoBot {
       resize_keyboard: true,
       is_persistent: true
     });
+    if (user && this.webAppUrl.startsWith('https://')) {
+      const crashUrl = new URL(this.webAppUrl);
+      crashUrl.pathname = crashUrl.pathname.replace(/\/$/, '') + '/crash/';
+      crashUrl.search = '';
+      crashUrl.hash = '';
+      // Inline Web App buttons provide Telegram initData for the existing session flow.
+      await this.sendMessage(chatId, 'Open a game', {
+        inline_keyboard: [[
+          { text: '🎮 Bingo', web_app: { url: this.webAppUrl } },
+          { text: '✈️ Aviator', web_app: { url: crashUrl.toString() } }
+        ]]
+      });
+    }
   }
 
 
@@ -519,7 +531,7 @@ class TelegramBingoBot {
       if (startMatch?.[1] && !user) this.pendingReferralCodes.set(tgId, startMatch[1]);
       else this.pendingReferralCodes.delete(tgId);
       const welcome = user
-        ? `Welcome back, <b>${user.username}</b>!\nCash: <b>${user.balance.toFixed(2)} ETB</b> | Bonus: <b>${user.bonusBalance.toFixed(2)} ETB</b>\nTap <b>🎮 Play</b> to launch Bingo!`
+        ? `Welcome back, <b>${user.username}</b>!\nCash: <b>${user.balance.toFixed(2)} ETB</b> | Bonus: <b>${user.bonusBalance.toFixed(2)} ETB</b>\nChoose Bingo or Aviator to play.`
         : `Welcome to <b>${escapeHtml(this.appName)}</b>!\nTap <b>📝 Register</b> to share your phone number and get your welcome bonus.`;
       await this.showMainMenu(chatId, tgId, welcome);
       return;
@@ -589,7 +601,7 @@ class TelegramBingoBot {
       const note = res.alreadyRegistered
         ? `You are already registered as <b>${u.username}</b>!`
         : `✅ Registration complete!\nUsername: <b>${u.username}</b>\nPhone: <b>${u.phoneNumber}</b>\nBonus: <b>${u.bonusBalance.toFixed(2)} ETB</b>`;
-      await this.showMainMenu(chatId, tgId, `${note}\n\nTap <b>🎮 Play</b> to enter the arena!`);
+      await this.showMainMenu(chatId, tgId, `${note}\n\nChoose Bingo or Aviator to play.`);
       return;
     }
 
@@ -609,7 +621,7 @@ class TelegramBingoBot {
 
     
     
-if (text === '🎮 Play') {
+if (['🎮 Play','🎮 Play Bingo','✈️ Play Aviator'].includes(text)) {
   const user = await this.db.getUserByTelegramId(tgId);
 
   if (!user) {
@@ -631,7 +643,12 @@ if (text === '🎮 Play') {
     return;
   }
 
-  console.log('Launching Telegram Mini App:', this.webAppUrl);
+  const isCrash = text === '✈️ Play Aviator';
+  const crashUrl = new URL(this.webAppUrl);
+  crashUrl.pathname = crashUrl.pathname.replace(/\/$/, '') + '/crash/';
+  crashUrl.search = '';
+  crashUrl.hash = '';
+  const launchUrl = isCrash ? crashUrl.toString() : this.webAppUrl;
 
   await this.sendMessage(
     chatId,
@@ -640,9 +657,9 @@ if (text === '🎮 Play') {
       inline_keyboard: [
         [
           {
-            text: '🎮 Play Bingo',
+            text: isCrash ? '✈️ Open Aviator' : '🎮 Play Bingo',
             web_app: {
-              url: this.webAppUrl
+              url: launchUrl
             }
           }
         ]

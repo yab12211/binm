@@ -8,6 +8,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 const { createDatabaseFromEnv } = require('./src/createDb');
 const { validateDeposit } = require('./src/depositValidator');
 const { GameManager } = require('./src/gameManager');
+const { CrashManager } = require('./src/crashManager');
 const { TelegramBingoBot, verifyTelegramWebAppInitData } = require('./src/telegramBot');
 
 const envPath = path.join(__dirname, '.env');
@@ -186,6 +187,7 @@ function createBingoServer(options = {}) {
   });
 
   const app = express();
+  const crash = new CrashManager(db, () => broadcastState('BALANCE_UPDATED'));
   app.use(express.json({ limit: '1mb' }));
   app.get('/admin', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
   app.get('/admin/login', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
@@ -833,6 +835,34 @@ function createBingoServer(options = {}) {
     return res.json(result);
   });
 
+  // Both games use the existing Telegram session and account wallet.
+  app.get('/api/crash/state', async (req, res) => {
+    try {
+      const user = await db.getUserByToken(extractToken(req));
+      if (!user) return res.status(401).json({ ok: false, reason: 'Please open the game from Telegram.' });
+      const state = await crash.run(async () => {
+        await crash.advance(Date.now());
+        return crash.snapshot(user.id);
+      });
+      const fresh = await db.getUserByToken(extractToken(req));
+      return res.json({ ok: true, state, user: db.sanitizeUser(fresh) });
+    } catch (error) {
+      return res.status(500).json({ ok: false, reason: 'Could not load flight state.' });
+    }
+  });
+
+  app.post('/api/crash/action', async (req, res) => {
+    try {
+      const user = await db.getUserByToken(extractToken(req));
+      if (!user) return res.status(401).json({ ok: false, reason: 'Please open the game from Telegram.' });
+      const state = await crash.action(user, req.body || {});
+      const fresh = await db.getUserByToken(extractToken(req));
+      return res.json({ ok: true, state, user: db.sanitizeUser(fresh) });
+    } catch (error) {
+      return res.status(400).json({ ok: false, reason: error.message || 'Action failed.' });
+    }
+  });
+
   app.get('/api/me', async (req, res) => {
     const user = await db.getUserByToken(extractToken(req));
     if (!user) {
@@ -1242,6 +1272,7 @@ function createBingoServer(options = {}) {
     if (typeof db.init === 'function') {
       await db.init();
     }
+    await crash.init();
     const persistedRoundNumber = typeof db.getCurrentRoundNumber === 'function'
       ? await db.getCurrentRoundNumber()
       : 0;
@@ -1282,9 +1313,10 @@ function createBingoServer(options = {}) {
     });
   }
 
-  function stop() {
+  async function stop() {
     telegramBot.stop();
     clearInterval(websocketHeartbeat);
+    await crash.stop().catch(error => console.error('Crash shutdown refund failed:', error.message));
     return new Promise((resolve) => {
       game.destroy();
       for (const client of wss.clients) {

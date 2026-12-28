@@ -2328,5 +2328,8 @@
   loadAverageHistoricalDrawCount();
   setInterval(loadPlayerAds, 60000);
   connectWebSocket();
+  if (new URLSearchParams(location.search).get('view') === 'wallet') {
+    showPlayerView('wallet');
+  }
 
 })();
