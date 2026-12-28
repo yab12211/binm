@@ -191,6 +191,38 @@ function createBingoServer(options = {}) {
   app.use(express.json({ limit: '1mb' }));
   const lobbyPage = path.join(__dirname, 'public', 'lobby', 'index.html');
   const bingoPage = path.join(__dirname, 'public', 'index.html');
+  // Keep the small public flight assets in memory and give each version its own URL.
+  const crashAssets = new Map();
+  const crashAssetNames = ['style.css', 'integration.css', 'fair.js', 'audio.js', 'client.js'];
+  function getCrashAsset(name) {
+    const filename = path.join(__dirname, 'public', 'crash', name);
+    const stat = fs.statSync(filename);
+    let asset = crashAssets.get(name);
+    if (!asset || asset.mtime !== stat.mtimeMs || asset.size !== stat.size) {
+      const body = fs.readFileSync(filename);
+      asset = { body, mtime: stat.mtimeMs, size: stat.size,
+        version: crypto.createHash('sha256').update(body).digest('hex').slice(0, 20) };
+      crashAssets.set(name, asset);
+    }
+    return asset;
+  }
+  app.get(['/crash', '/crash/', '/crash/index.html'], (_req, res) => {
+    let html = fs.readFileSync(path.join(__dirname, 'public', 'crash', 'index.html'), 'utf8');
+    for (const name of crashAssetNames) {
+      const url = '/crash/' + name;
+      html = html.replaceAll(url, url + '?v=' + getCrashAsset(name).version);
+    }
+    res.set('Cache-Control', 'no-cache').type('html').send(html);
+  });
+  app.get('/crash/:asset', (req, res, next) => {
+    const name = req.params.asset;
+    if (!crashAssetNames.includes(name)) return next();
+    const asset = getCrashAsset(name);
+    const versionMatches = req.query.v === asset.version;
+    res.set('Cache-Control', versionMatches ? 'public, max-age=31536000, immutable' : 'no-cache');
+    res.set('ETag', '"' + asset.version + '"');
+    return res.type(name.endsWith('.css') ? 'text/css' : 'application/javascript').send(asset.body);
+  });
   app.get('/', (_req, res) => res.sendFile(lobbyPage));
   app.get('/index.html', (_req, res) => res.sendFile(lobbyPage));
   app.get('/bingo', (_req, res) => res.sendFile(bingoPage));

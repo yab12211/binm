@@ -322,6 +322,19 @@
       const stop=c.el.querySelector('.repeat-stop');
       stop.hidden=!repeats[i];stop.textContent='Stop auto bet';
     });
+    updateCashAmounts(performance.now());
+  }
+  function updateCashAmounts(now) {
+    if(!online || flightView?.phase!=='flying' || flightView.id!==state?.id) return;
+    // Match the multiplier shown on the flight display and the server's cent rounding.
+    const shown=Math.floor((flightValue(now)+1e-9)*100)/100;
+    cards.forEach((c,i)=>{
+      const bet=state.slots[i];
+      if(bet?.state!=='live' || pending.has(i)) return;
+      const payout=Math.floor(Math.round(bet.stake*100)*Math.round(shown*100)/100)/100;
+      const label='Cash Out · '+fmt(payout)+' ETB';
+      if(c.action.textContent!==label) c.action.textContent=label;
+    });
   }
   function renderFeed() {
     const key=JSON.stringify(state.feed);if(key===lastFeed) return;lastFeed=key;
@@ -378,7 +391,38 @@
     });
   }
   let w=1,h=1,particles=[],backdrop,plain,trailFill,dirty=true;
+  let planeSprite=null,trailPath=null,trailIndex=0;
   const arena=document.querySelector('.arena'),readout=arena.querySelector('.readout');
+  function makePlaneSprite() {
+    // The plane body is static. Draw it once at twice the logical resolution.
+    const sprite=document.createElement('canvas');
+    sprite.width=200;sprite.height=120;
+    const pen=sprite.getContext('2d');
+    pen.scale(2,2);pen.translate(50,30);
+    pen.fillStyle='#f42243';pen.beginPath();pen.moveTo(-35,-2);pen.lineTo(-39,-19);pen.lineTo(-31,-19);
+    pen.lineTo(-19,-5);pen.quadraticCurveTo(4,-13,24,-8);pen.quadraticCurveTo(36,-5,37,0);
+    pen.quadraticCurveTo(28,9,2,8);pen.lineTo(-34,3);pen.closePath();pen.fill();
+    pen.fillStyle='#c81032';pen.beginPath();pen.moveTo(-7,0);pen.lineTo(-20,21);pen.lineTo(-5,20);pen.lineTo(14,1);pen.closePath();pen.fill();
+    pen.fillStyle='#ff5870';pen.beginPath();pen.moveTo(-5,-3);pen.lineTo(-17,-16);pen.lineTo(-5,-16);pen.lineTo(11,-4);pen.closePath();pen.fill();
+    pen.fillStyle='#f5d4d9';pen.beginPath();pen.ellipse(21,-5,7,2.7,-.1,0,Math.PI*2);pen.fill();
+    return sprite;
+  }
+  function resetTrail() {
+    const start=point(0);
+    trailPath=new Path2D();trailPath.moveTo(start.x,start.y);trailIndex=0;
+  }
+  function getTrail(progress,q) {
+    const index=Math.floor(progress*256);
+    if(!trailPath || index<trailIndex) resetTrail();
+    // Extend the cached curve only when the plane crosses the next segment.
+    while(trailIndex<index) {
+      const z=point(++trailIndex/256);
+      trailPath.lineTo(z.x,z.y);
+    }
+    const line=new Path2D(trailPath);
+    line.lineTo(q.x,q.y);
+    return line;
+  }
   function resize(){
     const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.5);
     w=Math.max(1,r.width);h=Math.max(1,r.height);canvas.width=w*d;canvas.height=h*d;p.setTransform(d,0,0,d,0,0);
@@ -398,7 +442,8 @@
       rays.lineTo(ox+Math.cos(a+.065)*rayLength,oy+Math.sin(a+.065)*rayLength);rays.closePath();rays.fill();
     }
     trailFill=p.createLinearGradient(0,0,0,h*.91);
-    trailFill.addColorStop(0,'#e400383d');trailFill.addColorStop(1,'#e4003808');dirty=true;
+    trailFill.addColorStop(0,'#e400383d');trailFill.addColorStop(1,'#e4003808');
+    resetTrail();dirty=true;
   }
   function progressFor(v){
     const t=(Math.sqrt(.16**2+.008*Math.log(Math.max(1,v)))-.16)/.004;
@@ -410,12 +455,8 @@
   function plane(x,y,now,progress) {
     const bank=Math.atan2(-h*.78*1.75*Math.pow(progress,.75),w*.89);
     p.save();p.translate(x,y);p.rotate(bank*.6-.08);p.scale(clamp(w/620,.68,1.1),clamp(w/620,.68,1.1));
-    p.fillStyle='#f42243';p.beginPath();p.moveTo(-35,-2);p.lineTo(-39,-19);p.lineTo(-31,-19);
-    p.lineTo(-19,-5);p.quadraticCurveTo(4,-13,24,-8);p.quadraticCurveTo(36,-5,37,0);
-    p.quadraticCurveTo(28,9,2,8);p.lineTo(-34,3);p.closePath();p.fill();
-    p.fillStyle='#c81032';p.beginPath();p.moveTo(-7,0);p.lineTo(-20,21);p.lineTo(-5,20);p.lineTo(14,1);p.closePath();p.fill();
-    p.fillStyle='#ff5870';p.beginPath();p.moveTo(-5,-3);p.lineTo(-17,-16);p.lineTo(-5,-16);p.lineTo(11,-4);p.closePath();p.fill();
-    p.fillStyle='#f5d4d9';p.beginPath();p.ellipse(21,-5,7,2.7,-.1,0,Math.PI*2);p.fill();
+    if(!planeSprite) planeSprite=makePlaneSprite();
+    p.drawImage(planeSprite,-50,-30,100,60);
     p.fillStyle='#dbeaff99';p.beginPath();p.ellipse(37,0,2,4+Math.abs(Math.sin(now*.035))*12,0,0,Math.PI*2);p.fill();p.restore();
   }
   let previous=performance.now(),exploded=0,cashBurst=0,lastRound='';
@@ -435,11 +476,8 @@
     }
     p.drawImage(phase==='flying'||phase==='crashed'?backdrop:plain,0,0,w,h);
     if(phase==='flying'||phase==='crashed'){
-      const line=new Path2D();
-      const start=point(0);line.moveTo(start.x,start.y);
-      for(let i=1;i<=32;i++){
-        const z=point(progress*i/32);line.lineTo(z.x,z.y);
-      }
+      const line=getTrail(progress,q);
+      const start=point(0);
       const fill=new Path2D(line);
       fill.lineTo(q.x,h*.91);fill.lineTo(start.x,h*.91);fill.closePath();
       p.fillStyle=trailFill;p.fill(fill);
@@ -494,6 +532,7 @@
     if(arena.dataset.phase!==phase) arena.dataset.phase=phase;
     if(now-uiTime>=50){
       uiTime=now;
+      updateCashAmounts(now);
       const remaining=state && clockOffset!==null?Math.max(0,state.start-(now+clockOffset)):0;
       const count=String(Math.ceil(remaining/1000));
       if(readout.dataset.countdown!==count) readout.dataset.countdown=count;
