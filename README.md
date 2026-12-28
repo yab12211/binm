@@ -37,4 +37,5 @@ When the bot wins, its prize is added to the persistent house bot balance, while
 
 Database credentials, admin credentials, Telegram bot tokens, and deposit verification/account credentials remain deployment-only and are not exposed in the admin settings API.
 See [Aviator integration](./AVIATOR.md) for the shared wallet, Telegram launch buttons, and runtime requirements.
+See [Skyline Casino lobby](./LOBBY.md) for the lobby routes and configuration.
 

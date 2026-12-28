@@ -12,6 +12,7 @@ class CrashManager {
     this.onChange=onChange;
     this.queue=Promise.resolve();
     this.history=[];
+    this.bigWins=[];
     this.last=null;
     this.timer=null;
     this.stopping=false;
@@ -54,6 +55,11 @@ class CrashManager {
     bet.state=multiplier?'won':'lost';
     bet.exit=multiplier || 0;
     bet.payout=payout;
+    if(multiplier>=10) {
+      this.bigWins.unshift({ multiplier, payout, at:Date.now(),
+        player:bet.name.slice(0,2)+'•••' });
+      this.bigWins=this.bigWins.slice(0,20);
+    }
     this.notify();
   }
   async advance(now) {

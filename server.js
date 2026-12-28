@@ -189,6 +189,12 @@ function createBingoServer(options = {}) {
   const app = express();
   const crash = new CrashManager(db, () => broadcastState('BALANCE_UPDATED'));
   app.use(express.json({ limit: '1mb' }));
+  const lobbyPage = path.join(__dirname, 'public', 'lobby', 'index.html');
+  const bingoPage = path.join(__dirname, 'public', 'index.html');
+  app.get('/', (req, res) => res.sendFile(req.query.view === 'wallet' ? bingoPage : lobbyPage));
+  app.get('/index.html', (_req, res) => res.sendFile(lobbyPage));
+  app.get('/bingo', (_req, res) => res.sendFile(bingoPage));
+  app.get('/bingo/', (_req, res) => res.sendFile(bingoPage));
   app.get('/admin', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
   app.get('/admin/login', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
   app.use(express.static(path.join(__dirname, 'public'), {
@@ -836,6 +842,23 @@ function createBingoServer(options = {}) {
   });
 
   // Both games use the existing Telegram session and account wallet.
+  app.get('/api/lobby/config', (_req, res) => {
+    res.json({ ok: true, botUsername: telegramBot.botUsername || '',
+      supportContact: runtimeSettings.supportContact || '',
+      termsUrl: /^https:\/\//i.test(process.env.LOBBY_TERMS_URL || '') ? process.env.LOBBY_TERMS_URL : '',
+      responsibleUrl: /^https:\/\//i.test(process.env.LOBBY_RESPONSIBLE_URL || '') ? process.env.LOBBY_RESPONSIBLE_URL : '' });
+  });
+  app.get('/api/lobby/state', async (req, res) => {
+    try {
+      const user = await db.getUserByToken(extractToken(req));
+      if (!user) return res.status(401).json({ ok: false, reason: 'Please open this app from Telegram.' });
+      return res.json({ ok: true, user: { id: user.id, username: user.username,
+        balance: Number(user.balance), bonusBalance: Number(user.bonusBalance || 0) },
+        bigWins: crash.bigWins });
+    } catch {
+      return res.status(500).json({ ok: false, reason: 'Could not load lobby.' });
+    }
+  });
   app.get('/api/crash/state', async (req, res) => {
     try {
       const user = await db.getUserByToken(extractToken(req));

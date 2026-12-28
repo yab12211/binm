@@ -310,13 +310,19 @@ class TelegramBingoBot {
     });
     if (user && this.webAppUrl.startsWith('https://')) {
       const crashUrl = new URL(this.webAppUrl);
-      crashUrl.pathname = crashUrl.pathname.replace(/\/$/, '') + '/crash/';
+      const bingoUrl = new URL(this.webAppUrl);
+      bingoUrl.pathname = bingoUrl.pathname.replace(/\/index\.html$/i, '').replace(/\/$/, '') + '/bingo/';
+      bingoUrl.search = '';
+      bingoUrl.hash = '';
+      crashUrl.pathname = crashUrl.pathname.replace(/\/index\.html$/i, '').replace(/\/$/, '') + '/crash/';
       crashUrl.search = '';
       crashUrl.hash = '';
       // Inline Web App buttons provide Telegram initData for the existing session flow.
       await this.sendMessage(chatId, 'Open a game', {
         inline_keyboard: [[
-          { text: '🎮 Bingo', web_app: { url: this.webAppUrl } },
+          { text: '🏠 Lobby', web_app: { url: this.webAppUrl } }
+        ],[
+          { text: '🎮 Bingo', web_app: { url: bingoUrl.toString() } },
           { text: '✈️ Aviator', web_app: { url: crashUrl.toString() } }
         ]]
       });
@@ -645,10 +651,14 @@ if (['🎮 Play','🎮 Play Bingo','✈️ Play Aviator'].includes(text)) {
 
   const isCrash = text === '✈️ Play Aviator';
   const crashUrl = new URL(this.webAppUrl);
-  crashUrl.pathname = crashUrl.pathname.replace(/\/$/, '') + '/crash/';
+  crashUrl.pathname = crashUrl.pathname.replace(/\/index\.html$/i, '').replace(/\/$/, '') + '/crash/';
   crashUrl.search = '';
   crashUrl.hash = '';
-  const launchUrl = isCrash ? crashUrl.toString() : this.webAppUrl;
+  const bingoUrl = new URL(this.webAppUrl);
+  bingoUrl.pathname = bingoUrl.pathname.replace(/\/index\.html$/i, '').replace(/\/$/, '') + '/bingo/';
+  bingoUrl.search = '';
+  bingoUrl.hash = '';
+  const launchUrl = isCrash ? crashUrl.toString() : bingoUrl.toString();
 
   await this.sendMessage(
     chatId,

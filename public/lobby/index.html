@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e17">
+  <title>Skyline Casino · Game Lobby</title>
+  <link rel="preload" as="image" href="/lobby/art/featured.svg">
+  <link rel="stylesheet" href="/lobby/lobby.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script defer src="/lobby/lobby.js"></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m12 6 4 6-4 6-4-6Z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-7Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3v3a4 4 0 0 0 5 4m9-7h4v3a4 4 0 0 1-5 4m-4 2v5m-5 2h10"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  </svg>
+  <div id="gate" class="gate" role="status">
+    <div class="gate-card"><div class="brand-mark">S</div><h1 id="gateTitle">Opening Skyline</h1>
+      <p id="gateMessage">Connecting to your Telegram session…</p>
+      <a id="openTelegram" class="primary" hidden>Open Telegram</a>
+      <button id="retry" hidden>Try again</button>
+    </div>
+  </div>
+  <div id="lobby" hidden>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/" aria-label="Skyline Casino home">
+          <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="brandGrad" x2="1" y2="1"><stop stop-color="#79f7ff"/><stop offset=".52" stop-color="#31a6ff"/><stop offset="1" stop-color="#8d5bff"/></linearGradient></defs>
+            <path d="m22 2 19 11-19 11L3 13Z" fill="url(#brandGrad)"/><path d="m3 20 19 11 19-11v7L22 38 3 27Z" fill="url(#brandGrad)" opacity=".85"/>
+          </svg>
+          <span>Skyline <b>Casino</b></span>
+        </a>
+        <div class="wallet-bar">
+          <a class="balance-link" href="/bingo/?view=wallet" aria-label="Open wallet">
+            <span class="coin"><svg class="icon"><use href="#i-coin"/></svg></span>
+            <span><small>Cash balance</small><strong id="balance">—</strong></span><em>ETB</em>
+          </a>
+          <a class="deposit" href="/bingo/?view=wallet">Deposit</a>
+        </div>
+        <div class="profile-bar">
+          <div class="avatar" id="avatar"><span id="initials">S</span><img id="avatarImage" alt="" hidden></div>
+          <div class="profile-name"><strong id="username">Player</strong><small>Telegram account</small></div>
+          <button class="menu-button" id="menuButton" aria-label="Open menu" aria-expanded="false">
+            <svg class="icon"><use href="#i-menu"/></svg>
+          </button>
+          <div id="menu" class="menu" hidden>
+            <a href="/bingo/?view=wallet">Wallet</a>
+            <button data-info="settings">Display settings</button>
+            <button data-info="support">Support</button>
+            <button data-info="responsible">Responsible gaming</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="content">
+      <section class="featured" aria-labelledby="featuredTitle">
+        <div class="hero-art" aria-hidden="true"></div>
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="spark">✦</span> FEATURED ORIGINAL</div>
+          <h1 id="featuredTitle">Aviator</h1>
+          <p>Follow the flight. Cash out before the crash.</p>
+          <button class="primary" id="heroPlay"><svg class="icon"><use href="#i-play"/></svg> Play Aviator</button>
+        </div>
+        <span class="hero-index" aria-hidden="true">SKYLINE ORIGINALS</span>
+      </section>
+      <section class="catalog" id="catalog" aria-labelledby="catalogTitle">
+        <div class="section-head">
+          <div><div class="kicker">GAME COLLECTION</div><h2 id="catalogTitle">Explore games</h2></div>
+          <label class="search"><svg class="icon"><use href="#i-search"/></svg>
+            <input id="search" type="search" placeholder="Search games" aria-label="Search games" autocomplete="off">
+            <kbd>/</kbd>
+          </label>
+        </div>
+        <div id="categories" class="categories" role="group" aria-label="Game categories"></div>
+        <div id="gameGrid" class="game-grid"></div>
+        <div id="empty" class="empty" hidden><strong>No games found</strong><p>Try another search or category.</p>
+          <button id="clearSearch">Clear filters</button></div>
+      </section>
+      <section class="extra" aria-labelledby="recentTitle">
+        <div class="extra-title"><svg class="icon"><use href="#i-clock"/></svg><h2 id="recentTitle">Recently played</h2></div>
+        <div id="recent" class="horizontal"></div>
+      </section>
+      <section class="extra" aria-labelledby="winsTitle">
+        <div class="extra-title"><svg class="icon"><use href="#i-trophy"/></svg><h2 id="winsTitle">Big wins</h2></div>
+        <p class="subtext">Recent Aviator cashouts at 10x or higher</p>
+        <div id="wins" class="horizontal"></div>
+      </section>
+    </main>
+    <footer class="footer">
+      <span>Skyline Casino</span>
+      <div><button data-info="support">Support</button><button data-info="terms">Terms</button>
+        <button data-info="responsible">Responsible gaming</button></div>
+    </footer>
+  </div>
+  <dialog id="infoDialog">
+    <div class="dialog-head"><h2 id="dialogTitle"></h2><button id="closeDialog" aria-label="Close">×</button></div>
+    <div id="dialogBody"></div>
+  </dialog>
+</body>
+</html>
