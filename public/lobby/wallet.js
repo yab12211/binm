@@ -93,8 +93,6 @@
   async function open(view) {
     if (busy || !titles[view]) return;
     const ticket = ++generation;
-    $('menu').hidden = true;
-    $('menuButton').setAttribute('aria-expanded', 'false');
     if (!dialog.open) dialog.showModal();
     $('walletLoading').textContent = 'Loading wallet...';
     show('loading');
@@ -146,7 +144,7 @@
   }
   function returnToLobby() {
     close();
-    $('catalog').scrollIntoView({behavior:document.documentElement.classList.contains('reduce-motion') ? 'auto' : 'smooth', block:'start'});
+    $('catalog')?.scrollIntoView({behavior:document.documentElement.classList.contains('reduce-motion') ? 'auto' : 'smooth', block:'start'});
   }
   $('walletDone').onclick = returnToLobby;
   $('depositProcessingOk').onclick = returnToLobby;

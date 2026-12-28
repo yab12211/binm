@@ -56,7 +56,7 @@
   async function connect(retried=false) {
     if(loading) return;
     loading=true;$('retry').disabled=true;
-    $('gateTitle').textContent='Opening Skyline';$('gateMessage').textContent='Connecting to your Telegram session…';
+    $('gateTitle').textContent='Opening lobby';$('gateMessage').textContent='Connecting to your Telegram session…';
     $('retry').hidden=true;$('openTelegram').hidden=true;
     try {
       if(!token && web?.initData) {
@@ -96,14 +96,6 @@
   function updateAccount(data) {
     user=data.user;
     $('balance').textContent=Number(user.balance).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-    $('username').textContent=user.username || 'Player';
-    const display=web?.initDataUnsafe?.user;
-    const name=display?.first_name || user.username || 'S';
-    $('initials').textContent=String(name).slice(0,2).toUpperCase();
-    if(display?.photo_url && /^https:\/\//i.test(display.photo_url) && !$('avatarImage').src) {
-      const img=$('avatarImage');
-      img.onload=()=>{img.hidden=false;};img.onerror=()=>{img.hidden=true;};img.src=display.photo_url;
-    }
     renderWins(Array.isArray(data.bigWins)?data.bigWins:[]);
   }
   function renderCategories() {
@@ -200,17 +192,11 @@
   $('heroPlay').onclick=()=>{const game=byId.get('crash');remember(game);location.assign(game.url);};
   $('search').addEventListener('input',renderGames);
   $('clearSearch').onclick=()=>{$('search').value='';selected='All Games';write('skyline.category',selected);renderCategories();renderGames();};
-  $('menuButton').onclick=()=>{
-    const menu=$('menu');menu.hidden=!menu.hidden;$('menuButton').setAttribute('aria-expanded',String(!menu.hidden));
-  };
-  function closeMenu() {$('menu').hidden=true;$('menuButton').setAttribute('aria-expanded','false');}
   document.addEventListener('click',e=>{
     const info=e.target.closest('[data-info]');
-    if(info){closeMenu();showInfo(info.dataset.info);}
-    if(!e.target.closest('.profile-bar')) closeMenu();
+    if(info) showInfo(info.dataset.info);
   });
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape') closeMenu();
     if(e.key==='/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName) && !$('lobby').hidden && !$('infoDialog').open && !$('walletDialog').open){
       e.preventDefault();$('search').focus();
     }

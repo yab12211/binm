@@ -10,19 +10,21 @@
   <title>Aviator · Skyline Crash</title>
   <link rel="stylesheet" href="/crash/style.css">
   <link rel="stylesheet" href="/crash/integration.css">
+  <link rel="stylesheet" href="/lobby/wallet.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/crash/fair.js"></script>
   <script defer src="/crash/audio.js"></script>
   <script defer src="/crash/client.js"></script>
+  <script defer src="/lobby/wallet.js"></script>
 </head>
-<body>
+<body class="aviator-page">
   <header class="topbar">
     <div class="brand"><span class="aviator-logo">Aviator</span></div>
     <div class="top-actions">
       <a class="back-bingo" href="/" aria-label="Home lobby" title="Home">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg>
       </a>
-      <a class="wallet" aria-label="Open lobby wallet" href="/?wallet=overview"><small>Cash</small><strong id="balance">—</strong><span>ETB</span></a>
+      <button class="wallet" type="button" data-wallet="overview" aria-label="Open wallet"><small>Cash</small><strong id="balance">—</strong><span>ETB</span></button>
       <button id="mute" class="icon" aria-label="Enable sound effects" aria-pressed="false" title="Sound effects">
         <span class="g-icon" aria-hidden="true">volume_off</span>
         <svg class="audio-icon g-fallback" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/>
@@ -67,6 +69,58 @@
     <label>Last commitment<code id="lastCommitment">—</code></label>
     <label>Result<code id="verification">—</code></label>
     <button id="verify">Verify last round</button><p id="verifyResult" role="status"></p>
+  </dialog>
+  <dialog id="walletDialog" class="wallet-dialog" aria-labelledby="walletTitle">
+    <div class="wallet-head">
+      <div><div class="wallet-kicker">PLAYER WALLET</div><h2 id="walletTitle">Wallet</h2></div>
+      <button id="walletClose" class="wallet-close" aria-label="Close wallet">×</button>
+    </div>
+    <div id="walletLoading" class="wallet-message" role="status">Loading wallet…</div>
+    <section id="depositProcessing" class="wallet-result" role="status" hidden>
+      <div class="wallet-processing-spinner" aria-hidden="true"></div>
+      <h3>Deposit processing</h3>
+      <p>Your deposit can take up to 3 minutes to process. You can close this window while we verify it.</p>
+      <button id="depositProcessingOk" class="wallet-primary" type="button">OK</button>
+    </section>
+    <section id="walletOverview" hidden>
+      <p class="wallet-available">Available cash <strong id="overviewBalance">—</strong></p>
+      <div class="wallet-choice"><button class="wallet-primary" data-wallet="deposit">Deposit</button>
+        <button class="wallet-secondary" data-wallet="withdraw">Withdraw</button></div>
+      <div class="wallet-history"><h3>Recent wallet requests</h3><div id="walletRequestList" role="status"></div></div>
+    </section>
+    <form id="depositForm" class="wallet-form" enctype="multipart/form-data" hidden>
+      <label>Amount (ETB)<input id="depositAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+      <div class="amount-shortcuts" id="depositShortcuts">
+        <button type="button" data-amount="10">10</button><button type="button" data-amount="50">50</button>
+        <button type="button" data-amount="100">100</button><button type="button" data-amount="500">500</button>
+        <button type="button" data-amount="max">Max</button>
+      </div>
+      <p id="lobbyDepositInstructions" class="wallet-hint"></p>
+      <label>Transaction number (optional)<input id="depositTransaction" name="transactionNumber" maxlength="128"></label>
+      <label>Receipt screenshot (optional)<input id="depositScreenshot" name="screenshot" type="file" accept="image/*"></label>
+      <p class="wallet-hint">Provide a transaction number or receipt screenshot. Processing can take up to 3 minutes.</p>
+      <button class="wallet-primary" type="submit">Submit deposit</button>
+    </form>
+    <form id="withdrawForm" class="wallet-form" hidden>
+      <p class="wallet-available">Available cash <strong id="withdrawBalance">—</strong></p>
+      <label>Amount (ETB)<input id="withdrawAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+      <label>Telebirr phone number<input id="walletPhone" name="telebirrPhoneNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="09XXXXXXXX" minlength="3" maxlength="128" required></label>
+      <label>Account holder name<input id="walletAccountName" name="accountName" minlength="2" maxlength="128" required></label>
+      <button class="wallet-primary" type="submit">Review withdrawal</button>
+    </form>
+    <section id="withdrawReview" hidden>
+      <p>Confirm the withdrawal details before submitting.</p>
+      <dl class="wallet-review"><div><dt>Amount</dt><dd id="reviewAmount"></dd></div>
+        <div><dt>Account holder</dt><dd id="reviewType"></dd></div>
+        <div><dt>Telebirr phone</dt><dd id="reviewAddress"></dd></div></dl>
+      <div class="wallet-choice"><button id="reviewBack" class="wallet-secondary">Back</button>
+        <button id="confirmWithdraw" class="wallet-primary">Confirm withdrawal</button></div>
+    </section>
+    <section id="walletResult" class="wallet-result" role="status" hidden>
+      <div class="result-ring">✓</div><h3 id="resultTitle">Request pending</h3>
+      <p id="resultText"></p><button id="walletDone" class="wallet-primary">Back to game</button>
+    </section>
+    <p id="walletError" class="wallet-error" role="alert" hidden></p>
   </dialog>
   <div id="toast" role="status"></div>
   <div id="celebration" aria-hidden="true" hidden><canvas id="confetti"></canvas><div><small>MEGA WIN</small><strong id="megaAmount"></strong></div></div>

@@ -10,9 +10,10 @@
       if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
     } catch {}
   </script>
-  <title>Skyline House · Game Lobby</title>
+  <title>Game Lobby</title>
   <link rel="preload" as="image" href="/lobby/art/featured.svg">
   <link rel="stylesheet" href="/lobby/lobby.css">
+  <link rel="stylesheet" href="/lobby/wallet.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/lobby/lobby.js"></script>
   <script defer src="/lobby/theme.js"></script>
@@ -23,7 +24,6 @@
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
     <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m12 6 4 6-4 6-4-6Z"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-7Z"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
@@ -33,7 +33,7 @@
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15a8.5 8.5 0 0 1-11-11 8.5 8.5 0 1 0 11 11Z"/></symbol>
   </svg>
   <div id="gate" class="gate" role="status">
-    <div class="gate-card"><div class="brand-mark">S</div><h1 id="gateTitle">Opening Skyline</h1>
+    <div class="gate-card"><h1 id="gateTitle">Opening lobby</h1>
       <p id="gateMessage">Connecting to your Telegram session…</p>
       <a id="openTelegram" class="primary" hidden>Open Telegram</a>
       <button id="retry" hidden>Try again</button>
@@ -42,13 +42,6 @@
   <div id="lobby" hidden>
     <header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="/" aria-label="Skyline House home">
-          <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="brandGrad" x2="1" y2="1"><stop stop-color="#79f7ff"/><stop offset=".52" stop-color="#31a6ff"/><stop offset="1" stop-color="#8d5bff"/></linearGradient></defs>
-            <path d="M2 20 22 3l20 17-4 5-16-14L6 25Z" fill="url(#brandGrad)"/>
-            <path d="M9 23 22 12l13 11v17H9Zm10 17h7V27h-7Z" fill="url(#brandGrad)" fill-rule="evenodd"/>
-          </svg>
-          <span>Skyline <b>House</b></span>
-        </a>
         <div class="wallet-bar">
           <button class="balance-link" data-wallet="overview" aria-label="Open wallet">
             <span class="coin"><svg class="icon"><use href="#i-coin"/></svg></span>
@@ -57,23 +50,9 @@
           <button class="deposit" data-wallet="deposit">Deposit</button>
           <button class="withdraw" data-wallet="withdraw">Withdraw</button>
         </div>
-        <div class="profile-bar">
-          <button class="menu-button theme-button" id="lobbyThemeToggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+          <button class="theme-button" id="lobbyThemeToggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">
             <svg class="icon" aria-hidden="true"><use id="lobbyThemeIcon" href="#i-sun"/></svg>
           </button>
-          <div class="avatar" id="avatar"><span id="initials">S</span><img id="avatarImage" alt="" hidden></div>
-          <div class="profile-name"><strong id="username">Player</strong><small>Telegram account</small></div>
-          <button class="menu-button" id="menuButton" aria-label="Open menu" aria-expanded="false">
-            <svg class="icon"><use href="#i-menu"/></svg>
-          </button>
-          <div id="menu" class="menu" hidden>
-            <button data-wallet="deposit">Deposit</button>
-            <button data-wallet="withdraw">Withdraw</button>
-            <button data-info="settings">Display settings</button>
-            <button data-info="support">Support</button>
-            <button data-info="responsible">Responsible gaming</button>
-          </div>
-        </div>
       </div>
     </header>
     <main class="content">
@@ -111,14 +90,13 @@
       </section>
     </main>
     <footer class="footer">
-      <span>Skyline House</span>
-      <div><button data-info="support">Support</button><button data-info="terms">Terms</button>
+      <div><button data-info="settings">Display settings</button><button data-info="support">Support</button><button data-info="terms">Terms</button>
         <button data-info="responsible">Responsible gaming</button></div>
     </footer>
   </div>
   <dialog id="walletDialog" class="wallet-dialog" aria-labelledby="walletTitle">
     <div class="wallet-head">
-      <div><div class="wallet-kicker">SKYLINE HOUSE WALLET</div><h2 id="walletTitle">Wallet</h2></div>
+      <div><div class="wallet-kicker">PLAYER WALLET</div><h2 id="walletTitle">Wallet</h2></div>
       <button id="walletClose" class="wallet-close" aria-label="Close wallet">×</button>
     </div>
     <div id="walletLoading" class="wallet-message" role="status">Loading wallet…</div>
