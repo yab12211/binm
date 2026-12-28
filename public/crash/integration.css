@@ -111,3 +111,19 @@ main{max-width:1120px;padding:8px 12px 16px}
   .audio-options summary{width:30px;height:30px}
   .top-actions{gap:3px}
 }
+
+/* Press feedback is local. Confirmation follows server settlement. */
+.action.cash,.action.cash:hover:not(:disabled){
+  background:linear-gradient(115deg,#00a951,#21cc77);
+  box-shadow:inset 0 -3px 0 #007c39,0 0 14px #00c86638;
+}
+.action.sending,.action.sending:disabled{
+  opacity:1;cursor:wait;animation:action-pending .7s ease-in-out infinite alternate;
+}
+.action:active:not(:disabled){transform:scale(.96);filter:brightness(1.14)}
+#toast.confirmed.show{
+  color:#b9ffd6;background:#153b2a;border-color:#34d879;
+  box-shadow:0 0 22px #28dc9140;
+}
+@keyframes action-pending{from{filter:brightness(.92)}to{filter:brightness(1.16)}}
+@media(prefers-reduced-motion:reduce){.action.sending{animation:none}}

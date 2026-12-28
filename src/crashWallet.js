@@ -42,11 +42,13 @@ class CrashWallet {
   }
   async refresh(userId) {
     if (!this.db.pool) return;
-    const [users] = await this.db.pool.query(
-      'SELECT id,username,phone_number,telegram_id,suspended,balance,bonus_balance,created_at FROM bingo_users WHERE id = ?', [userId]
-    );
+    const [[users], [house]] = await Promise.all([
+      this.db.pool.query(
+        'SELECT id,username,phone_number,telegram_id,suspended,balance,bonus_balance,created_at FROM bingo_users WHERE id = ?', [userId]
+      ),
+      this.db.pool.query('SELECT balance FROM bingo_house WHERE id = 1')
+    ]);
     if (users.length) this.db.userCache.set(userId,this.db.sanitizeUser(users[0]));
-    const [house] = await this.db.pool.query('SELECT balance FROM bingo_house WHERE id = 1');
     this.db.houseBalance=Number(house[0]?.balance || 0);
   }
   async place(userId, roundId, slot, stake) {

@@ -12,10 +12,12 @@
   const audio=new FlightAudio();
   let lastFeed='',lastHistory='',toastTimer, crashFlash=0, cashFlash=0, previousPhase='';
   let streak=0,best=0,celebrationUntil=0,confetti=[];
-  const pending=new Set(), repeats=[null,null], cards=[];
+  const pending=new Map(), repeats=[null,null], cards=[];
+  let lastSequence=0,streamId='';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function toast(text) {
-    $('toast').textContent=text;$('toast').classList.add('show');
+    $('toast').textContent=text;
+    $('toast').className='show'+(/^(Cashed out|Bet placed)/.test(text)?' confirmed':'');
     clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2000);
   }
   let volumes={fx:55,music:45};
@@ -33,8 +35,18 @@
     button.setAttribute('aria-pressed',String(on));
     button.setAttribute('aria-label',(on?'Disable ':'Enable ')+label);
   }
+  let soundPreference=true;
+  try {soundPreference=localStorage.getItem('aviator.effects')!=='off';} catch {}
+  function enableSoundOnGesture(event) {
+    if(event.target.closest?.('#mute') || !soundPreference || audio.effects) return;
+    if(audio.setEffects(true)) updateAudioButton('mute',true,'sound effects');
+  }
+  document.addEventListener('pointerdown',enableSoundOnGesture,{passive:true});
+  document.addEventListener('keydown',enableSoundOnGesture);
   $('mute').onclick=()=>{
     if(!audio.setEffects(!audio.effects)) return toast('Audio is unavailable in this browser.');
+    soundPreference=audio.effects;
+    try {localStorage.setItem('aviator.effects',soundPreference?'on':'off');} catch {}
     updateAudioButton('mute',audio.effects,'sound effects');
     if(audio.effects) audio.effect('bet');
   };
@@ -62,6 +74,11 @@
     $('connection').textContent=message;$('connection').classList.remove('connected');$('connection').classList.add('error');renderCards();
   }
   function accept(data,sent=performance.now()) {
+    if(data.state.streamId!==streamId) {
+      streamId=data.state.streamId||'';lastSequence=0;clockOffset=null;
+    }
+    if(data.state.sequence && data.state.sequence<lastSequence) return;
+    lastSequence=data.state.sequence||lastSequence;
     const oldId=state?.id,oldPhase=previousPhase,oldState=state;
     if(!online) dirty=true;
     state=data.state;user=data.user;received=performance.now();online=true;previousPhase=state.phase;
@@ -106,14 +123,19 @@
     }
   }
   async function poll() {
-    if(polling||pending.size) return;
+    if(polling) return;
     polling=true;const rev=revision;
     try {
       if(!await authenticate()){
         offline('Open Aviator from the Telegram bot to play.');return;
       }
       const sent=performance.now();
-      const res=await fetch('/api/crash/state',{headers:{Authorization:'Bearer '+token}});
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),5000);
+      let res;
+      try {
+        res=await fetch('/api/crash/state',{signal:controller.signal,headers:{Authorization:'Bearer '+token}});
+      } finally { clearTimeout(timeout); }
       const data=await res.json();
       if(rev!==revision) return;
       if(res.status===401){token='';sessionStorage.removeItem('bingo_auth_token');}
@@ -144,13 +166,20 @@
       }
     }
     if(action==='cancel'){repeats[i]=null;cards[i].repeat.checked=false;}
-    pending.add(i);revision++;renderCards();
+    pending.set(i,action);revision++;renderCards();
+    // Immediate feedback while the server confirms the action.
+    if(!automatic) audio.effect('tap');
     try {
       const sent=performance.now();
-      const res=await fetch('/api/crash/action',{method:'POST',
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),10000);
+      let res;
+      try {
+      res=await fetch('/api/crash/action',{method:'POST',signal:controller.signal,
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
         body:JSON.stringify({action,slot:i,roundId:state.id,stake:config?.stake,target:config?.target})
       });
+      } finally { clearTimeout(timeout); }
       const data=await res.json();
       if(!res.ok||!data.ok) throw new Error(data.reason||'Action failed.');
       // Apply repeat configuration only after the server accepts the wager.
@@ -166,8 +195,9 @@
       return true;
     } catch(error) {
       if(action==='place'){repeats[i]=null;cards[i].repeat.checked=false;}
-      toast(error.message||'Action failed.');return false;
-    } finally {pending.delete(i);renderCards();}
+      toast(error instanceof TypeError || error.name==='AbortError'
+        ? 'Connection interrupted. Checking bet status…' : error.message||'Action failed.');return false;
+    } finally {pending.delete(i);renderCards();poll();}
   }
   function rDecrement(i,config) {
     config.remaining--;
@@ -215,7 +245,11 @@
       const editable=online&&state?.phase==='waiting'&&!locked&&!pending.has(i);
       [c.amount,c.auto,c.target,c.repeat,c.count,...c.el.querySelectorAll('.quick button, .stake-stepper button')].forEach(x=>x.disabled=!editable);
       c.action.className='action'+(b?.state==='live'?' cash':b?.state==='queued'?' cancel':'');
-      c.action.textContent=b?.state==='queued'?'Cancel':b?.state==='live'?'Cash Out':'Bet';
+      const sending=pending.get(i);
+      c.action.classList.toggle('sending',Boolean(sending));
+      c.action.setAttribute('aria-busy',String(Boolean(sending)));
+      c.action.textContent=sending==='cash'?'Cashing out…':sending==='place'?'Placing…':
+        sending==='cancel'?'Cancelling…':b?.state==='queued'?'Cancel':b?.state==='live'?'Cash Out':'Bet';
       c.action.disabled=!online||pending.has(i)||!(b?.state==='queued'||b?.state==='live'||editable);
       c.label.textContent=b?.state==='won'?'Won '+mult(b.exit):b?.state==='lost'?'Crashed':b?.state||'Ready';
       c.lastState=b?.state||null;
@@ -319,13 +353,21 @@
     p.fillStyle='#f5d4d9';p.beginPath();p.ellipse(21,-5,7,2.7,-.1,0,Math.PI*2);p.fill();
     p.fillStyle='#dbeaff99';p.beginPath();p.ellipse(37,0,2,4+Math.abs(Math.sin(now*.035))*12,0,0,Math.PI*2);p.fill();p.restore();
   }
-  let previous=performance.now(),exploded=0,lastRound='',lastValue=1;
+  let previous=performance.now(),exploded=0,cashBurst=0,lastRound='',lastValue=1;
   let paintPhase='',trailTime=0,uiTime=0,audioTime=0;
   function text(id,value) {
     const el=$(id);if(el.textContent!==value) el.textContent=value;
   }
   function paint(now,dt,phase,value) {
     const progress=progressFor(value),q=point(progress);
+    if(cashFlash && cashBurst!==cashFlash) {
+      cashBurst=cashFlash;
+      if(!reduced) for(let i=0;i<24;i++) {
+        const a=i*Math.PI*2/24,s=45+Math.random()*85;
+        particles.push({x:q.x,y:q.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,
+          life:.55,color:i%2?'#62f5ae':'#d0ffdf'});
+      }
+    }
     p.drawImage(phase==='flying'||phase==='crashed'?backdrop:plain,0,0,w,h);
     if(phase==='flying'||phase==='crashed'){
       const line=new Path2D();
@@ -369,6 +411,7 @@
   }
   function frame(now) {
     const dt=clamp((now-previous)/1000,0,.05);previous=now;
+    if(online && now-received>5000) offline('Connection delayed. Reconnecting…');
     // Slew clock corrections so network jitter cannot jerk the flight backwards.
     if(clockOffset!==null) clockOffset+=clamp(targetOffset-clockOffset,-dt*180,dt*180);
     const phase=state?.phase||'connecting';
@@ -377,7 +420,7 @@
     }
     let value=state?.multiplier||1;
     if(phase==='flying' && online && clockOffset!==null){
-      const serverTime=Math.min(now+clockOffset,state.serverNow+1200);
+      const serverTime=now+clockOffset;
       const t=Math.max(0,(serverTime-state.start)/1000);
       value=clamp(Math.max(value,lastValue,Math.exp(.16*t+.002*t*t)),1,1000);
       lastValue=value;

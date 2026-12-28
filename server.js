@@ -918,7 +918,7 @@ function createBingoServer(options = {}) {
         await crash.advance(Date.now());
         return crash.snapshot(user.id);
       });
-      const fresh = await db.getUserByToken(extractToken(req));
+      const fresh = db.userCache?.get(user.id) || user;
       return res.json({ ok: true, state, user: db.sanitizeUser(fresh) });
     } catch (error) {
       return res.status(500).json({ ok: false, reason: 'Could not load flight state.' });
@@ -930,7 +930,8 @@ function createBingoServer(options = {}) {
       const user = await db.getUserByToken(extractToken(req));
       if (!user) return res.status(401).json({ ok: false, reason: 'Please open the game from Telegram.' });
       const state = await crash.action(user, req.body || {});
-      const fresh = await db.getUserByToken(extractToken(req));
+      // Wallet settlement refreshes the shared user cache before the action completes.
+      const fresh = db.userCache?.get(user.id) || user;
       return res.json({ ok: true, state, user: db.sanitizeUser(fresh) });
     } catch (error) {
       return res.status(400).json({ ok: false, reason: error.message || 'Action failed.' });

@@ -111,6 +111,8 @@
       } else if(name==='takeoff'){
         this.voice(185,t,.28,.1,'triangle',b,900);
         this.voice(280,t+.1,.23,.07,'sine',b,1400);
+      } else if(name==='tap'){
+        this.voice(520,t,.065,.045,'sine',b,1600);
       } else if(name==='bet'){
         this.voice(480,t,.09,.08,'sine',b,1800);
       } else if(name==='cancel'){

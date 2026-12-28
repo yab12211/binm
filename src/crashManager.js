@@ -17,6 +17,8 @@ class CrashManager {
     this.timer=null;
     this.stopping=false;
     this.tickPending=false;
+    this.snapshotSequence=0;
+    this.streamId=randomUUID();
   }
   run(work) {
     const result=this.queue.then(work);
@@ -82,7 +84,7 @@ class CrashManager {
   snapshot(userId,now=Date.now()) {
     const elapsed=Math.max(0,(now-this.start)/1000);
     return {
-      id:this.id,phase:this.phase,serverNow:now,start:this.start,
+      id:this.id,streamId:this.streamId,sequence:++this.snapshotSequence,phase:this.phase,serverNow:now,start:this.start,
       multiplier:this.phase==='waiting'?1:this.phase==='crashed'?this.crash:Math.min(this.crash,multiplierAt(Math.min(elapsed,100))),
       commitment:this.commitment,clientSeed:CLIENT_SEED,last:this.last,history:this.history,
       slots:[0,1].map(slot=>{
