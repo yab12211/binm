@@ -358,3 +358,8 @@ body {
   .settings-grid { grid-template-columns: 1fr; }
   .settings-wide { grid-column: auto; }
 }
+
+#aviatorSettingsForm { margin: 18px 0; }
+#aviatorSettingsForm fieldset { border: 1px solid #dce3ec; border-radius: 10px; padding: 14px; }
+#aviatorSettingsForm input[type="checkbox"] { width: 18px; min-height: 18px; justify-self: start; }
+#aviatorSettingsForm .btn { margin-top: 10px; }

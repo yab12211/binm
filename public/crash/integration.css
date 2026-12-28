@@ -134,3 +134,10 @@ main{max-width:1120px;padding:8px 12px 16px}
 .next-action.queued{background:#424247;color:#f0f0f4}
 .next-hint,.repeat-controls small{display:block;color:var(--muted);font-size:11px}
 .next-hint{margin-top:4px}
+.auto-bet-control{margin:7px 0 2px;font-size:12px;color:#c9c9d0}
+.auto-bet-control input{margin:0;accent-color:#21cc77}
+.bet-options summary{width:max-content}
+.action,.next-action{transform-origin:center}
+@media(prefers-reduced-motion:reduce){
+  .action,.next-action{transition:none}
+}

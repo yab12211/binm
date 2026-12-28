@@ -38,6 +38,7 @@
         <span class="admin-nav-label">Workspace</span>
         <button class="admin-tab active" data-section="overview" type="button">Overview</button>
         <button class="admin-tab" data-section="game" type="button">Live game</button>
+        <button class="admin-tab" data-section="aviator" type="button">Aviator</button>
         <span class="admin-nav-label">People & money</span>
         <button class="admin-tab" data-section="users" type="button">Users</button>
         <button class="admin-tab" data-section="transactions" type="button">Transactions</button>
@@ -283,6 +284,52 @@
           </table></div>
           <h3>Recent activity</h3>
           <ol id="gameActivity" class="activity-list"></ol>
+        </article>
+      </section>
+
+      <section id="section-aviator" class="admin-section hidden">
+        <article class="card">
+          <div class="section-heading">
+            <div><h2>Aviator</h2><p class="subtitle">Monitor flights and manage new bets.</p></div>
+            <button id="refreshAviatorBtn" class="btn btn-ghost" type="button">Refresh</button>
+          </div>
+          <div class="game-summary">
+            <span>Round <strong id="aviatorRound">—</strong></span>
+            <span>Phase <strong id="aviatorPhase">—</strong></span>
+            <span>Current bets <strong id="aviatorCurrent">—</strong></span>
+            <span>Next bets <strong id="aviatorQueued">—</strong></span>
+            <span>Staked <strong id="aviatorStake">—</strong></span>
+            <span>Paid <strong id="aviatorPaid">—</strong></span>
+          </div>
+          <form id="aviatorSettingsForm" class="balance-form">
+            <fieldset id="aviatorSettingsFields">
+              <legend>Betting settings</legend>
+              <div class="settings-grid">
+                <label>New bets enabled <input name="enabled" type="checkbox" /></label>
+                <label>Minimum bet (ETB)<input name="minBet" type="number" min="1" max="100" step=".01" required /></label>
+                <label>Maximum bet (ETB)<input name="maxBet" type="number" min="1" max="100" step=".01" required /></label>
+              </div>
+              <p class="subtitle">Changes apply to new bets. Existing bets can still cash out or be cancelled where allowed.</p>
+              <button id="saveAviatorSettings" class="btn btn-gold" type="submit">Save Aviator settings</button>
+            </fieldset>
+            <p id="aviatorSettingsStatus" class="admin-message" role="status"></p>
+          </form>
+          <h3>Current and next bets</h3>
+          <div class="table-scroll"><table class="tx-table">
+            <thead><tr><th>Round</th><th>Player</th><th>Slot</th><th>Stake</th><th>Auto cash out</th><th>Status</th><th>Paid</th></tr></thead>
+            <tbody id="aviatorBetsBody"></tbody>
+          </table></div>
+          <h3>Recent flights</h3>
+          <p class="subtitle">The latest 50 completed flights in this server session.</p>
+          <div class="table-scroll"><table class="tx-table">
+            <thead><tr><th>Date</th><th>Round</th><th>Crash</th><th>Bets</th><th>Staked</th><th>Paid</th></tr></thead>
+            <tbody id="aviatorRoundsBody"></tbody>
+          </table></div>
+          <h3>Aviator wallet activity</h3>
+          <div class="table-scroll"><table class="tx-table">
+            <thead><tr><th>Date</th><th>Player</th><th>Type</th><th>Amount</th><th>Reference</th></tr></thead>
+            <tbody id="aviatorTransactionsBody"></tbody>
+          </table></div>
         </article>
       </section>
 

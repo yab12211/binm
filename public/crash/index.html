@@ -42,23 +42,16 @@
       <canvas id="flight" aria-hidden="true"></canvas>
       <div class="arena-top"><span class="status" id="status">Connecting</span><button id="fairOpen" class="fair-button">◇ Fairness</button></div>
       <div class="readout" data-countdown=""><div id="multiplier">1.00x</div><div id="phaseText">Waiting for server</div></div>
-      <div class="arena-bottom"><span>● LIVE FLIGHT</span><span id="roundId">ROUND</span></div>
     </section>
-    <section class="bet-dock" aria-label="Betting controls"><div id="bets" class="bets"></div></section>
+    <section class="bet-dock" aria-label="Betting controls"><div id="bets" class="bets"></div>
+      <p id="bettingNotice" class="session-note" role="status" hidden></p>
+    </section>
     <section class="history"><span class="history-label">Recent</span><div id="historyList"></div></section>
-    <section class="session" aria-label="Session statistics">
-      <div id="streakCard"><small>Cash out streak</small><strong id="streak">0 rounds</strong></div>
-      <div><small>Personal best</small><strong id="best">—</strong></div>
-      <div><small>Current multiplier</small><strong id="hot">1.00x</strong></div>
-      <div><small>Top cash out</small><strong id="topCash">—</strong></div>
-    </section>
     <section class="dashboard">
-      <p class="session-note">Bets use cash balance only. Minimum 1 ETB, maximum 100 ETB per slot.</p>
       <aside class="feed"><div class="feed-heading"><h2>Live activity</h2><span class="live-dot">● Live</span></div>
         <div class="feed-columns"><span>Player</span><span>Bet</span><span>Result</span></div><div id="feedList"></div>
       </aside>
     </section>
-    <footer>Shared Bingo wallet · Space cashes out active bets</footer>
   </main>
   <dialog id="fairDialog"><form method="dialog"><div class="dialog-head"><h2>Round fairness</h2><button class="close" aria-label="Close">×</button></div></form>
     <p>The server publishes a SHA-256 seed commitment before betting closes. After the crash it reveals the seed. The first 52 bits of SHA-256(seed + ":" + client seed) determine the result.</p>

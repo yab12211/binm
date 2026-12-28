@@ -11,6 +11,7 @@
   let selectedUserId = null;
   let userSearchTimer = null;
   let refreshTimer = null;
+  let aviatorSettingsDirty = false;
 
   function showMessage(element, message = '') {
     element.textContent = message;
@@ -88,6 +89,8 @@
     $('accountDepositFields').disabled = !writable;
     $('accountTransferFields').disabled = !writable;
     $('botCreateFields').disabled = !writable;
+    $('aviatorSettingsFields').disabled = !writable;
+    $('saveAviatorSettings').classList.toggle('hidden', !writable);
     $('createBotBtn').classList.toggle('hidden', !writable);
     $('saveAccountNumbersBtn').classList.toggle('hidden', !writable);
     $('depositAccountBtn').classList.toggle('hidden', !writable);
@@ -99,6 +102,9 @@
       loadOverview().catch((error) => showMessage(dashboardMessage, error.message));
       if (!$('section-game').classList.contains('hidden')) {
         loadGame().catch((error) => showMessage(dashboardMessage, error.message));
+      }
+      if (!$('section-aviator').classList.contains('hidden')) {
+        loadAviator().catch((error) => showMessage(dashboardMessage, error.message));
       }
     }, 20000);
   }
@@ -405,6 +411,67 @@
     }
   }
 
+  function renderAviator(data) {
+    const a = data.aviator;
+    $('aviatorRound').textContent = a.id ? a.id.slice(0, 8) : '—';
+    $('aviatorPhase').textContent = a.phase || '—';
+    $('aviatorCurrent').textContent = a.totals.current;
+    $('aviatorQueued').textContent = a.totals.queued;
+    $('aviatorStake').textContent = money(a.totals.stake);
+    $('aviatorPaid').textContent = money(a.totals.paid);
+    if (!aviatorSettingsDirty) {
+      const fields = $('aviatorSettingsForm').elements;
+      fields.enabled.checked = a.enabled;
+      fields.minBet.value = a.minBet;
+      fields.maxBet.value = a.maxBet;
+    }
+    const bets = $('aviatorBetsBody');
+    bets.replaceChildren();
+    const rows = [...a.current, ...a.next];
+    if (!rows.length) emptyRow(bets, 7, 'No current or queued bets.');
+    for (const bet of rows) {
+      const row = document.createElement('tr');
+      cell(row, bet.round);
+      cell(row, bet.username);
+      cell(row, bet.slot + 1);
+      cell(row, money(bet.stake));
+      cell(row, bet.target ? Number(bet.target).toFixed(2) + 'x' : '—');
+      cell(row, bet.state);
+      cell(row, money(bet.payout));
+      bets.appendChild(row);
+    }
+    const rounds = $('aviatorRoundsBody');
+    rounds.replaceChildren();
+    if (!a.rounds.length) emptyRow(rounds, 6, 'No completed flights in this server session.');
+    for (const round of a.rounds) {
+      const row = document.createElement('tr');
+      cell(row, date(round.time));
+      cell(row, round.id.slice(0, 8));
+      cell(row, Number(round.crash).toFixed(2) + 'x');
+      cell(row, round.bets);
+      cell(row, money(round.stake));
+      cell(row, money(round.paid));
+      rounds.appendChild(row);
+    }
+    if (!data.transactions) return;
+    const transactions = $('aviatorTransactionsBody');
+    transactions.replaceChildren();
+    if (!data.transactions.length) emptyRow(transactions, 5, 'No Aviator wallet activity.');
+    for (const tx of data.transactions) {
+      const row = document.createElement('tr');
+      cell(row, date(tx.time));
+      cell(row, tx.username || 'House');
+      cell(row, tx.type);
+      cell(row, money(tx.amount));
+      cell(row, tx.note || tx.id);
+      transactions.appendChild(row);
+    }
+  }
+
+  async function loadAviator() {
+    renderAviator(await api('/api/admin/aviator'));
+  }
+
   async function loadSettings() {
     const data = await api('/api/admin/settings');
     const form = $('settingsForm');
@@ -629,6 +696,7 @@
     if (section === 'winners') await loadWinners();
     if (section === 'rounds') await loadRounds();
     if (section === 'game') await loadGame();
+    if (section === 'aviator') await loadAviator();
     if (section === 'analytics') await loadAnalytics();
     if (section === 'bots') await loadBots();
     if (section === 'ads') await loadAds();
@@ -853,6 +921,28 @@
   $('transactionType').addEventListener('change', () => loadTransactions().catch(showError));
   $('withdrawalStatus').addEventListener('change', () => loadWithdrawals().catch(showError));
   $('refreshGameBtn').addEventListener('click', () => loadGame().catch(showError));
+  $('refreshAviatorBtn').addEventListener('click', () => loadAviator().catch(showError));
+  $('aviatorSettingsForm').addEventListener('input', () => { aviatorSettingsDirty = true; });
+  $('aviatorSettingsForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const fields = event.currentTarget.elements;
+    const status = $('aviatorSettingsStatus');
+    const button = $('saveAviatorSettings');
+    button.disabled = true;
+    showMessage(status);
+    try {
+      const data = await api('/api/admin/aviator/settings', { method: 'PUT', body: {
+        enabled: fields.enabled.checked, minBet: Number(fields.minBet.value), maxBet: Number(fields.maxBet.value)
+      } });
+      aviatorSettingsDirty = false;
+      renderAviator(data);
+      showMessage(status, 'Aviator settings saved.');
+    } catch (error) {
+      showMessage(status, error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
 
   $('settingsForm').addEventListener('submit', async (event) => {
     event.preventDefault();

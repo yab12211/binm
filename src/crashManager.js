@@ -19,6 +19,33 @@ class CrashManager {
     this.tickPending=false;
     this.snapshotSequence=0;
     this.streamId=randomUUID();
+    this.bettingEnabled=true;
+    this.minBet=1;
+    this.maxBet=100;
+    this.roundSummaries=[];
+  }
+  configure(enabled,minBet,maxBet) {
+    this.bettingEnabled=enabled;
+    this.minBet=minBet;
+    this.maxBet=maxBet;
+  }
+  validateStake(stake) {
+    if(!this.bettingEnabled) throw new Error('New Aviator bets are paused.');
+    if(!Number.isFinite(stake) || stake<this.minBet || stake>this.maxBet || roundMoney(stake)!==stake)
+      throw new Error('Bet must be '+this.minBet+' to '+this.maxBet+' ETB with two decimal places.');
+  }
+  adminSnapshot() {
+    const rows=(bets,period)=>Array.from(bets?.values() || [],b=>({
+      round:period,username:b.name,userId:b.userId,slot:b.slot,stake:b.stake,
+      target:b.target,state:period==='Next'?'queued':b.state,exit:b.exit||0,payout:b.payout||0
+    }));
+    const current=rows(this.bets,'Current'), next=rows(this.nextBets,'Next');
+    return {id:this.id,nextId:this.nextId,phase:this.phase,start:this.start,serverNow:Date.now(),
+      enabled:this.bettingEnabled,minBet:this.minBet,maxBet:this.maxBet,
+      current,next,rounds:this.roundSummaries,
+      totals:{current:current.length,queued:next.length,
+        stake:roundMoney(current.reduce((s,b)=>s+b.stake,0)),
+        paid:roundMoney(current.reduce((s,b)=>s+b.payout,0))}};
   }
   run(work) {
     const result=this.queue.then(work);
@@ -78,6 +105,11 @@ class CrashManager {
       }
       if(now>=this.end) {
         this.phase='crashed';
+        const bets=Array.from(this.bets.values());
+        this.roundSummaries.unshift({id:this.id,time:now,crash:this.crash,bets:bets.length,
+          stake:roundMoney(bets.reduce((s,b)=>s+b.stake,0)),
+          paid:roundMoney(bets.reduce((s,b)=>s+(b.payout||0),0))});
+        this.roundSummaries=this.roundSummaries.slice(0,50);
         this.last={id:this.id,seed:this.seed,commitment:this.commitment,clientSeed:CLIENT_SEED,crash:this.crash};
         this.history.unshift(this.crash);
         this.history=this.history.slice(0,25);
@@ -98,6 +130,7 @@ class CrashManager {
       id:this.id,nextId:this.nextId,streamId:this.streamId,sequence:++this.snapshotSequence,phase:this.phase,serverNow:now,start:this.start,
       multiplier:this.phase==='waiting'?1:this.phase==='crashed'?this.crash:Math.min(this.crash,multiplierAt(Math.min(elapsed,100))),
       commitment:this.commitment,clientSeed:CLIENT_SEED,last:this.last,history:this.history,
+      limits:{enabled:this.bettingEnabled,min:this.minBet,max:this.maxBet},
       slots:[0,1].map(slot=>{
         const b=this.bets.get(this.key(userId,slot));
         return b?{slot,stake:b.stake,target:b.target,state:b.state==='live' && this.phase==='waiting'?'queued':b.state,
@@ -130,12 +163,11 @@ class CrashManager {
         } else {
           if(next) throw new Error('Next round slot is occupied.');
           const stake=Number(request.stake), target=request.target==null?null:Number(request.target);
-          if(!Number.isFinite(stake) || stake<1 || stake>100 || roundMoney(stake)!==stake)
-            throw new Error('Bet must be 1 to 100 ETB with two decimal places.');
+          this.validateStake(stake);
           if(target!==null && (!Number.isFinite(target) || target<1.01 || target>1000 || roundMoney(target)!==target))
             throw new Error('Auto cash out must be 1.01x to 1000x.');
           const id=await this.wallet.place(user.id,this.nextId,slot,stake);
-          this.nextBets.set(key,{id,userId:user.id,name:user.username,stake,target,state:'live'});
+          this.nextBets.set(key,{id,userId:user.id,name:user.username,slot,stake,target,state:'live'});
         }
         this.notify();
         return this.snapshot(user.id);
@@ -143,12 +175,11 @@ class CrashManager {
       if(action==='place') {
         if(this.phase!=='waiting' || bet) throw new Error('Betting is closed or slot is occupied.');
         const stake=Number(request.stake), target=request.target==null?null:Number(request.target);
-        if(!Number.isFinite(stake) || stake<1 || stake>100 || roundMoney(stake)!==stake)
-          throw new Error('Bet must be 1 to 100 ETB with two decimal places.');
+        this.validateStake(stake);
         if(target!==null && (!Number.isFinite(target) || target<1.01 || target>1000 || roundMoney(target)!==target))
           throw new Error('Auto cash out must be 1.01x to 1000x.');
         const id=await this.wallet.place(user.id,this.id,slot,stake);
-        this.bets.set(key,{id,userId:user.id,name:user.username,stake,target,state:'live'});
+        this.bets.set(key,{id,userId:user.id,name:user.username,slot,stake,target,state:'live'});
         this.notify();
       } else if(action==='cancel') {
         if(this.phase!=='waiting' || !bet || bet.state!=='live') throw new Error('Cannot cancel this bet.');

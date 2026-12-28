@@ -25,4 +25,10 @@ The crash result is committed before betting using a SHA-256 seed hash. The serv
 
 The flight display interpolates between confirmed server clock updates. It uses a live connection when available and falls back to polling. Network delay can make the display slightly behind the server.
 
+## Admin dashboard
+
+The Aviator tab shows the current flight, queued bets, recent flights and wallet activity. Administrators with write access can pause new bets and change the minimum and maximum stake. Existing bets can settle or be cancelled under the usual rules. Settings are saved with the application settings.
+
+Recent flight summaries cover the last 50 completed rounds in the running process. Wallet activity is read from the transaction ledger.
+
 The integrated game uses real wallet balances. It omits the standalone demo's streak payout bonus and simulated players. The feed contains actual wagers. Session statistics are local to the open page.

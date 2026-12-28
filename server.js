@@ -61,6 +61,9 @@ function getEnvironmentSettings(options = {}) {
     callOutSeconds: options.callOutSeconds ?? drawIntervalMs / 1000,
     winnerScreenSeconds: options.winnerScreenSeconds ?? resetDelayMs / 1000,
     botEnabled: options.botEnabled ?? readBooleanEnv('BOT_ENABLED', true),
+    aviatorEnabled: true,
+    aviatorMinBet: 1,
+    aviatorMaxBet: 100,
     botWinChancePercent: options.botWinChancePercent ??
       readNumberEnv('BOT_WIN_CHANCE_PERCENT', 100),
     appName: options.appName ?? process.env.APP_NAME ?? 'Bingo 75',
@@ -80,6 +83,8 @@ function normalizeRuntimeSettings(input, current) {
 
   const next = { ...current };
   const numberRules = {
+    aviatorMinBet: { min: 1, max: 100 },
+    aviatorMaxBet: { min: 1, max: 100 },
     minDeposit: { min: 0, max: 100000 },
     minWithdraw: { min: 0, max: 100000 },
     initialBalance: { min: 0, max: 100000 },
@@ -95,6 +100,7 @@ function normalizeRuntimeSettings(input, current) {
     botWinChancePercent: { min: 0, max: 100 }
   };
   const booleanRules = {
+    aviatorEnabled: {},
     botEnabled: {}
   };
   const stringRules = {
@@ -161,6 +167,10 @@ function normalizeRuntimeSettings(input, current) {
 
   if (next.minPlayers > next.cardCount) {
     throw new Error('Minimum players cannot exceed the number of cards.');
+  }
+  if (next.aviatorMinBet > next.aviatorMaxBet ||
+      [next.aviatorMinBet, next.aviatorMaxBet].some(n => Math.round(n * 100) / 100 !== n)) {
+    throw new Error('Aviator bet limits must use cents and the minimum must not exceed the maximum.');
   }
   return next;
 }
@@ -317,6 +327,7 @@ function createBingoServer(options = {}) {
 
   function applyRuntimeSettings(settings, { startup = false } = {}) {
     runtimeSettings = settings;
+    crash.configure(settings.aviatorEnabled, settings.aviatorMinBet, settings.aviatorMaxBet);
     db.minDeposit = settings.minDeposit;
     db.minWithdraw = settings.minWithdraw;
     db.initialBalance = settings.initialBalance;
@@ -871,6 +882,37 @@ function createBingoServer(options = {}) {
       );
     }
     return res.json(result);
+  });
+
+  app.get('/api/admin/aviator', requireAdmin, async (_req, res) => {
+    try {
+      const types = ['CRASH_BET', 'CRASH_PAYOUT', 'CRASH_REFUND', 'CRASH_HOUSE'];
+      const lists = await Promise.all(types.map(type => db.listAdminTransactions({ type, limit: 30 })));
+      const transactions = lists.flat().sort((a, b) => Number(b.time) - Number(a.time)).slice(0, 60);
+      return res.json({ ok: true, aviator: crash.adminSnapshot(), transactions });
+    } catch {
+      return res.status(500).json({ ok: false, reason: 'Could not load Aviator activity.' });
+    }
+  });
+
+  app.put('/api/admin/aviator/settings', requireAdminWrite, async (req, res) => {
+    try {
+      const { enabled, minBet, maxBet } = req.body || {};
+      if (typeof enabled !== 'boolean' || typeof minBet !== 'number' || typeof maxBet !== 'number') {
+        return res.status(400).json({ ok: false, reason: 'Provide the enabled state and both bet limits.' });
+      }
+      const settings = normalizeRuntimeSettings({
+        aviatorEnabled: enabled, aviatorMinBet: minBet, aviatorMaxBet: maxBet
+      }, runtimeSettings);
+      await crash.run(async () => {
+        await db.saveAppSettings(settings);
+        runtimeSettings = settings;
+        crash.configure(enabled, minBet, maxBet);
+      });
+      return res.json({ ok: true, aviator: crash.adminSnapshot() });
+    } catch (error) {
+      return res.status(400).json({ ok: false, reason: error.message || 'Could not save Aviator settings.' });
+    }
   });
 
   // Both games use the existing Telegram session and account wallet.
