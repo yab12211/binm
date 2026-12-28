@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b0e17">
-  <title>Skyline Casino · Game Lobby</title>
+  <title>Skyline House · Game Lobby</title>
   <link rel="preload" as="image" href="/lobby/art/featured.svg">
   <link rel="stylesheet" href="/lobby/lobby.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/lobby/lobby.js"></script>
+  <script defer src="/lobby/wallet.js"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -32,18 +33,20 @@
   <div id="lobby" hidden>
     <header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="/" aria-label="Skyline Casino home">
+        <a class="brand" href="/" aria-label="Skyline House home">
           <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="brandGrad" x2="1" y2="1"><stop stop-color="#79f7ff"/><stop offset=".52" stop-color="#31a6ff"/><stop offset="1" stop-color="#8d5bff"/></linearGradient></defs>
-            <path d="m22 2 19 11-19 11L3 13Z" fill="url(#brandGrad)"/><path d="m3 20 19 11 19-11v7L22 38 3 27Z" fill="url(#brandGrad)" opacity=".85"/>
+            <path d="M2 20 22 3l20 17-4 5-16-14L6 25Z" fill="url(#brandGrad)"/>
+            <path d="M9 23 22 12l13 11v17H9Zm10 17h7V27h-7Z" fill="url(#brandGrad)" fill-rule="evenodd"/>
           </svg>
-          <span>Skyline <b>Casino</b></span>
+          <span>Skyline <b>House</b></span>
         </a>
         <div class="wallet-bar">
-          <a class="balance-link" href="/bingo/?view=wallet" aria-label="Open wallet">
+          <button class="balance-link" data-wallet="overview" aria-label="Open wallet">
             <span class="coin"><svg class="icon"><use href="#i-coin"/></svg></span>
             <span><small>Cash balance</small><strong id="balance">—</strong></span><em>ETB</em>
-          </a>
-          <a class="deposit" href="/bingo/?view=wallet">Deposit</a>
+          </button>
+          <button class="deposit" data-wallet="deposit">Deposit</button>
+          <button class="withdraw" data-wallet="withdraw">Withdraw</button>
         </div>
         <div class="profile-bar">
           <div class="avatar" id="avatar"><span id="initials">S</span><img id="avatarImage" alt="" hidden></div>
@@ -52,7 +55,8 @@
             <svg class="icon"><use href="#i-menu"/></svg>
           </button>
           <div id="menu" class="menu" hidden>
-            <a href="/bingo/?view=wallet">Wallet</a>
+            <button data-wallet="deposit">Deposit</button>
+            <button data-wallet="withdraw">Withdraw</button>
             <button data-info="settings">Display settings</button>
             <button data-info="support">Support</button>
             <button data-info="responsible">Responsible gaming</button>
@@ -95,11 +99,60 @@
       </section>
     </main>
     <footer class="footer">
-      <span>Skyline Casino</span>
+      <span>Skyline House</span>
       <div><button data-info="support">Support</button><button data-info="terms">Terms</button>
         <button data-info="responsible">Responsible gaming</button></div>
     </footer>
   </div>
+  <dialog id="walletDialog" class="wallet-dialog" aria-labelledby="walletTitle">
+    <div class="wallet-head">
+      <div><div class="wallet-kicker">SKYLINE HOUSE WALLET</div><h2 id="walletTitle">Wallet</h2></div>
+      <button id="walletClose" class="wallet-close" aria-label="Close wallet">×</button>
+    </div>
+    <div id="walletLoading" class="wallet-message" role="status">Loading wallet…</div>
+    <section id="walletOverview" hidden>
+      <p class="wallet-available">Available cash <strong id="overviewBalance">—</strong></p>
+      <div class="wallet-choice"><button class="wallet-primary" data-wallet="deposit">Deposit</button>
+        <button class="wallet-secondary" data-wallet="withdraw">Withdraw</button></div>
+      <div class="wallet-history"><h3>Recent wallet requests</h3><div id="walletRequestList" role="status"></div></div>
+    </section>
+    <form id="depositForm" class="wallet-form" hidden>
+      <label>Amount (ETB)<input id="depositAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+      <div class="amount-shortcuts" id="depositShortcuts">
+        <button type="button" data-amount="10">10</button><button type="button" data-amount="50">50</button>
+        <button type="button" data-amount="100">100</button><button type="button" data-amount="500">500</button>
+        <button type="button" data-amount="max">Max</button>
+      </div>
+      <fieldset class="payment-methods"><legend>Payment method</legend>
+        <label><input type="radio" name="method" value="stars" checked><span>⭐ Telegram Stars</span></label>
+        <label><input type="radio" name="method" value="crypto"><span>◇ Crypto</span></label>
+        <label><input type="radio" name="method" value="card"><span>▣ Card</span></label>
+      </fieldset>
+      <p class="wallet-hint">These methods are placeholders. A request will be recorded as pending. No payment will be collected.</p>
+      <button class="wallet-primary" type="submit">Confirm deposit request</button>
+    </form>
+    <form id="withdrawForm" class="wallet-form" hidden>
+      <p class="wallet-available">Available cash <strong id="withdrawBalance">—</strong></p>
+      <label>Amount (ETB)<input id="withdrawAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+      <label>Destination type<select id="destinationType"><option value="telegram">Telegram Wallet</option><option value="crypto">Crypto wallet</option></select></label>
+      <label id="networkField" hidden>Network<input id="walletNetwork" maxlength="32" placeholder="e.g. TON"></label>
+      <label>Wallet destination<input id="walletDestination" maxlength="128" autocomplete="off" required placeholder="Wallet address or Telegram destination"></label>
+      <button class="wallet-primary" type="submit">Review withdrawal</button>
+    </form>
+    <section id="withdrawReview" hidden>
+      <p>Confirm the withdrawal details before submitting.</p>
+      <dl class="wallet-review"><div><dt>Amount</dt><dd id="reviewAmount"></dd></div>
+        <div><dt>Destination</dt><dd id="reviewType"></dd></div>
+        <div><dt>Address</dt><dd id="reviewAddress"></dd></div></dl>
+      <div class="wallet-choice"><button id="reviewBack" class="wallet-secondary">Back</button>
+        <button id="confirmWithdraw" class="wallet-primary">Confirm withdrawal</button></div>
+    </section>
+    <section id="walletResult" class="wallet-result" role="status" hidden>
+      <div class="result-ring">✓</div><h3 id="resultTitle">Request pending</h3>
+      <p id="resultText"></p><button id="walletDone" class="wallet-primary">Back to lobby</button>
+    </section>
+    <p id="walletError" class="wallet-error" role="alert" hidden></p>
+  </dialog>
   <dialog id="infoDialog">
     <div class="dialog-head"><h2 id="dialogTitle"></h2><button id="closeDialog" aria-label="Close">×</button></div>
     <div id="dialogBody"></div>

@@ -215,7 +215,7 @@
   });
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape') closeMenu();
-    if(e.key==='/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName) && !$('lobby').hidden && !$('infoDialog').open){
+    if(e.key==='/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName) && !$('lobby').hidden && !$('infoDialog').open && !$('walletDialog').open){
       e.preventDefault();$('search').focus();
     }
   });

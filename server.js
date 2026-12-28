@@ -191,7 +191,7 @@ function createBingoServer(options = {}) {
   app.use(express.json({ limit: '1mb' }));
   const lobbyPage = path.join(__dirname, 'public', 'lobby', 'index.html');
   const bingoPage = path.join(__dirname, 'public', 'index.html');
-  app.get('/', (req, res) => res.sendFile(req.query.view === 'wallet' ? bingoPage : lobbyPage));
+  app.get('/', (_req, res) => res.sendFile(lobbyPage));
   app.get('/index.html', (_req, res) => res.sendFile(lobbyPage));
   app.get('/bingo', (_req, res) => res.sendFile(bingoPage));
   app.get('/bingo/', (_req, res) => res.sendFile(bingoPage));
@@ -845,6 +845,8 @@ function createBingoServer(options = {}) {
   app.get('/api/lobby/config', (_req, res) => {
     res.json({ ok: true, botUsername: telegramBot.botUsername || '',
       supportContact: runtimeSettings.supportContact || '',
+      minDeposit: runtimeSettings.minDeposit, minWithdraw: runtimeSettings.minWithdraw,
+      maxDepositRequest: 100000,
       termsUrl: /^https:\/\//i.test(process.env.LOBBY_TERMS_URL || '') ? process.env.LOBBY_TERMS_URL : '',
       responsibleUrl: /^https:\/\//i.test(process.env.LOBBY_RESPONSIBLE_URL || '') ? process.env.LOBBY_RESPONSIBLE_URL : '' });
   });
@@ -857,6 +859,55 @@ function createBingoServer(options = {}) {
         bigWins: crash.bigWins });
     } catch {
       return res.status(500).json({ ok: false, reason: 'Could not load lobby.' });
+    }
+  });
+  // Placeholder payment methods record a request for review and never credit cash.
+  app.post('/api/lobby/deposit', async (req, res) => {
+    try {
+      const user = await db.getUserByToken(extractToken(req));
+      if (!user) return res.status(401).json({ ok: false, reason: 'Please open this app from Telegram.' });
+      const amount = Number(req.body?.amount);
+      const method = req.body?.method;
+      if (!Number.isFinite(amount) || amount <= 0 || amount < runtimeSettings.minDeposit || amount > 100000 ||
+          Math.round(amount * 100) / 100 !== amount || !['stars', 'crypto', 'card'].includes(method)) {
+        return res.status(400).json({ ok: false, reason: 'Choose a valid amount and payment method.' });
+      }
+      let id = crypto.randomUUID();
+      const note = 'Lobby deposit request via ' + method;
+      if (db.pool) {
+        await db.pool.query(
+          'INSERT INTO bingo_transactions (id,type,status,amount,user_id,note,created_at) VALUES (?,?,?,?,?,?,?)',
+          [id, 'DEPOSIT_REQUEST', 'PENDING', amount, user.id, note, Date.now()]
+        );
+      } else {
+        id = db.recordTx('DEPOSIT_REQUEST', amount, user.id, note, { status: 'PENDING' }).id;
+      }
+      return res.json({ ok: true, id, status: 'PENDING' });
+    } catch {
+      return res.status(500).json({ ok: false, reason: 'Could not record the deposit request.' });
+    }
+  });
+  app.post('/api/lobby/withdraw', async (req, res) => {
+    try {
+      const user = await db.getUserByToken(extractToken(req));
+      if (!user) return res.status(401).json({ ok: false, reason: 'Please open this app from Telegram.' });
+      const amount = Number(req.body?.amount);
+      const type = req.body?.destinationType;
+      const destination = String(req.body?.destination || '').trim();
+      const network = String(req.body?.network || '').trim();
+      if (!Number.isFinite(amount) || amount <= 0 || amount < runtimeSettings.minWithdraw || amount > 9999999999.99 ||
+          Math.round(amount * 100) / 100 !== amount || !['telegram', 'crypto'].includes(type) ||
+          destination.length < 3 || destination.length > 128 ||
+          (type === 'crypto' && (network.length < 2 || network.length > 32))) {
+        return res.status(400).json({ ok: false, reason: 'Check the amount and destination details.' });
+      }
+      const accountName = type === 'telegram' ? 'Telegram Wallet' : 'Crypto ' + network;
+      const result = await db.withdraw(user.id, amount, { accountNumber: destination, accountName });
+      if (!result.ok) return res.status(400).json(result);
+      broadcastState('BALANCE_UPDATED');
+      return res.json({ ok: true, status: 'PENDING', balance: result.balance, transaction: result.transaction });
+    } catch {
+      return res.status(500).json({ ok: false, reason: 'Could not complete the withdrawal request.' });
     }
   });
   app.get('/api/crash/state', async (req, res) => {

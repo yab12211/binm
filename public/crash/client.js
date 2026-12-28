@@ -290,13 +290,13 @@
     base.fillStyle=g;base.fillRect(0,0,w,h);
     backdrop=document.createElement('canvas');backdrop.width=canvas.width;backdrop.height=canvas.height;
     const rays=backdrop.getContext('2d');rays.scale(d,d);rays.drawImage(plain,0,0,w,h);
-    const ox=w*.075,oy=h*.91,r=Math.hypot(w,h)*1.3;
+    const ox=w*.075,oy=h*.91,rayLength=Math.hypot(w,h)*1.3;
     rays.fillStyle='#ffffff0b';
     for(let i=0;i<12;i++){
       const a=-Math.PI/2+i*Math.PI/24;
       rays.beginPath();rays.moveTo(ox,oy);
-      rays.lineTo(ox+Math.cos(a)*r,oy+Math.sin(a)*r);
-      rays.lineTo(ox+Math.cos(a+.065)*r,oy+Math.sin(a+.065)*r);rays.closePath();rays.fill();
+      rays.lineTo(ox+Math.cos(a)*rayLength,oy+Math.sin(a)*rayLength);
+      rays.lineTo(ox+Math.cos(a+.065)*rayLength,oy+Math.sin(a+.065)*rayLength);rays.closePath();rays.fill();
     }
     trailFill=p.createLinearGradient(0,0,0,h*.91);
     trailFill.addColorStop(0,'#e400383d');trailFill.addColorStop(1,'#e4003808');dirty=true;
