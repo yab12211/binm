@@ -12,3 +12,84 @@
 .action.cash:hover{box-shadow:0 0 20px #28dc9166}
 .pill.high{box-shadow:0 0 12px #ff526942;font-size:15px}
 .result-toast{color:var(--green)}
+
+/* Keep the flight and both betting panels together in the first screen. */
+:root{--bg:#171719;--panel:#242426;--line:#37373a;--muted:#a2a2a8;--text:#f5f5f6;--cyan:#e7e7ea;--green:#00b95b}
+body{background:#171719;font-family:Arial,Helvetica,sans-serif}
+.topbar{min-height:48px;padding:5px max(12px,calc((100vw - 1120px)/2));background:#202022;border-color:#303033}
+.aviator-logo{font:italic 800 32px/1 "Brush Script MT","Segoe Script",cursive;letter-spacing:-.06em;color:#ff2852;text-shadow:0 1px 0 #8f1027}
+.top-actions{gap:8px}
+.back-bingo{font-size:12px;color:#bbb;text-decoration:none;padding:7px}
+.wallet{padding:5px 9px;background:#303033;border-color:#414145;border-radius:18px}
+.wallet strong{font-size:15px}.wallet small,.wallet span{color:#aaa}
+.icon{width:34px;height:34px;border-radius:50%;background:#303033;font-size:17px}
+main{max-width:1120px;padding:8px 12px 16px}
+#connection.connected{display:none}
+#connection{margin:0 0 5px;font-size:12px}
+.arena{height:clamp(190px,calc(100vh - 330px),470px);height:clamp(160px,calc(100dvh - 300px),470px);
+  border:1px solid #363639;border-radius:14px;background:#141416;box-shadow:none}
+.arena-top,.arena-bottom{left:11px;right:11px}
+.arena-top{top:9px}.arena-bottom{bottom:8px;color:#909096}
+.status,.fair-button{background:#252528d9;border:1px solid #3d3d41;color:#bcbcc2;padding:4px 9px;font-size:11px}
+.readout{top:43%}
+#multiplier{font-size:clamp(48px,9vw,112px);font-weight:800;letter-spacing:-.055em;color:#fff!important;text-shadow:0 2px 8px #0008!important}
+#phaseText{font-size:14px;color:#ccc;margin-top:5px}
+.arena[data-phase=waiting] #multiplier{display:none}
+.arena[data-phase=crashed] #multiplier{color:#ff2852!important}
+.arena[data-phase=waiting] .readout{top:50%}
+.arena[data-phase=waiting] .readout::before{
+  content:attr(data-countdown);display:grid;place-items:center;margin:0 auto 7px;
+  width:66px;height:66px;border-radius:50%;font-size:25px;font-weight:800;color:white;
+  background:radial-gradient(circle,#242426 62%,transparent 64%),conic-gradient(#ff2852 var(--wait-progress,100%),#424246 0)}
+.bet-dock{margin-top:8px;background:#202022;border:1px solid #343437;border-radius:14px;padding:7px}
+.bets{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bet-card{padding:10px 12px;border-radius:11px;background:#2a2a2d;border:1px solid #38383c}
+.card-head{margin-bottom:7px}.card-head h3{font-size:14px}.slot-state{font-size:11px;color:#b3b3b9}
+.stake-stepper{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:stretch;
+  background:#1d1d20;border:1px solid #47474b;border-radius:20px;overflow:hidden;height:36px}
+.stake-stepper button{border:0;border-radius:0;background:#343438;font-size:19px;line-height:1;padding:0}
+.stake-stepper .amount{border:0!important;border-radius:0!important;background:transparent!important;padding:0 3px!important;text-align:center;
+  font-size:16px;font-weight:700;appearance:textfield;-moz-appearance:textfield}
+.amount::-webkit-inner-spin-button,.amount::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.action{margin-top:8px;min-height:44px;border-radius:24px;background:#00a94f;color:white;font-size:17px;
+  box-shadow:inset 0 -3px 0 #007d39;font-weight:800}
+.action:hover:not(:disabled){background:#00bd5b;box-shadow:0 0 14px #00a94f55}
+.action.cancel{background:#444448;border:0;box-shadow:none}
+.action.cash,.action.cash:hover:not(:disabled){background:#e98b17;color:white;box-shadow:inset 0 -3px 0 #ad6105}
+.action:disabled{opacity:.65}
+.bet-options{margin-top:6px;color:#b9b9be;font-size:12px}
+.bet-options summary{cursor:pointer;padding:3px 0;list-style:none}
+.bet-options summary::before{content:"▸ ";color:#aaa}
+.bet-options[open] summary::before{content:"▾ "}
+.bet-options .quick{margin-top:8px}
+.bet-options .check{margin-top:8px}
+.bet-options .field{margin-top:8px}
+.bet-options .repeat-controls{margin-top:8px}
+.repeat-stop{font-size:12px;padding:5px;margin-top:5px}
+.history{padding:8px 0;gap:8px}.pill{background:#29292d;border:0;font-size:12px;padding:4px 9px}
+.pill.low{color:#50b8ff}.pill.mid{color:#bb74ff}.pill.high{color:#e696ff;font-size:13px;box-shadow:none}
+.session{gap:6px;margin-bottom:8px}.session>div,.feed{background:#242426;border-color:#37373a}
+.session strong{color:#e5e5e8}.dashboard{display:block}.feed{padding:12px}
+.session-note{margin:0 0 8px}.feed-heading h2{font-size:15px}
+@media(max-width:600px){
+  .topbar{flex-wrap:nowrap;min-height:44px;padding:4px 8px;gap:5px}
+  .aviator-logo{font-size:25px}.top-actions{gap:4px}.back-bingo{padding:4px;font-size:11px}
+  .wallet{padding:5px 7px;gap:3px}.wallet small{display:none}.wallet strong{font-size:13px}
+  .icon{width:30px;height:30px}main{padding:5px 6px 12px}
+  .arena{height:clamp(150px,calc(100dvh - 265px),340px);border-radius:10px}
+  .arena-top,.arena-bottom{left:7px;right:7px}.arena-bottom{font-size:9px}
+  .bet-dock{position:sticky;bottom:0;z-index:4;margin-top:5px;padding:5px;
+    padding-bottom:max(5px,env(safe-area-inset-bottom));border-radius:10px;background:#202022}
+  .bet-dock:has(details[open]){position:relative}
+  .bets{gap:5px}.bet-card{padding:7px;min-width:0;border-radius:9px}
+  .card-head{margin-bottom:5px;flex-wrap:nowrap}.card-head h3{font-size:13px}.slot-state{font-size:10px}
+  .stake-stepper{grid-template-columns:28px minmax(0,1fr) 28px;height:32px}
+  .stake-stepper .amount{font-size:16px}.action{min-height:44px;margin-top:6px;font-size:16px}
+  .bet-options{margin-top:3px;font-size:11px}.bet-options summary{padding:2px 0}
+  .session{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .session>div{padding:6px 8px}.session strong{font-size:14px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .arena{height:clamp(130px,calc(100dvh - 210px),240px)}
+  .topbar{min-height:38px}.bet-card{padding:6px 10px}
+}

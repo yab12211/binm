@@ -62,7 +62,7 @@
   }
   function offline(message) {
     online=false;stopRepeats();stopEngine();
-    $('connection').textContent=message;$('connection').classList.add('error');renderCards();
+    $('connection').textContent=message;$('connection').classList.remove('connected');$('connection').classList.add('error');renderCards();
   }
   function accept(data) {
     const oldId=state?.id,oldPhase=previousPhase,oldState=state;
@@ -80,7 +80,7 @@
       $('topCash').textContent=top?top.name+' · '+mult(top.exit):'—';
     }
     $('connection').textContent='Connected · '+(user?.username||'Player')+' · Bonus '+fmt(user?.bonusBalance)+' ETB';
-    $('connection').classList.remove('error');
+    $('connection').classList.remove('error');$('connection').classList.add('connected');
     $('balance').textContent=fmt(user?.balance);
     $('commitment').textContent=state.commitment;
     $('roundId').textContent='ROUND '+state.id.slice(0,8).toUpperCase();
@@ -171,18 +171,24 @@
   for(let i=0;i<2;i++){
     const el=document.createElement('article');el.className='bet-card';
     el.innerHTML='<div class="card-head"><h3>Bet '+(i+1)+'</h3><span class="slot-state">Ready</span></div>'+
-      '<label class="field">Amount (ETB)<input class="amount" type="number" min="1" max="100" step=".01" value="'+(i?5:10)+'"></label>'+
+      '<div class="stake-stepper"><button class="minus" type="button" aria-label="Decrease bet">−</button>'+
+      '<input class="amount" aria-label="Bet '+(i+1)+' amount in ETB" type="number" min="1" max="100" step=".01" value="'+(i?5:10)+'">'+
+      '<button class="plus" type="button" aria-label="Increase bet">+</button></div>'+
+      '<button class="action">Bet</button>'+
+      '<details class="bet-options"><summary>Auto cash out &amp; options</summary>'+
       '<div class="quick"></div><label class="check"><input class="auto" type="checkbox"> Auto cash out</label>'+
       '<label class="field target-field" hidden>Target multiplier<input class="target" type="number" min="1.01" max="1000" step=".01" value="2.00"></label>'+
-      '<button class="action">Bet</button><div class="repeat-controls"><label class="check"><input class="repeat" type="checkbox"> Repeat bets</label>'+
-      '<label class="field repeat-field" hidden>Total rounds<input class="count" type="number" min="2" max="20" value="5"></label>'+
-      '<button class="repeat-stop" hidden>Stop repeating</button></div>';
+      '<div class="repeat-controls"><label class="check"><input class="repeat" type="checkbox"> Repeat bets</label>'+
+      '<label class="field repeat-field" hidden>Total rounds<input class="count" type="number" min="2" max="20" value="5"></label></div></details>'+
+      '<button class="repeat-stop" hidden>Stop repeating</button>';
     $('bets').append(el);
     const q=s=>el.querySelector(s);
     const c={el,amount:q('.amount'),auto:q('.auto'),target:q('.target'),action:q('.action'),
       label:q('.slot-state'),repeat:q('.repeat'),count:q('.count'),lastState:null};
     c.auto.onchange=()=>q('.target-field').hidden=!c.auto.checked;
     c.repeat.onchange=()=>q('.repeat-field').hidden=!c.repeat.checked;
+    q('.minus').onclick=()=>{c.amount.value=clamp((Number(c.amount.value)||1)-1,1,100).toFixed(2);};
+    q('.plus').onclick=()=>{c.amount.value=clamp((Number(c.amount.value)||1)+1,1,100).toFixed(2);};
     q('.repeat-stop').onclick=()=>{repeats[i]=null;c.repeat.checked=false;q('.repeat-field').hidden=true;renderCards();};
     ['+1','+5','+10','+50','Max','½','2x'].forEach(label=>{
       const b=document.createElement('button');b.textContent=label;
@@ -202,7 +208,7 @@
     cards.forEach((c,i)=>{
       const b=state?.slots[i],locked=['queued','live'].includes(b?.state);
       const editable=online&&state?.phase==='waiting'&&!locked&&!pending.has(i);
-      [c.amount,c.auto,c.target,c.repeat,c.count,...c.el.querySelectorAll('.quick button')].forEach(x=>x.disabled=!editable);
+      [c.amount,c.auto,c.target,c.repeat,c.count,...c.el.querySelectorAll('.quick button, .stake-stepper button')].forEach(x=>x.disabled=!editable);
       c.action.className='action'+(b?.state==='live'?' cash':b?.state==='queued'?' cancel':'');
       c.action.textContent=b?.state==='queued'?'Cancel':b?.state==='live'?'Cash Out':'Bet';
       c.action.disabled=!online||pending.has(i)||!(b?.state==='queued'||b?.state==='live'||editable);
@@ -273,17 +279,19 @@
     w=Math.max(1,r.width);h=Math.max(1,r.height);canvas.width=w*d;canvas.height=h*d;p.setTransform(d,0,0,d,0,0);
   }
   function point(v){
-    const x=clamp(Math.log(Math.max(1,v))/Math.log(1000),0,1);
-    return {x:w*(.07+.83*x),y:h*(.86-.67*x**1.65)};
+    const t=(Math.sqrt(.16**2+.008*Math.log(Math.max(1,v)))-.16)/.004;
+    const x=clamp(1-Math.exp(-t/7),0,.96);
+    return {x:w*(.075+.89*x),y:h*(.91-.78*x**1.75)};
   }
   function plane(x,y,now) {
-    p.save();p.translate(x,y);p.rotate(-.15);p.scale(clamp(w/700,.72,1.25),clamp(w/700,.72,1.25));
-    p.shadowColor='#ff5268';p.shadowBlur=16;p.fillStyle='#ff5867';
-    p.beginPath();p.moveTo(-35,-16);p.lineTo(-26,-15);p.lineTo(-16,-4);
-    p.quadraticCurveTo(20,-14,37,0);p.quadraticCurveTo(25,12,-28,4);p.closePath();p.fill();
-    p.shadowBlur=0;p.fillStyle='#ef4056';p.beginPath();p.moveTo(-6,0);p.lineTo(-17,23);p.lineTo(-4,21);p.lineTo(13,1);p.fill();
-    p.fillStyle='#bdeeff';p.beginPath();p.ellipse(20,-4,7,3,0,0,Math.PI*2);p.fill();
-    p.fillStyle='#dbeaffaa';p.beginPath();p.ellipse(37,0,2,5+Math.abs(Math.sin(now*.035))*12,0,0,Math.PI*2);p.fill();p.restore();
+    p.save();p.translate(x,y);p.rotate(-.16);p.scale(clamp(w/620,.68,1.1),clamp(w/620,.68,1.1));
+    p.fillStyle='#f42243';p.beginPath();p.moveTo(-35,-2);p.lineTo(-39,-19);p.lineTo(-31,-19);
+    p.lineTo(-19,-5);p.quadraticCurveTo(4,-13,24,-8);p.quadraticCurveTo(36,-5,37,0);
+    p.quadraticCurveTo(28,9,2,8);p.lineTo(-34,3);p.closePath();p.fill();
+    p.fillStyle='#c81032';p.beginPath();p.moveTo(-7,0);p.lineTo(-20,21);p.lineTo(-5,20);p.lineTo(14,1);p.closePath();p.fill();
+    p.fillStyle='#ff5870';p.beginPath();p.moveTo(-5,-3);p.lineTo(-17,-16);p.lineTo(-5,-16);p.lineTo(11,-4);p.closePath();p.fill();
+    p.fillStyle='#f5d4d9';p.beginPath();p.ellipse(21,-5,7,2.7,-.1,0,Math.PI*2);p.fill();
+    p.fillStyle='#dbeaff99';p.beginPath();p.ellipse(37,0,2,4+Math.abs(Math.sin(now*.035))*12,0,0,Math.PI*2);p.fill();p.restore();
   }
   let previous=performance.now(),exploded=0;
   function frame(now) {
@@ -295,11 +303,18 @@
       value=Math.max(value,Math.floor(Math.exp(.16*t+.002*t*t)*100)/100);
       value=Math.min(value,1000);
     }
-    const g=p.createLinearGradient(0,0,0,h);g.addColorStop(0,'#0a1023');g.addColorStop(1,'#192b4a');
+    const g=p.createLinearGradient(0,0,0,h);g.addColorStop(0,'#171719');g.addColorStop(1,'#101011');
     p.fillStyle=g;p.fillRect(0,0,w,h);
-    p.strokeStyle='#7896c025';p.lineWidth=1;p.beginPath();
-    for(let x=w*.07;x<w;x+=Math.max(35,w/14)){p.moveTo(x,0);p.lineTo(x,h*.87);}
-    for(let y=h*.15;y<h*.88;y+=h*.12){p.moveTo(w*.07,y);p.lineTo(w*.96,y);}p.stroke();
+    if(state?.phase==='flying'||state?.phase==='crashed'){
+      const ox=w*.075,oy=h*.91,r=Math.hypot(w,h)*1.3;
+      for(let i=0;i<12;i++){
+        const a=-Math.PI/2+i*Math.PI/24+(reduced?0:Math.sin(now*.00025)*.035);
+        p.beginPath();p.moveTo(ox,oy);
+        p.lineTo(ox+Math.cos(a)*r,oy+Math.sin(a)*r);
+        p.lineTo(ox+Math.cos(a+.065)*r,oy+Math.sin(a+.065)*r);p.closePath();
+        p.fillStyle='#ffffff0b';p.fill();
+      }
+    }
     const q=point(value);
     if(state && state.phase!=='waiting'){
       const progress=clamp(Math.log(Math.max(1,value))/Math.log(1000),0,1);
@@ -308,9 +323,17 @@
         const z=point(Math.exp(Math.log(1000)*progress*i/50));
         if(i===0)p.moveTo(z.x,z.y);else p.lineTo(z.x,z.y);
       }
-      p.strokeStyle=state.phase==='crashed'?'#ff5269':'#40d4ff';p.lineWidth=3;p.shadowBlur=10;p.shadowColor=p.strokeStyle;p.stroke();p.shadowBlur=0;
+      p.lineTo(q.x,h*.91);p.lineTo(w*.075,h*.91);p.closePath();
+      const fill=p.createLinearGradient(0,q.y,0,h*.91);
+      fill.addColorStop(0,'#e400383d');fill.addColorStop(1,'#e4003808');p.fillStyle=fill;p.fill();
+      p.beginPath();
+      for(let i=0;i<=50;i++){
+        const z=point(Math.exp(Math.log(Math.max(1,value))*i/50));
+        if(i===0)p.moveTo(z.x,z.y);else p.lineTo(z.x,z.y);
+      }
+      p.strokeStyle='#f52247';p.lineWidth=3;p.stroke();
     }
-    if(state?.phase!=='crashed'){
+    if(state?.phase==='flying'){
       plane(q.x,q.y,now);
       if(state?.phase==='flying'&&!reduced&&Math.random()<dt*60){
         particles.push({x:q.x-28,y:q.y+4,vx:-60-Math.log(value)*10,vy:Math.random()*12-6,life:.5,color:'#91cfff'});
@@ -333,10 +356,15 @@
     $('hot').textContent=mult(value);
     $('multiplier').style.color=state?.phase==='crashed'?'#ff626f':value>=10?'#ff69c6':'#e9faff';
     const phase=state?.phase;
+    const arena=document.querySelector('.arena');
+    arena.dataset.phase=phase||'connecting';
+    const remaining=state?Math.max(0,state.start-state.serverNow-(now-received)):0;
+    const readout=arena.querySelector('.readout');
+    readout.dataset.countdown=String(Math.ceil(remaining/1000));
+    readout.style.setProperty('--wait-progress',clamp(remaining/5000*100,0,100)+'%');
     $('status').textContent=!online?'Disconnected':phase==='waiting'?'Waiting for next round':phase==='flying'?'Flying':'Crashed at '+mult(value);
     $('phaseText').textContent=!online?'Reconnect to play':phase==='waiting'?
-      'Takeoff in '+Math.max(0,Math.ceil((state.start-state.serverNow-(now-received))/1000))+'s':
-      phase==='flying'?'Flying':'Flight crashed';
+      'Waiting for next round':phase==='flying'?'':'Flight crashed';
     syncEngine(value);drawCelebration(now,dt);requestAnimationFrame(frame);
   }
   window.addEventListener('resize',resize);resize();renderCards();poll();
