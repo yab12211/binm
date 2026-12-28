@@ -127,3 +127,10 @@ main{max-width:1120px;padding:8px 12px 16px}
 }
 @keyframes action-pending{from{filter:brightness(.92)}to{filter:brightness(1.16)}}
 @media(prefers-reduced-motion:reduce){.action.sending{animation:none}}
+.target-stepper{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:4px;margin-top:5px}
+.target-stepper button{min-height:36px;font-size:18px}
+.target-stepper input{margin:0;text-align:center}
+.next-action{width:100%;min-height:40px;margin-top:7px;background:#344b68;color:#e5f3ff;font-weight:750}
+.next-action.queued{background:#424247;color:#f0f0f4}
+.next-hint,.repeat-controls small{display:block;color:var(--muted);font-size:11px}
+.next-hint{margin-top:4px}

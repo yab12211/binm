@@ -116,11 +116,12 @@
       if(big) celebrate(big.payout);
     }
     renderCards();renderFeed();renderHistory();
-    if(oldId && oldId!==state.id && state.phase==='waiting'){
-      repeats.forEach((r,i)=>{
-        if(r && r.remaining>0) submit(i,'place',r,true);
-      });
-    }
+    // Auto bet runs while this page is open and stops on connection errors.
+    repeats.forEach((r,i)=>{
+      if(!r || pending.has(i) || pending.has('next'+i)) return;
+      if(state.phase==='waiting' && !state.slots[i]) submit(i,'place',r,true);
+      else if(state.phase!=='waiting' && !state.nextSlots?.[i]) submit(i,'queue',r,true);
+    });
   }
   async function poll() {
     if(polling) return;
@@ -145,28 +146,26 @@
     finally {polling=false;}
   }
   async function submit(i,action,config=null,automatic=false) {
-    if(!online||!state||pending.has(i)) return false;
-    if(action==='place' && performance.now()<celebrationUntil){
+    const nextAction=action==='queue'||action==='cancelNext';
+    const pendingKey=nextAction?'next'+i:i;
+    if(!online||!state||pending.has(pendingKey)) return false;
+    if((action==='place'||action==='queue') && performance.now()<celebrationUntil && !automatic){
       if(automatic){repeats[i]=null;cards[i].repeat.checked=false;renderCards();}
       toast('Celebration in progress.');return false;
     }
-    if(action==='place' && !config){
+    if((action==='place'||action==='queue') && !config){
       const c=cards[i],stake=Number(c.amount.value),target=c.auto.checked?Number(c.target.value):null;
       if(!Number.isFinite(stake)||stake<1||stake>100) {toast('Bet must be 1 to 100 ETB.');return false;}
       if(target!==null && (!Number.isFinite(target)||target<1.01||target>1000)){
         toast('Choose an auto cash out from 1.01x to 1000x.');return false;
       }
-      config={stake:Math.round(stake*100)/100,target};
-      if(c.repeat.checked){
-        const count=Number(c.count.value);
-        if(target===null||!Number.isInteger(count)||count<2||count>20){
-          toast('Repeating requires auto cash out and 2 to 20 rounds.');return false;
-        }
-        config.remaining=count-1;
-      }
+      config={stake:Math.round(stake*100)/100,target:target===null?null:Math.round(target*100)/100};
+      config.repeat=c.repeat.checked;
     }
-    if(action==='cancel'){repeats[i]=null;cards[i].repeat.checked=false;}
-    pending.set(i,action);revision++;renderCards();
+    if(action==='cancel'||action==='cancelNext'){
+      repeats[i]=null;cards[i].repeat.checked=false;
+    }
+    pending.set(pendingKey,action);revision++;renderCards();
     // Immediate feedback while the server confirms the action.
     if(!automatic) audio.effect('tap');
     try {
@@ -177,31 +176,26 @@
       try {
       res=await fetch('/api/crash/action',{method:'POST',signal:controller.signal,
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-        body:JSON.stringify({action,slot:i,roundId:state.id,stake:config?.stake,target:config?.target})
+        body:JSON.stringify({action,slot:i,roundId:state.id,nextRoundId:state.nextId,stake:config?.stake,target:config?.target})
       });
       } finally { clearTimeout(timeout); }
       const data=await res.json();
       if(!res.ok||!data.ok) throw new Error(data.reason||'Action failed.');
-      // Apply repeat configuration only after the server accepts the wager.
-      if(action==='place'){
-        if(automatic){rDecrement(i,config);}
-        else if(config.remaining){repeats[i]=config;}
-      }
+    if((action==='place'||action==='queue') && !automatic && config?.repeat)
+        repeats[i]={stake:config.stake,target:config.target};
       accept(data,sent);
       if(action==='place' || action==='cancel') audio.effect(action==='place'?'bet':'cancel');
       if(action==='cash') toast('Cashed out · +'+fmt(data.state.slots[i]?.payout)+' ETB');
-      else if(action==='cancel') toast('Bet cancelled.');
+      else if(action==='cancel'||action==='cancelNext') toast('Bet cancelled.');
+      else if(action==='queue' && !automatic) toast('Next round bet queued.');
       else if(!automatic) toast('Bet placed.');
       return true;
     } catch(error) {
-      if(action==='place'){repeats[i]=null;cards[i].repeat.checked=false;}
+      if(automatic && /round changed/i.test(error.message || '')) return false;
+      if(action==='place'||action==='queue'){repeats[i]=null;cards[i].repeat.checked=false;}
       toast(error instanceof TypeError || error.name==='AbortError'
         ? 'Connection interrupted. Checking bet status…' : error.message||'Action failed.');return false;
-    } finally {pending.delete(i);renderCards();poll();}
-  }
-  function rDecrement(i,config) {
-    config.remaining--;
-    if(config.remaining<=0){repeats[i]=null;cards[i].repeat.checked=false;}
+    } finally {pending.delete(pendingKey);renderCards();poll();}
   }
   for(let i=0;i<2;i++){
     const el=document.createElement('article');el.className='bet-card';
@@ -210,21 +204,30 @@
       '<input class="amount" aria-label="Bet '+(i+1)+' amount in ETB" type="number" min="1" max="100" step=".01" value="'+(i?5:10)+'">'+
       '<button class="plus" type="button" aria-label="Increase bet">+</button></div>'+
       '<button class="action">Bet</button>'+
+      '<button class="next-action" type="button" hidden>Bet next round</button>'+
+      '<p class="next-hint" hidden>Amount and options apply to the next round.</p>'+
       '<details class="bet-options"><summary>Auto cash out &amp; options</summary>'+
       '<div class="quick"></div><label class="check"><input class="auto" type="checkbox"> Auto cash out</label>'+
-      '<label class="field target-field" hidden>Target multiplier<input class="target" type="number" min="1.01" max="1000" step=".01" value="2.00"></label>'+
-      '<div class="repeat-controls"><label class="check"><input class="repeat" type="checkbox"> Repeat bets</label>'+
-      '<label class="field repeat-field" hidden>Total rounds<input class="count" type="number" min="2" max="20" value="5"></label></div></details>'+
+      '<div class="field target-field" hidden><label>Target multiplier</label>'+
+      '<div class="target-stepper"><button class="target-minus" type="button" aria-label="Decrease auto cash out">−</button>'+
+      '<input class="target" aria-label="Auto cash out multiplier" type="number" min="1.01" max="1000" step=".01" value="2.00">'+
+      '<button class="target-plus" type="button" aria-label="Increase auto cash out">+</button></div></div>'+
+      '<div class="repeat-controls"><label class="check"><input class="repeat" type="checkbox"> Auto bet every round</label>'+
+      '<small>Continues while this page is open. Cancel any queued bet separately.</small></div></details>'+
       '<button class="repeat-stop" hidden>Stop repeating</button>';
     $('bets').append(el);
     const q=s=>el.querySelector(s);
     const c={el,amount:q('.amount'),auto:q('.auto'),target:q('.target'),action:q('.action'),
-      label:q('.slot-state'),repeat:q('.repeat'),count:q('.count'),lastState:null};
+      label:q('.slot-state'),repeat:q('.repeat'),next:q('.next-action'),lastState:null};
     c.auto.onchange=()=>q('.target-field').hidden=!c.auto.checked;
-    c.repeat.onchange=()=>q('.repeat-field').hidden=!c.repeat.checked;
+    const adjustTarget=delta=>{
+      c.target.value=clamp((Number(c.target.value)||2)+delta,1.01,1000).toFixed(2);
+    };
+    q('.target-minus').onclick=()=>adjustTarget(-.1);
+    q('.target-plus').onclick=()=>adjustTarget(.1);
     q('.minus').onclick=()=>{c.amount.value=clamp((Number(c.amount.value)||1)-1,1,100).toFixed(2);};
     q('.plus').onclick=()=>{c.amount.value=clamp((Number(c.amount.value)||1)+1,1,100).toFixed(2);};
-    q('.repeat-stop').onclick=()=>{repeats[i]=null;c.repeat.checked=false;q('.repeat-field').hidden=true;renderCards();};
+    q('.repeat-stop').onclick=()=>{repeats[i]=null;c.repeat.checked=false;renderCards();};
     ['+1','+5','+10','+50','Max','½','2x'].forEach(label=>{
       const b=document.createElement('button');b.textContent=label;
       b.onclick=()=>{
@@ -237,13 +240,15 @@
       const b=state?.slots[i];
       submit(i,b?.state==='queued'?'cancel':b?.state==='live'?'cash':'place');
     };
+    c.next.onclick=()=>submit(i,state?.nextSlots?.[i]?'cancelNext':'queue');
     cards.push(c);
   }
   function renderCards() {
     cards.forEach((c,i)=>{
       const b=state?.slots[i],locked=['queued','live'].includes(b?.state);
-      const editable=online&&state?.phase==='waiting'&&!locked&&!pending.has(i);
-      [c.amount,c.auto,c.target,c.repeat,c.count,...c.el.querySelectorAll('.quick button, .stake-stepper button')].forEach(x=>x.disabled=!editable);
+      const next=state?.nextSlots?.[i], nextMode=Boolean(state && state.phase!=='waiting');
+      const editable=online && (nextMode?!next&&!pending.has('next'+i):!locked&&!pending.has(i));
+      [c.amount,c.auto,c.target,c.repeat,...c.el.querySelectorAll('.quick button, .stake-stepper button, .target-stepper button')].forEach(x=>x.disabled=!editable);
       c.action.className='action'+(b?.state==='live'?' cash':b?.state==='queued'?' cancel':'');
       const sending=pending.get(i);
       c.action.classList.toggle('sending',Boolean(sending));
@@ -251,11 +256,16 @@
       c.action.textContent=sending==='cash'?'Cashing out…':sending==='place'?'Placing…':
         sending==='cancel'?'Cancelling…':b?.state==='queued'?'Cancel':b?.state==='live'?'Cash Out':'Bet';
       c.action.disabled=!online||pending.has(i)||!(b?.state==='queued'||b?.state==='live'||editable);
+      c.action.hidden=nextMode && b?.state!=='live';
+      c.next.hidden=!nextMode;
+      c.el.querySelector('.next-hint').hidden=!nextMode;
+      c.next.disabled=!online||pending.has('next'+i);
+      c.next.textContent=pending.has('next'+i)?'Updating…':next?'Cancel next bet':'Bet next round';
+      c.next.classList.toggle('queued',Boolean(next));
       c.label.textContent=b?.state==='won'?'Won '+mult(b.exit):b?.state==='lost'?'Crashed':b?.state||'Ready';
       c.lastState=b?.state||null;
       const stop=c.el.querySelector('.repeat-stop');
-      stop.hidden=!repeats[i];stop.textContent=repeats[i]?'Stop repeating ('+repeats[i].remaining+' left)':'Stop repeating';
-      c.el.querySelector('.repeat-field').hidden=!c.repeat.checked;
+      stop.hidden=!repeats[i];stop.textContent='Stop auto bet';
     });
   }
   function renderFeed() {

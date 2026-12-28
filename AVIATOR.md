@@ -11,7 +11,8 @@ Start the existing app from the `bing` directory with `npm start`. Set the exist
 - Two independent slots accept bets of 1 to 100 ETB each from the cash balance. Bonus balances are displayed for context and cannot fund Aviator bets.
 - Placing a bet reserves its maximum possible profit from the shared house cash account. A 100 ETB bet requires 99,900 ETB of available house cash because the maximum multiplier is 1000x.
 - Cashout, loss and cancellation settle through the server. The house receives the stake on a loss and funds winnings on a cashout.
-- Repeating bets requires an explicit selection of 2 to 20 rounds and an auto cashout target. Repeating stops on a connection failure or rejected bet.
+- Auto bet repeats each slot while the page is open until stopped. Auto cashout is optional. Repeating stops on a connection failure or rejected bet.
+- During a flight, players can reserve a bet for the next round or cancel that queued bet before the next round starts. Stopping auto bet leaves an already queued bet in place.
 - The existing wallet page handles deposits and withdrawals. Aviator shows the same cash balance.
 
 ## Runtime and persistence
