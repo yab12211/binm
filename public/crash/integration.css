@@ -141,3 +141,16 @@ main{max-width:1120px;padding:8px 12px 16px}
 @media(prefers-reduced-motion:reduce){
   .action,.next-action{transition:none}
 }
+
+.g-icon{display:none;font-family:"Material Symbols Outlined";font-weight:400;font-style:normal;
+  font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;
+  word-wrap:normal;direction:ltr;font-feature-settings:"liga";-webkit-font-smoothing:antialiased}
+.material-ready .g-icon{display:inline-block}
+.material-ready .g-fallback{display:none}
+.top-actions .icon .g-icon{font-size:21px}
+.back-bingo,.fair-button,.bet-options summary,.stake-stepper button,.target-stepper button{
+  align-items:center;justify-content:center;gap:4px}
+.back-bingo,.fair-button,.bet-options summary{display:inline-flex}
+.control-icon{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.stake-stepper button,.target-stepper button{display:flex}
+.bet-options summary::before{content:none!important}

@@ -6,6 +6,23 @@
   const fmt=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const mult=n=>Number(n||1).toFixed(2)+'x';
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  function makeIcon(name,fallback) {
+    const icon=document.createElement('span');
+    icon.className='control-icon';icon.setAttribute('aria-hidden','true');
+    const symbol=document.createElement('span');
+    symbol.className='g-icon';symbol.textContent=name;
+    const plain=document.createElement('span');
+    plain.className='g-fallback';plain.textContent=fallback;
+    icon.append(symbol,plain);
+    return icon;
+  }
+  // Show local fallbacks until the Google font has actually loaded.
+  document.fonts?.load('20px "Material Symbols Outlined"','volume_off').then(faces=>{
+    if(faces.length) document.documentElement.classList.add('material-ready');
+  }).catch(()=>{});
+  document.querySelector('.back-bingo').prepend(makeIcon('home','⌂'));
+  document.querySelector('.audio-options summary').replaceChildren(makeIcon('tune','⋯'));
+  $('fairOpen').replaceChildren(makeIcon('verified','◇'),document.createTextNode('Fairness'));
   let token=sessionStorage.getItem('bingo_auth_token')||'', state=null, user=null;
   let received=0, online=false, polling=false, revision=0;
   let clockOffset=null, targetOffset=0;
@@ -88,6 +105,7 @@
   ['fxVolume','musicVolume'].forEach(id=>$(id).addEventListener('input',applyVolume));
   function updateAudioButton(id,on,label) {
     const button=$(id);button.classList.toggle('active',on);
+    button.querySelector('.g-icon').textContent=id==='mute'?(on?'volume_up':'volume_off'):(on?'music_note':'music_off');
     button.setAttribute('aria-pressed',String(on));
     button.setAttribute('aria-label',(on?'Disable ':'Enable ')+label);
   }
@@ -269,6 +287,11 @@
       '<button class="target-plus" type="button" aria-label="Increase auto cash out">+</button></div></div></details>';
     $('bets').append(el);
     const q=s=>el.querySelector(s);
+    q('.minus').replaceChildren(makeIcon('remove','−'));
+    q('.plus').replaceChildren(makeIcon('add','+'));
+    q('.target-minus').replaceChildren(makeIcon('remove','−'));
+    q('.target-plus').replaceChildren(makeIcon('add','+'));
+    q('.bet-options summary').replaceChildren(makeIcon('tune','≡'),document.createTextNode('Options'));
     const c={el,amount:q('.amount'),auto:q('.auto'),target:q('.target'),action:q('.action'),
       label:q('.slot-state'),repeat:q('.repeat'),next:q('.next-action'),lastState:null};
     c.auto.onchange=()=>q('.target-field').hidden=!c.auto.checked;

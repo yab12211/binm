@@ -116,34 +116,31 @@
         <button class="wallet-secondary" data-wallet="withdraw">Withdraw</button></div>
       <div class="wallet-history"><h3>Recent wallet requests</h3><div id="walletRequestList" role="status"></div></div>
     </section>
-    <form id="depositForm" class="wallet-form" hidden>
+    <form id="depositForm" class="wallet-form" enctype="multipart/form-data" hidden>
       <label>Amount (ETB)<input id="depositAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
       <div class="amount-shortcuts" id="depositShortcuts">
         <button type="button" data-amount="10">10</button><button type="button" data-amount="50">50</button>
         <button type="button" data-amount="100">100</button><button type="button" data-amount="500">500</button>
         <button type="button" data-amount="max">Max</button>
       </div>
-      <fieldset class="payment-methods"><legend>Payment method</legend>
-        <label><input type="radio" name="method" value="stars" checked><span>⭐ Telegram Stars</span></label>
-        <label><input type="radio" name="method" value="crypto"><span>◇ Crypto</span></label>
-        <label><input type="radio" name="method" value="card"><span>▣ Card</span></label>
-      </fieldset>
-      <p class="wallet-hint">These methods are placeholders. A request will be recorded as pending. No payment will be collected.</p>
-      <button class="wallet-primary" type="submit">Confirm deposit request</button>
+      <p id="lobbyDepositInstructions" class="wallet-hint"></p>
+      <label>Transaction number (optional)<input id="depositTransaction" name="transactionNumber" maxlength="128"></label>
+      <label>Receipt screenshot (optional)<input id="depositScreenshot" name="screenshot" type="file" accept="image/*"></label>
+      <p class="wallet-hint">Provide a transaction number or receipt screenshot.</p>
+      <button class="wallet-primary" type="submit">Submit deposit</button>
     </form>
     <form id="withdrawForm" class="wallet-form" hidden>
       <p class="wallet-available">Available cash <strong id="withdrawBalance">—</strong></p>
       <label>Amount (ETB)<input id="withdrawAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
-      <label>Destination type<select id="destinationType"><option value="telegram">Telegram Wallet</option><option value="crypto">Crypto wallet</option></select></label>
-      <label id="networkField" hidden>Network<input id="walletNetwork" maxlength="32" placeholder="e.g. TON"></label>
-      <label>Wallet destination<input id="walletDestination" maxlength="128" autocomplete="off" required placeholder="Wallet address or Telegram destination"></label>
+      <label>Telebirr phone number<input id="walletPhone" name="telebirrPhoneNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="09XXXXXXXX" minlength="3" maxlength="128" required></label>
+      <label>Account holder name<input id="walletAccountName" name="accountName" minlength="2" maxlength="128" required></label>
       <button class="wallet-primary" type="submit">Review withdrawal</button>
     </form>
     <section id="withdrawReview" hidden>
       <p>Confirm the withdrawal details before submitting.</p>
       <dl class="wallet-review"><div><dt>Amount</dt><dd id="reviewAmount"></dd></div>
-        <div><dt>Destination</dt><dd id="reviewType"></dd></div>
-        <div><dt>Address</dt><dd id="reviewAddress"></dd></div></dl>
+        <div><dt>Account holder</dt><dd id="reviewType"></dd></div>
+        <div><dt>Telebirr phone</dt><dd id="reviewAddress"></dd></div></dl>
       <div class="wallet-choice"><button id="reviewBack" class="wallet-secondary">Back</button>
         <button id="confirmWithdraw" class="wallet-primary">Confirm withdrawal</button></div>
     </section>

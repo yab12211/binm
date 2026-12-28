@@ -9,9 +9,10 @@
   const token = () => { try { return sessionStorage.getItem('bingo_auth_token') || ''; } catch { return ''; } };
   async function request(url, body) {
     const headers = {Authorization:'Bearer ' + token()};
-    if (body) headers['Content-Type'] = 'application/json';
+    const multipart = body instanceof FormData;
+    if (body && !multipart) headers['Content-Type'] = 'application/json';
     const response = await fetch(url, {method:body ? 'POST' : 'GET', headers,
-      ...(body ? {body:JSON.stringify(body)} : {})});
+      ...(body ? {body:multipart ? body : JSON.stringify(body)} : {})});
     const data = await response.json();
     if (!response.ok || !data.ok) {
       const error = new Error(data.reason || 'The request could not be completed.');
@@ -38,26 +39,20 @@
     $('withdrawBalance').textContent = money(balance);
     $('balance').textContent = balance.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
   }
-  function destinationChanged() {
-    const crypto = $('destinationType').value === 'crypto';
-    $('networkField').hidden = !crypto;
-    $('walletNetwork').required = crypto;
-    $('walletDestination').placeholder = crypto ? 'Crypto wallet address' : 'Telegram wallet destination';
-  }
   async function history(ticket) {
     const list = $('walletRequestList');
     list.textContent = 'Loading recent requests…';
     try {
       const data = await request('/api/transactions');
       if (ticket !== generation || !dialog.open) return;
-      const rows = (data.transactions || []).filter(tx => ['DEPOSIT_REQUEST','WITHDRAW'].includes(tx.type)).slice(0, 6);
+      const rows = (data.transactions || []).filter(tx => ['DEPOSIT','DEPOSIT_REQUEST','WITHDRAW'].includes(tx.type)).slice(0, 6);
       list.replaceChildren();
       if (!rows.length) { list.textContent = 'No recent wallet requests.'; return; }
       rows.forEach(tx => {
         const row = document.createElement('div');
         row.className = 'wallet-history-row';
         const name = document.createElement('span');
-        name.textContent = tx.type === 'WITHDRAW' ? 'Withdrawal' : 'Deposit request';
+        name.textContent = tx.type === 'WITHDRAW' ? 'Withdrawal' : tx.type === 'DEPOSIT' ? 'Deposit' : 'Deposit request';
         const detail = document.createElement('strong');
         detail.textContent = money(Math.abs(Number(tx.amount))) + ' · ' + (tx.status || 'Pending');
         row.append(name, detail);
@@ -73,13 +68,14 @@
     if (view === 'deposit') {
       $('depositForm').reset();
       $('depositAmount').min = String(Math.max(.01, Number(config.minDeposit) || .01));
-      $('depositAmount').max = String(config.maxDepositRequest || 100000);
+      $('depositAmount').max = '100000';
+      $('lobbyDepositInstructions').textContent = String(config.depositInstructions || '').trim() ||
+        'Deposit instructions are unavailable. Contact support before sending a payment.';
     }
     if (view === 'withdraw') {
       $('withdrawForm').reset();
       $('withdrawAmount').min = String(Math.max(.01, Number(config.minWithdraw) || .01));
       $('withdrawAmount').max = String(balance);
-      destinationChanged();
     }
   }
   async function open(view) {
@@ -88,11 +84,12 @@
     $('menu').hidden = true;
     $('menuButton').setAttribute('aria-expanded', 'false');
     if (!dialog.open) dialog.showModal();
+    $('walletLoading').textContent = 'Loading wallet...';
     show('loading');
     try {
-      const [settings, state] = await Promise.all([request('/api/lobby/config'), request('/api/lobby/state')]);
+      const [settings, state] = await Promise.all([request('/api/public-config'), request('/api/me')]);
       if (ticket !== generation || !dialog.open) return;
-      config = settings;
+      config = settings.config || {};
       updateBalance(state.user.balance);
       openView(view, ticket);
     } catch (err) {
@@ -113,7 +110,7 @@
     if (trigger) open(trigger.dataset.wallet);
     const quick = event.target.closest('[data-amount]');
     if (quick && dialog.open) {
-      $('depositAmount').value = quick.dataset.amount === 'max' ? String(config.maxDepositRequest || 100000) : quick.dataset.amount;
+      $('depositAmount').value = quick.dataset.amount === 'max' ? '100000' : quick.dataset.amount;
     }
   });
   function setBusy(value, button) {
@@ -122,9 +119,9 @@
     button.disabled = value;
     $('walletClose').disabled = value;
   }
-  function result(message) {
+  function result(message, title = 'Request pending') {
     show('result');
-    $('resultTitle').textContent = 'Request pending';
+    $('resultTitle').textContent = title;
     $('resultText').textContent = message;
     closeTimer = setTimeout(returnToLobby, 6000);
   }
@@ -135,35 +132,49 @@
   $('walletDone').onclick = returnToLobby;
   function submitError(err) {
     error(err.responseReceived ? err.message :
-      'The outcome could not be confirmed. Check Recent wallet requests in your wallet before trying again.');
+      'The outcome could not be confirmed. Check recent transactions before submitting again.');
   }
   $('depositForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
-    const button = event.currentTarget.querySelector('[type=submit]');
-    const amount = Number($('depositAmount').value);
-    const method = new FormData(event.currentTarget).get('method');
-    error(); setBusy(true, button);
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    data.set('amount', $('depositAmount').value);
+    const file = $('depositScreenshot').files[0];
+    if (!String(data.get('transactionNumber') || '').trim() && !file) {
+      error('Enter a transaction number or choose a receipt screenshot.'); return;
+    }
+    if (file && file.size > 5 * 1024 * 1024) {
+      error('Receipt screenshots must be 5 MB or smaller.'); return;
+    }
+    if (!file) data.delete('screenshot');
+    const button = form.querySelector('[type=submit]');
+    setBusy(true, button);
+    show('loading');
+    $('walletTitle').textContent = 'Deposit';
+    $('walletLoading').textContent = 'Validating deposit…';
     try {
-      const data = await request('/api/lobby/deposit', {amount, method});
-      result('Deposit request ' + data.id + ' is pending. No payment has been collected.');
-    } catch (err) { submitError(err); }
-    finally { setBusy(false, button); }
+      const response = await request('/api/deposit', data);
+      updateBalance(response.balance);
+      form.reset();
+      result('Your deposit was validated and added to your balance.', 'Deposit validated');
+    } catch (err) {
+      show('deposit');
+      submitError(err);
+    } finally { setBusy(false, button); }
   });
-  $('destinationType').onchange = destinationChanged;
   $('withdrawForm').addEventListener('submit', event => {
     event.preventDefault();
     const amount = Number($('withdrawAmount').value);
-    const destinationType = $('destinationType').value;
-    const destination = $('walletDestination').value.trim();
-    const network = $('walletNetwork').value.trim();
-    if (amount > balance || destination.length < 3 || (destinationType === 'crypto' && network.length < 2)) {
-      error('Check your available balance and destination details.'); return;
+    const telebirrPhoneNumber = $('walletPhone').value.trim();
+    const accountName = $('walletAccountName').value.trim();
+    if (amount > balance || telebirrPhoneNumber.length < 3 || accountName.length < 2) {
+      error('Check your available balance and Telebirr details.'); return;
     }
-    draft = {amount, destinationType, destination, network};
+    draft = {amount, telebirrPhoneNumber, accountName};
     $('reviewAmount').textContent = money(amount);
-    $('reviewType').textContent = destinationType === 'telegram' ? 'Telegram Wallet' : 'Crypto · ' + network;
-    $('reviewAddress').textContent = destination;
+    $('reviewType').textContent = accountName;
+    $('reviewAddress').textContent = telebirrPhoneNumber;
     show('review');
   });
   $('reviewBack').onclick = () => show('withdraw');
@@ -172,8 +183,9 @@
     const button = $('confirmWithdraw');
     error(); setBusy(true, button);
     try {
-      const data = await request('/api/lobby/withdraw', draft);
+      const data = await request('/api/withdraw', draft);
       updateBalance(data.balance);
+      $('withdrawForm').reset();
       draft = null;
       result('Your withdrawal has been submitted for review.');
     } catch (err) { submitError(err); }
