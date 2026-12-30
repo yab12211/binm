@@ -62,7 +62,8 @@ class MySQLDB {
         ...(ssl ? { ssl } : {}),
         connectTimeout: 20000,
         waitForConnections: true,
-        connectionLimit: 5
+        connectionLimit: 5,
+        allowPublicKeyRetrieval: true
       });
     } else {
       const { host, port, user, password, database, ssl } = this.connectionConfig;
@@ -75,7 +76,8 @@ class MySQLDB {
         ...(ssl ? { ssl } : {}),
         connectTimeout: 20000,
         waitForConnections: true,
-        connectionLimit: 5
+        connectionLimit: 5,
+        allowPublicKeyRetrieval: true,
       };
 
       this.pool = mysql.createPool(poolOpts);
