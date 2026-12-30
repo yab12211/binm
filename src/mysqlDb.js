@@ -151,6 +151,10 @@ class MySQLDB {
         bonus_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
         referral_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
         bot_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        house_account_number VARCHAR(128) NULL,
+        bonus_account_number VARCHAR(128) NULL,
+        referral_account_number VARCHAR(128) NULL,
+        bot_account_number VARCHAR(128) NULL,
         accounts_initialized TINYINT(1) NOT NULL DEFAULT 0
       )
     `);
@@ -251,26 +255,28 @@ class MySQLDB {
       await this.pool.query(sql).catch(() => {});
     }
 
-    await this.pool.query(
-      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS bot_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00'
-    ).catch(() => {});
-    await this.pool.query(
-      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS bonus_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00'
-    ).catch(() => {});
-    await this.pool.query(
-      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS referral_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00'
-    ).catch(() => {});
-    await this.pool.query(
-      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS accounts_initialized TINYINT(1) NOT NULL DEFAULT 0'
-    ).catch(() => {});
-    const accountNumberAlters = [
-      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS house_account_number VARCHAR(128) NULL',
-      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS bonus_account_number VARCHAR(128) NULL',
-      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS referral_account_number VARCHAR(128) NULL',
-      'ALTER TABLE bingo_house ADD COLUMN IF NOT EXISTS bot_account_number VARCHAR(128) NULL'
+    const houseColumns = [
+      ['bot_balance', 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00'],
+      ['bonus_balance', 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00'],
+      ['referral_balance', 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00'],
+      ['accounts_initialized', 'TINYINT(1) NOT NULL DEFAULT 0'],
+      ['house_account_number', 'VARCHAR(128) NULL'],
+      ['bonus_account_number', 'VARCHAR(128) NULL'],
+      ['referral_account_number', 'VARCHAR(128) NULL'],
+      ['bot_account_number', 'VARCHAR(128) NULL']
     ];
-    for (const sql of accountNumberAlters) {
-      await this.pool.query(sql).catch(() => {});
+    const [existingHouseColumns] = await this.pool.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bingo_house'"
+    );
+    const houseColumnNames = new Set(existingHouseColumns.map(row => row.COLUMN_NAME));
+    for (const [name, definition] of houseColumns) {
+      if (houseColumnNames.has(name)) continue;
+      try {
+        await this.pool.query(`ALTER TABLE bingo_house ADD COLUMN ${name} ${definition}`);
+      } catch (err) {
+        // Another instance may have added the column after the schema check.
+        if (err.code !== 'ER_DUP_FIELDNAME') throw err;
+      }
     }
     await this.pool.query(
       'ALTER TABLE bingo_rounds MODIFY winner_user_id VARCHAR(64) NULL'
